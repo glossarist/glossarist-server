@@ -6,6 +6,7 @@ import { mcpEndpoint } from "./mcp.js";
 import { llmsTxt } from "./llms-txt.js";
 import { llmsFullTxt } from "./llms-full-txt.js";
 import { workflowEndpoint } from "./workflow.js";
+import { sweepEndpoint } from "./sweep.js";
 import { createProposal, listProposals, getProposal, transitionProposal } from "./proposals.js";
 import { dcatEndpoint } from "./dcat.js";
 import { provEndpoint } from "./prov.js";
@@ -241,6 +242,7 @@ export const routes: Route[] = [
   ["GET", /^\/v1\/proposals$/, listProposals],
   ["GET", /^\/v1\/proposals\/[^/]+$/, getProposal],
   ["POST", /^\/v1\/proposals\/[^/]+\/(submit|accept|reject|withdraw)$/, transitionProposal],
+  ["POST", /^\/v1\/sweep$/, sweepEndpoint],
   ["GET", /^\/v1\/registers\/[^/]+\/concepts$/, concepts],
   ["GET", /^\/v1\/registers\/[^/]+\/exports\/[a-z]+$/, exportsFor],
   ["GET", /^\/v1\/concepts\/[^/]+$/, concept],
