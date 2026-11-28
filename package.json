@@ -16,7 +16,7 @@
     "wrangler": "^4"
   },
   "dependencies": {
-    "glossarist-mcp": "github:glossarist/glossarist-mcp#main",
-    "glossarist-sparql": "github:glossarist/glossarist-sparql#7899d79"
+    "glossarist-mcp": "^0.2.0",
+    "glossarist-sparql": "^0.1.3"
   }
 }
