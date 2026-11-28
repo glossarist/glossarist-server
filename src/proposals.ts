@@ -1,0 +1,119 @@
+// Editorial workflow (issue #45, slice 2): the proposal core. Proposals wrap
+// one atomic content change; publication = the merged PR (git SSOT). The
+// state machine is read from the register's FERIN workflow config
+// (x-glossarist.stateMachine); every transition appends an event. Slice 2
+// gates transitions with the admin token (OAuth role binding is a later
+// slice) and runs the bridge as a defer — the GitHub bridge (slice 3) fills
+// pr_url at submit time.
+import { getWorkflowConfig } from "./workflow.js";
+import { problem } from "./http.js";
+import type { Env } from "./types.js";
+
+type Stage = { id: string; transitions: string[]; byRole?: string };
+type ProposalRow = { id: string; register: string; state: string; title: string; payload: string; pr_url: string | null; pr_state: string | null; created_by: string; created_at: string; updated_at: string; published_sha: string | null };
+
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+  "access-control-allow-headers": "Accept, Authorization, Content-Type",
+};
+
+function requireActor(req: Request, env: Env): string | null {
+  const token = req.headers.get("authorization")?.replace(/^Bearer /, "");
+  return env.ADMIN_TOKEN && token === env.ADMIN_TOKEN ? "controlBody:admin" : null;
+}
+
+async function appendEvent(env: Env, id: string, seq: number, state: string, actor: string, note?: string) {
+  await env.DB.prepare(
+    "INSERT INTO proposal_events(proposal_id, seq, state, actor, at, note) VALUES (?, ?, ?, ?, ?, ?)",
+  ).bind(id, seq, state, actor, new Date().toISOString(), note ?? null).run();
+}
+
+async function eventsFor(env: Env, id: string) {
+  const rows = await env.DB.prepare("SELECT seq, state, actor, at, note FROM proposal_events WHERE proposal_id = ? ORDER BY seq").bind(id).all();
+  return rows.results;
+}
+
+/** POST /v1/proposals — create a draft proposal (payload = atomic concept change). */
+export async function createProposal(req: Request, env: Env): Promise<Response> {
+  const actor = requireActor(req, env);
+  if (!actor) return problem(401, "unauthorized", "Proposer identity required (admin token in slice 2; OAuth binding is a later slice)");
+  let body: { register?: string; title?: string; changes?: unknown };
+  try { body = await req.json(); } catch { return problem(400, "invalid_json", "Request body must be JSON"); }
+  const register = String(body.register ?? "");
+  const title = String(body.title ?? "").trim();
+  if (!register || !title) return problem(400, "invalid_proposal", "register and title are required");
+  if (!Array.isArray(body.changes) || body.changes.length === 0) return problem(400, "invalid_proposal", "changes must be a non-empty array of {op, uuid, data}");
+
+  const config = await getWorkflowConfig(env, register);
+  if (!config) return problem(409, "workflow_not_configured", "This register has no editorial workflow configured", "the registerOwner must PUT /v1/registers/" + register + "/workflow first");
+
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    "INSERT INTO proposals(id, register, state, title, payload, pr_url, pr_state, created_by, created_at, updated_at) VALUES (?, ?, 'draft', ?, ?, NULL, 'deferred', ?, ?, ?)",
+  ).bind(id, register, title, JSON.stringify(body.changes), actor, now, now).run();
+  await appendEvent(env, id, 0, "draft", actor, `proposal created with ${body.changes.length} change(s); PR bridge defers until submit (slice 3)`);
+
+  return new Response(JSON.stringify({ id, register, state: "draft", title, pr_url: null, note: "PR opens at submit (slice 3 GitHub bridge)" }), {
+    status: 201,
+    headers: { "content-type": "application/json", vary: "accept", ...CORS },
+  });
+}
+
+/** POST /v1/proposals/{id}/{transition} — legal transitions per the register's state machine. */
+export async function transitionProposal(req: Request, env: Env, url: URL): Promise<Response> {
+  const actor = requireActor(req, env);
+  if (!actor) return problem(401, "unauthorized", "Identity required for transitions (admin token in slice 2)");
+  const [, , , id, transition] = url.pathname.split("/");
+  const row = await env.DB.prepare("SELECT * FROM proposals WHERE id = ?").bind(id).first() as ProposalRow | null;
+  if (!row) return problem(404, "unknown_proposal", "No such proposal", id);
+
+  const config = await getWorkflowConfig(env, row.register);
+  if (!config) return problem(409, "workflow_not_configured", "Register workflow missing");
+  const stages = (config["x-glossarist"]?.stateMachine?.stages ?? []) as Stage[];
+  const stage = stages.find((s) => s.id === row.state);
+  if (!stage) return problem(409, "invalid_transition", `State ${row.state} has no transitions`);
+  if (!stage.transitions.includes(transition)) {
+    return problem(409, "invalid_transition", `Illegal transition ${row.state} → ${transition}`, `allowed from ${row.state}: ${stage.transitions.join(", ")}`);
+  }
+
+  const publishedSha = transition === "accepted" ? `pending-merge-${Date.now()}` : null;
+  const seqRow = await env.DB.prepare("SELECT MAX(seq) AS s FROM proposal_events WHERE proposal_id = ?").bind(id).first() as { s: number } | null;
+  const seq = (seqRow?.s ?? -1) + 1;
+  const now = new Date().toISOString();
+  await env.DB.prepare("UPDATE proposals SET state = ?, updated_at = ?, published_sha = COALESCE(?, published_sha) WHERE id = ?").bind(transition, now, publishedSha, id).run();
+  await appendEvent(env, id, seq, transition, actor, publishedSha ? "PR merge recorded (slice 3 fills the real SHA)" : undefined);
+
+  return new Response(JSON.stringify({ id, state: transition, at: now }), {
+    status: 200,
+    headers: { "content-type": "application/json", vary: "accept", ...CORS },
+  });
+}
+
+/** GET /v1/proposals — list (filter by register/state). */
+export async function listProposals(req: Request, env: Env, url: URL): Promise<Response> {
+  const register = url.searchParams.get("register");
+  const state = url.searchParams.get("state");
+  const rows = await env.DB.prepare(
+    `SELECT id, register, state, title, created_by, created_at, updated_at, pr_url FROM proposals
+     WHERE (? IS NULL OR register = ?) AND (? IS NULL OR state = ?) ORDER BY updated_at DESC LIMIT 100`,
+  ).bind(register, register, state, state).all();
+  return new Response(JSON.stringify({ proposals: rows.results }), {
+    status: 200,
+    headers: { "content-type": "application/json", vary: "accept", ...CORS },
+  });
+}
+
+/** GET /v1/proposals/{id} — detail + append-only event log. */
+export async function getProposal(req: Request, env: Env, url: URL): Promise<Response> {
+  const id = url.pathname.split("/")[3];
+  const row = await env.DB.prepare("SELECT * FROM proposals WHERE id = ?").bind(id).first() as ProposalRow | null;
+  if (!row) return problem(404, "unknown_proposal", "No such proposal", id);
+  return new Response(JSON.stringify({
+    id: row.id, register: row.register, state: row.state, title: row.title,
+    payload: JSON.parse(row.payload || "[]"), pr_url: row.pr_url, published_sha: row.published_sha,
+    created_by: row.created_by, created_at: row.created_at, updated_at: row.updated_at,
+    events: await eventsFor(env, id),
+  }), { status: 200, headers: { "content-type": "application/json", vary: "accept", ...CORS } });
+}

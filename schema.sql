@@ -15,3 +15,8 @@ CREATE INDEX IF NOT EXISTS idx_csrc ON concept_sources(register, urn);
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 
 CREATE TABLE IF NOT EXISTS workflow_config(register TEXT PRIMARY KEY, spec TEXT, updated_by TEXT, updated_at TEXT);
+
+CREATE TABLE IF NOT EXISTS proposals(id TEXT PRIMARY KEY, register TEXT, state TEXT, title TEXT,
+  payload TEXT, pr_url TEXT, pr_state TEXT, created_by TEXT, created_at TEXT, updated_at TEXT, published_sha TEXT);
+CREATE TABLE IF NOT EXISTS proposal_events(proposal_id TEXT, seq INTEGER, state TEXT, actor TEXT,
+  at TEXT, note TEXT, PRIMARY KEY(proposal_id, seq));
