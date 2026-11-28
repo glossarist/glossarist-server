@@ -306,6 +306,43 @@
           "proposalStateChanged"
         ]
       }
+    },
+    {
+      "name": "proposals-list",
+      "path": "/v1/proposals",
+      "expect": {
+        "status": 200,
+        "contains": [
+          "proposals"
+        ]
+      }
+    },
+    {
+      "name": "proposal-create-refusal",
+      "path": "/v1/proposals",
+      "method": "POST",
+      "body": {
+        "register": "vim-2012",
+        "title": "x",
+        "changes": [
+          {
+            "op": "update"
+          }
+        ]
+      },
+      "expect": {
+        "status": 401,
+        "problem": true
+      }
+    },
+    {
+      "name": "proposal-transition-refusal",
+      "path": "/v1/proposals/does-not-exist/accept",
+      "method": "POST",
+      "expect": {
+        "status": 401,
+        "problem": true
+      }
     }
   ]
 }
