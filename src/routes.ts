@@ -5,6 +5,7 @@ import { sparqlEndpoint } from "./sparql.js";
 import { mcpEndpoint } from "./mcp.js";
 import { llmsTxt } from "./llms-txt.js";
 import { llmsFullTxt } from "./llms-full-txt.js";
+import { workflowEndpoint } from "./workflow.js";
 import { dcatEndpoint } from "./dcat.js";
 import { provEndpoint } from "./prov.js";
 import { ontologiesIndex, ontologyDoc } from "./ontologies.js";
@@ -233,6 +234,8 @@ export const routes: Route[] = [
   ["GET", /^\/openapi\.json$/, openapiEndpoint],
   ["GET", /^\/v1\/registers$/, registers],
   ["GET", /^\/v1\/registers\/[^/]+$/, registerOne],
+  ["GET", /^\/v1\/registers\/[^/]+\/workflow$/, workflowEndpoint],
+  ["PUT", /^\/v1\/registers\/[^/]+\/workflow$/, workflowEndpoint],
   ["GET", /^\/v1\/registers\/[^/]+\/concepts$/, concepts],
   ["GET", /^\/v1\/registers\/[^/]+\/exports\/[a-z]+$/, exportsFor],
   ["GET", /^\/v1\/concepts\/[^/]+$/, concept],

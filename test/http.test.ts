@@ -57,3 +57,20 @@ describe("withConditional (weak validators)", () => {
     expect(second.status).toBe(304);
   });
 });
+
+describe("workflow spec validation (slice 1)", () => {
+  it("validates the machine profile: stages, roles, control-body identities", async () => {
+    const { validateWorkflowSpec } = await import("../src/workflow.js");
+    const good = {
+      rolesAndResponsibilities: { registerOwner: {}, registerManager: {}, systemManager: {}, controlBody: {}, proposer: {}, user: {} },
+      "x-glossarist": {
+        stateMachine: { stages: [{ id: "draft", transitions: ["under-review"] }, { id: "under-review", transitions: ["accepted"], byRole: "controlBody" }, { id: "accepted", transitions: [] }] },
+        identities: { controlBody: ["oauth:alice"] },
+      },
+    };
+    expect(validateWorkflowSpec(good).ok).toBe(true);
+    const bad = validateWorkflowSpec({ "x-glossarist": { stateMachine: { stages: [{ id: "draft", transitions: ["nowhere"] }] } } });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.errors.join(" ")).toMatch(/rolesAndResponsibilities|controlBody|transition target/);
+  });
+});

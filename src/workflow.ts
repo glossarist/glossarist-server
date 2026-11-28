@@ -1,0 +1,89 @@
+// Editorial workflow (issue #45, slice 1): per-register procedure
+// configuration. The stored document is a FERIN register specification
+// (validated against the lifted FERIN JSON Schema shape at the machine
+// profile level — full draft-07 validation needs a validator dependency and
+// is deferred) plus the x-glossarist machine extensions our state machine
+// reads: the stage graph and the concrete identities per role.
+import { json, problem, withConditional } from "./http.js";
+import type { Env } from "./types.js";
+
+const ROLES = ["registerOwner", "registerManager", "systemManager", "controlBody", "proposer", "user"] as const;
+type Role = (typeof ROLES)[number];
+
+type Stage = { id: string; transitions: string[]; byRole?: Role };
+
+export type WorkflowSpec = {
+  rolesAndResponsibilities?: Record<string, unknown>;
+  governanceProcesses?: Record<string, unknown>;
+  "x-glossarist"?: {
+    stateMachine?: { stages: Stage[] };
+    identities?: Partial<Record<Role, string[]>>;
+  };
+};
+
+export type WorkflowCheck = { ok: true; spec: WorkflowSpec } | { ok: false; errors: string[] };
+
+/** Structural validation of the machine profile our state machine consumes. */
+export function validateWorkflowSpec(spec: unknown): WorkflowCheck {
+  const errors: string[] = [];
+  if (typeof spec !== "object" || spec === null || Array.isArray(spec)) return { ok: false, errors: ["spec must be an object"] };
+  const s = spec as WorkflowSpec;
+  const x = s["x-glossarist"];
+  if (typeof x !== "object" || x === null) errors.push('missing "x-glossarist" machine extensions');
+  const stages = x?.stateMachine?.stages;
+  if (!Array.isArray(stages) || stages.length < 2) {
+    errors.push('"x-glossarist.stateMachine.stages" must be an array of at least 2 stages');
+  } else {
+    const ids = new Set<string>();
+    for (const st of stages) {
+      if (typeof st?.id !== "string" || !st.id) errors.push("stage missing id");
+      else if (ids.has(st.id)) errors.push(`duplicate stage id: ${st.id}`);
+      else ids.add(st.id);
+      if (!Array.isArray(st.transitions) || st.transitions.length === 0) errors.push(`stage ${st?.id}: transitions must be a non-empty array`);
+      else for (const t of st.transitions) if (!ids.has(t) && !stages.some((s2) => s2.id === t)) errors.push(`stage ${st?.id}: transition target "${t}" is not a declared stage`);
+      if (st.byRole !== undefined && !ROLES.includes(st.byRole)) errors.push(`stage ${st?.id}: byRole "${st.byRole}" is not one of ${ROLES.join(", ")}`);
+    }
+  }
+  const roles = s.rolesAndResponsibilities;
+  if (typeof roles !== "object" || roles === null) errors.push('missing "rolesAndResponsibilities"');
+  else for (const r of ROLES) if (!(r in (roles as Record<string, unknown>))) errors.push(`rolesAndResponsibilities missing role: ${r}`);
+  const identities = x?.identities?.controlBody;
+  if (!Array.isArray(identities) || identities.length === 0) errors.push('"x-glossarist.identities.controlBody" must be a non-empty array of identity subjects');
+  return errors.length ? { ok: false, errors } : { ok: true, spec };
+}
+
+export async function getWorkflowConfig(env: Env, register: string): Promise<WorkflowSpec | null> {
+  const row = await env.DB.prepare("SELECT spec FROM workflow_config WHERE register = ?").bind(register).first() as { spec: string } | null;
+  return row ? (JSON.parse(row.spec) as WorkflowSpec) : null;
+}
+
+export async function putWorkflowConfig(env: Env, register: string, spec: WorkflowSpec, actor: string): Promise<void> {
+  await env.DB.prepare(
+    `INSERT INTO workflow_config(register, spec, updated_by, updated_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT(register) DO UPDATE SET spec = excluded.spec, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
+  ).bind(register, JSON.stringify(spec), actor, new Date().toISOString()).run();
+}
+
+/** GET/PUT /v1/registers/{id}/workflow — PUT is admin-token gated in slice 1 (OAuth role binding is a later slice). */
+export async function workflowEndpoint(req: Request, env: Env, url: URL): Promise<Response> {
+  const register = url.pathname.split("/")[3];
+  const reg = await env.DB.prepare("SELECT id FROM registers WHERE id = ?").bind(register).first();
+  if (!reg) return problem(404, "unknown_register", "Unknown register", register);
+
+  if (req.method === "GET") {
+    const spec = await getWorkflowConfig(env, register);
+    if (!spec) return problem(409, "workflow_not_configured", "This register has no editorial workflow configured", "proposals cannot be created for this register until the registerOwner installs a workflow specification");
+    return withConditional(json({ register, workflow: spec }), req);
+  }
+
+  if (req.method !== "PUT") return problem(405, "method_not_allowed", "GET or PUT");
+  const token = req.headers.get("authorization")?.replace(/^Bearer /, "");
+  if (!env.ADMIN_TOKEN || token !== env.ADMIN_TOKEN) return problem(401, "unauthorized", "Admin token required (registerOwner action; OAuth role binding arrives in a later slice)");
+  let body: unknown;
+  try { body = await req.json(); } catch { return problem(400, "invalid_json", "Request body must be JSON"); }
+  const check = validateWorkflowSpec(body);
+  if (!check.ok) return problem(422, "invalid_workflow_spec", "Workflow specification failed validation", check.errors.join("; "));
+  const actor = req.headers.get("x-glossarist-actor") ?? "admin";
+  await putWorkflowConfig(env, register, check.spec, actor);
+  return json({ register, configured: true, validatedProfile: "x-glossarist-machine-profile", note: "stored as a FERIN register specification; full draft-07 validation of every section is deferred (no validator dependency)" });
+}
