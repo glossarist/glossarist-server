@@ -1,4 +1,7 @@
 import { dispatch } from "./routes.js";
+import { ReviewQueueDurableObject } from "./review-queue.js";
+
+export { ReviewQueueDurableObject };
 import { cors, problem } from "./http.js";
 import type { Env } from "./types.js";
 
