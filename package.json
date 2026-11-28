@@ -17,6 +17,6 @@
   },
   "dependencies": {
     "glossarist-mcp": "github:glossarist/glossarist-mcp#main",
-    "glossarist-sparql": "^0.1.1"
+    "glossarist-sparql": "github:glossarist/glossarist-sparql#7899d79"
   }
 }
