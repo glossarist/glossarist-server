@@ -18,6 +18,7 @@ export type WorkflowSpec = {
   "x-glossarist"?: {
     stateMachine?: { stages: Stage[] };
     identities?: Partial<Record<Role, string[]>>;
+    minReviewWindowDays?: number;
   };
 };
 

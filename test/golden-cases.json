@@ -361,6 +361,15 @@
         "status": 401,
         "problem": true
       }
+    },
+    {
+      "name": "sweep-refusal",
+      "path": "/v1/sweep",
+      "method": "POST",
+      "expect": {
+        "status": 401,
+        "problem": true
+      }
     }
   ]
 }
