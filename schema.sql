@@ -13,3 +13,5 @@ CREATE INDEX IF NOT EXISTS idx_sources ON sources(register, urn);
 CREATE TABLE IF NOT EXISTS concept_sources(register TEXT, uuid TEXT, urn TEXT, clause TEXT, kind TEXT);
 CREATE INDEX IF NOT EXISTS idx_csrc ON concept_sources(register, urn);
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
+
+CREATE TABLE IF NOT EXISTS workflow_config(register TEXT PRIMARY KEY, spec TEXT, updated_by TEXT, updated_at TEXT);
