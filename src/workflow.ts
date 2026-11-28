@@ -39,7 +39,7 @@ export function validateWorkflowSpec(spec: unknown): WorkflowCheck {
       if (typeof st?.id !== "string" || !st.id) errors.push("stage missing id");
       else if (ids.has(st.id)) errors.push(`duplicate stage id: ${st.id}`);
       else ids.add(st.id);
-      if (!Array.isArray(st.transitions) || st.transitions.length === 0) errors.push(`stage ${st?.id}: transitions must be a non-empty array`);
+      if (!Array.isArray(st.transitions)) errors.push(`stage ${st?.id}: transitions must be an array (terminal stages may be empty)`);
       else for (const t of st.transitions) if (!ids.has(t) && !stages.some((s2) => s2.id === t)) errors.push(`stage ${st?.id}: transition target "${t}" is not a declared stage`);
       if (st.byRole !== undefined && !ROLES.includes(st.byRole)) errors.push(`stage ${st?.id}: byRole "${st.byRole}" is not one of ${ROLES.join(", ")}`);
     }
