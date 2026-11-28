@@ -26,8 +26,8 @@ export class LocalGitBridge {
     this.git(repo, ["commit", "-m", `Proposal ${proposalId}: ${title}`]);
     return { prUrl: `local:${repo}@${branch}`, prState: "open" };
   }
-  merge({ proposalId }) {
-    const repo = resolve(this.cloneRoot, register || this.cloneRoot);
+  merge({ proposalId, register }) {
+    const repo = resolve(this.cloneRoot, register);
     const branch = `proposals/${proposalId}`;
     this.git(repo, ["checkout", "main"]);
     this.git(repo, ["merge", "--no-ff", "-m", `Merge proposal ${proposalId}`, branch]);
