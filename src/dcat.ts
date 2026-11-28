@@ -21,9 +21,14 @@ type RegRow = {
   languages: string; concept_count: number; edition: string | null;
 };
 
+// Dataset/service IRIs must be STABLE for federation harvesters: they are
+// minted against the canonical origin even when the document is served from
+// a fallback host. Links the reader follows stay same-origin where possible.
+const CANONICAL_ORIGIN = "https://vocab.oimlsmart.org";
+
 export async function dcatEndpoint(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
-  const base = url.origin;
+  const base = url.origin === CANONICAL_ORIGIN ? url.origin : CANONICAL_ORIGIN;
   const regs = await env.DB.prepare(
     "SELECT id, title, subtitle, uri_base, languages, concept_count, edition FROM registers ORDER BY series, edition",
   ).all();
