@@ -343,6 +343,24 @@
         "status": 401,
         "problem": true
       }
+    },
+    {
+      "name": "proposal-no-bridge-honest",
+      "path": "/v1/proposals",
+      "method": "POST",
+      "body": {
+        "register": "viml-2022",
+        "title": "no workflow",
+        "changes": [
+          {
+            "op": "update"
+          }
+        ]
+      },
+      "expect": {
+        "status": 401,
+        "problem": true
+      }
     }
   ]
 }

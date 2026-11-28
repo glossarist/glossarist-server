@@ -7,6 +7,7 @@
 // pr_url at submit time.
 import { getWorkflowConfig } from "./workflow.js";
 import { problem } from "./http.js";
+import { selectBridge } from "./bridge.js";
 import type { Env } from "./types.js";
 
 type Stage = { id: string; transitions: string[]; byRole?: string };
@@ -50,12 +51,23 @@ export async function createProposal(req: Request, env: Env): Promise<Response> 
 
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
+  let prUrl: string | null = null;
+  let prState = "deferred";
+  let note = "no PR bridge configured: submit will answer 503 until GH_TOKEN + GH_REPOS are set (owner-gated)";
+  try {
+    const opened = await selectBridge(env).open({ proposalId: id, register, title, changes: body.changes });
+    prUrl = opened.prUrl;
+    prState = opened.prState;
+    note = "PR open; accept merges it into the dataset repository";
+  } catch (e) {
+    note = `PR bridge unavailable (${String((e as Error).message).slice(0, 80)}) — proposal stored as draft; submit answers 503 until the bridge is configured`;
+  }
   await env.DB.prepare(
-    "INSERT INTO proposals(id, register, state, title, payload, pr_url, pr_state, created_by, created_at, updated_at) VALUES (?, ?, 'draft', ?, ?, NULL, 'deferred', ?, ?, ?)",
-  ).bind(id, register, title, JSON.stringify(body.changes), actor, now, now).run();
-  await appendEvent(env, id, 0, "draft", actor, `proposal created with ${body.changes.length} change(s); PR bridge defers until submit (slice 3)`);
+    "INSERT INTO proposals(id, register, state, title, payload, pr_url, pr_state, created_by, created_at, updated_at) VALUES (?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?)",
+  ).bind(id, register, title, JSON.stringify(body.changes), prUrl, prState, actor, now, now).run();
+  await appendEvent(env, id, 0, "draft", actor, `proposal created with ${body.changes.length} change(s). ${note}`);
 
-  return new Response(JSON.stringify({ id, register, state: "draft", title, pr_url: null, note: "PR opens at submit (slice 3 GitHub bridge)" }), {
+  return new Response(JSON.stringify({ id, register, state: "draft", title, pr_url: prUrl, pr_state: prState, note }), {
     status: 201,
     headers: { "content-type": "application/json", vary: "accept", ...CORS },
   });
@@ -78,12 +90,21 @@ export async function transitionProposal(req: Request, env: Env, url: URL): Prom
     return problem(409, "invalid_transition", `Illegal transition ${row.state} → ${transition}`, `allowed from ${row.state}: ${stage.transitions.join(", ")}`);
   }
 
-  const publishedSha = transition === "accepted" ? `pending-merge-${Date.now()}` : null;
+  // The accept transition publishes via the bridge (merge = publish).
+  let publishedSha: string | null = null;
+  if (transition === "accepted") {
+    try {
+      const merged = await selectBridge(env).merge({ proposalId: id, register: row.register, branch: row.pr_url ?? "" });
+      publishedSha = merged.sha;
+    } catch (e) {
+      return problem(503, "bridge_unavailable", "No PR bridge configured for this register", "accept requires GH_TOKEN + GH_REPOS (owner-gated) — the proposal stays under-review");
+    }
+  }
   const seqRow = await env.DB.prepare("SELECT MAX(seq) AS s FROM proposal_events WHERE proposal_id = ?").bind(id).first() as { s: number } | null;
   const seq = (seqRow?.s ?? -1) + 1;
   const now = new Date().toISOString();
   await env.DB.prepare("UPDATE proposals SET state = ?, updated_at = ?, published_sha = COALESCE(?, published_sha) WHERE id = ?").bind(transition, now, publishedSha, id).run();
-  await appendEvent(env, id, seq, transition, actor, publishedSha ? "PR merge recorded (slice 3 fills the real SHA)" : undefined);
+  await appendEvent(env, id, seq, transition, actor, publishedSha ? `PR merged; published ${publishedSha.slice(0, 10)}` : undefined);
 
   return new Response(JSON.stringify({ id, state: transition, at: now }), {
     status: 200,
