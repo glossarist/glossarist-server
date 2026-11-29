@@ -75,9 +75,28 @@ const unit: ItemClass = {
   },
 };
 
+const quantity: ItemClass = {
+  id: "quantity",
+  label: "Quantity kind (ISQ; qudt:QuantityKind; si-quantities tenant)",
+  schema: { $ref: "https://glossarist.org/concept-model/quantity.schema.json" },
+  shaclRef: null,
+  ontologyModule: "qudt",
+  browserSurfaces: { list: "/vocab/dataset/{registerId}", detail: "/vocab/dataset/{registerId}/concept/{uuid}" },
+  exports: ["json", "jsonld", "turtle", "csv"],
+  identityProjection(row) {
+    return {
+      identifier: row.identifier,
+      status: row.status,
+      title: row.identifier,
+      searchable: [],
+    };
+  },
+};
+
 const registry = new Map<string, ItemClass>([
   [glossary.id, glossary],
   [unit.id, unit],
+  [quantity.id, quantity],
 ]);
 
 export function registerItemClass(cls: ItemClass): void {

@@ -9,6 +9,11 @@ describe("item-class registry (#46 slice 1)", () => {
     expect(getItemClass("unit")?.ontologyModule).toBe("qudt");
   });
 
+  it("registers the quantity class (si-quantities tenant)", () => {
+    expect(itemClassIds()).toContain("quantity");
+    expect(getItemClass("quantity")?.ontologyModule).toBe("qudt");
+  });
+
   it("returns null honestly for an unknown class", () => {
     expect(getItemClass("nope")).toBeNull();
   });

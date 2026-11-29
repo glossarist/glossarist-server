@@ -17,10 +17,12 @@ const BUILD_ID = opt("build-id") ?? `local-${new Date().toISOString().replace(/[
 const PUSH = args.includes("--push");
 const LOCAL = args.includes("--local"); // staging/local proof mode: D1 --local, no R2/KV writes
 const ENABLE_CLASS = opt("enable-class"); // enable the items data plane for a class (#46 slice 2 staging)
+const ITEM_CLASS = opt("class") ?? "glossary"; // item class to project ingested rows as (#46 slice 3)
 const ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID;
 if (!PUSH) console.log("DRY RUN (pass --push to write)");
 if (PUSH && !ACCOUNT && !LOCAL) { console.error("CLOUDFLARE_ACCOUNT_ID required for --push"); process.exit(1); }
 if (ENABLE_CLASS && !/^[a-z][a-z-]*$/.test(ENABLE_CLASS)) { console.error("--enable-class must be a class id"); process.exit(1); }
+if (!/^[a-z][a-z-]*$/.test(ITEM_CLASS)) { console.error("--class must be a class id"); process.exit(1); }
 
 const wr = (args_, opts = {}) => {
   if (!PUSH) return;
@@ -62,9 +64,9 @@ for (const reg of entries) {
         statements.push(
           `INSERT OR REPLACE INTO concepts(register, uuid, identifier, status, title_eng) VALUES (${sql(reg)}, ${sql(c.id)}, ${sql(c.designations?.eng ?? Object.values(c.designations ?? {})[0] ?? null)}, ${sql(c.status ?? "valid")}, ${sql(c.eng ?? null)});`,
         );
-        // generic items core (#46): glossary items as the glossary class projection
+        // generic items core (#46): items projected under the ingest's class
         statements.push(
-          `INSERT OR REPLACE INTO items(register, uuid, class, identifier, status, valid_from, valid_to) VALUES (${sql(reg)}, ${sql(c.id)}, 'glossary', ${sql(c.designations?.eng ?? Object.values(c.designations ?? {})[0] ?? null)}, ${sql(c.status ?? "valid")}, NULL, NULL);`,
+          `INSERT OR REPLACE INTO items(register, uuid, class, identifier, status, valid_from, valid_to) VALUES (${sql(reg)}, ${sql(c.id)}, '${ITEM_CLASS}', ${sql(c.designations?.eng ?? Object.values(c.designations ?? {})[0] ?? null)}, ${sql(c.status ?? "valid")}, NULL, NULL);`,
         );
         for (const [lang, d] of Object.entries(c.designations ?? {})) {
           if (!d) continue;
@@ -156,10 +158,15 @@ for (const reg of entries) {
 
 statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('build_id', ${sql(BUILD_ID)});`);
 
-// item-class registry seed (#46): both classes registered DISABLED — the
-// data plane is flag-gated until tenants need it.
-statements.push(`INSERT OR REPLACE INTO item_classes(id, label, enabled) VALUES ('glossary', 'Glossary concept (ISO 10241-1)', 0);`);
-statements.push(`INSERT OR REPLACE INTO item_classes(id, label, enabled) VALUES ('unit', 'Unit of measurement (QUDT-aligned)', 0);`);
+// item-class registry seed (#46): registration never flips the enabled
+// flag (UPSERT keeps an existing flag) — the data plane is flag-gated
+// until tenants need it.
+statements.push(`INSERT INTO item_classes(id, label, enabled) VALUES ('glossary', 'Glossary concept (ISO 10241-1)', 0)
+  ON CONFLICT(id) DO UPDATE SET label = excluded.label;`);
+statements.push(`INSERT INTO item_classes(id, label, enabled) VALUES ('unit', 'Unit of measurement (QUDT-aligned)', 0)
+  ON CONFLICT(id) DO UPDATE SET label = excluded.label;`);
+statements.push(`INSERT INTO item_classes(id, label, enabled) VALUES ('quantity', 'Quantity kind (ISQ; qudt:QuantityKind)', 0)
+  ON CONFLICT(id) DO UPDATE SET label = excluded.label;`);
 if (ENABLE_CLASS) {
   statements.push(`UPDATE item_classes SET enabled = 1 WHERE id = '${ENABLE_CLASS}';`);
   console.log(`items data plane: class "${ENABLE_CLASS}" ENABLED (staging/local)`);
