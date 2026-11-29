@@ -370,6 +370,25 @@
         "status": 401,
         "problem": true
       }
+    },
+    {
+      "name": "item-classes-list",
+      "path": "/v1/item-classes",
+      "expect": {
+        "status": 200,
+        "contains": [
+          "glossary",
+          "flag-gated"
+        ]
+      }
+    },
+    {
+      "name": "items-gated",
+      "path": "/v1/items?register=vim-2012",
+      "expect": {
+        "status": 409,
+        "problem": true
+      }
     }
   ]
 }

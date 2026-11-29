@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { getItemClass, itemClassIds, itemClassCatalog, registerItemClass } from "../src/items.js";
+
+describe("item-class registry (#46 slice 1)", () => {
+  it("registers glossary and unit as the first two classes", () => {
+    expect(itemClassIds()).toContain("glossary");
+    expect(itemClassIds()).toContain("unit");
+    expect(getItemClass("glossary")?.ontologyModule).toBe("gloss");
+    expect(getItemClass("unit")?.ontologyModule).toBe("qudt");
+  });
+
+  it("returns null honestly for an unknown class", () => {
+    expect(getItemClass("nope")).toBeNull();
+  });
+
+  it("rejects duplicate registration (OCP: extend, don't overwrite)", () => {
+    const cls = getItemClass("glossary")!;
+    expect(() => registerItemClass(cls)).toThrow(/already registered/);
+  });
+
+  it("exposes the catalog with the honest gating note and no item data", () => {
+    const catalog = itemClassCatalog();
+    expect(catalog.length).toBeGreaterThanOrEqual(2);
+    for (const entry of catalog) {
+      expect(entry).toHaveProperty("id");
+      expect(entry).toHaveProperty("exports");
+      expect(String((entry as { note: string }).note)).toMatch(/flag-gated/);
+    }
+  });
+
+  it("projects identity/search fields from a generic items row", () => {
+    const cls = getItemClass("glossary")!;
+    const p = cls.identityProjection({
+      register: "vim-2012", uuid: "u1", class: "glossary",
+      identifier: "1.1", status: "valid", valid_from: null, valid_to: null,
+    });
+    expect(p.identifier).toBe("1.1");
+    expect(p.status).toBe("valid");
+    expect(p.searchable).toEqual([]);
+  });
+});

@@ -59,6 +59,10 @@ for (const reg of entries) {
         statements.push(
           `INSERT OR REPLACE INTO concepts(register, uuid, identifier, status, title_eng) VALUES (${sql(reg)}, ${sql(c.id)}, ${sql(c.designations?.eng ?? Object.values(c.designations ?? {})[0] ?? null)}, ${sql(c.status ?? "valid")}, ${sql(c.eng ?? null)});`,
         );
+        // generic items core (#46): glossary items as the glossary class projection
+        statements.push(
+          `INSERT OR REPLACE INTO items(register, uuid, class, identifier, status, valid_from, valid_to) VALUES (${sql(reg)}, ${sql(c.id)}, 'glossary', ${sql(c.designations?.eng ?? Object.values(c.designations ?? {})[0] ?? null)}, ${sql(c.status ?? "valid")}, NULL, NULL);`,
+        );
         for (const [lang, d] of Object.entries(c.designations ?? {})) {
           if (!d) continue;
           designationRows++;
@@ -148,6 +152,11 @@ for (const reg of entries) {
 }
 
 statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('build_id', ${sql(BUILD_ID)});`);
+
+// item-class registry seed (#46): both classes registered DISABLED — the
+// data plane is flag-gated until tenants need it.
+statements.push(`INSERT OR REPLACE INTO item_classes(id, label, enabled) VALUES ('glossary', 'Glossary concept (ISO 10241-1)', 0);`);
+statements.push(`INSERT OR REPLACE INTO item_classes(id, label, enabled) VALUES ('unit', 'Unit of measurement (QUDT-aligned)', 0);`);
 
 // SHACL validation gate (#33): validate the aggregates against the GLOSS
 // shapes when pyshacl is available (python3 -m pip install pyshacl).

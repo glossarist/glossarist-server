@@ -20,3 +20,12 @@ CREATE TABLE IF NOT EXISTS proposals(id TEXT PRIMARY KEY, register TEXT, state T
   payload TEXT, pr_url TEXT, pr_state TEXT, created_by TEXT, created_at TEXT, updated_at TEXT, published_sha TEXT);
 CREATE TABLE IF NOT EXISTS proposal_events(proposal_id TEXT, seq INTEGER, state TEXT, actor TEXT,
   at TEXT, note TEXT, PRIMARY KEY(proposal_id, seq));
+
+-- Generic items core (#46): one row per register item regardless of class;
+-- the glossary `concepts` table remains the glossary item-class projection.
+-- Rows are written by ingest; the data plane (/v1/items) is flag-gated and
+-- has no production exposure until tenants need it.
+CREATE TABLE IF NOT EXISTS item_classes(id TEXT PRIMARY KEY, label TEXT, enabled INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS items(register TEXT, uuid TEXT, class TEXT, identifier TEXT, status TEXT,
+  valid_from TEXT, valid_to TEXT, PRIMARY KEY(register, uuid, class));
+CREATE INDEX IF NOT EXISTS idx_items_reg ON items(register, class, identifier);
