@@ -5,7 +5,9 @@
 // CLI (scripts/local-bridge.mjs documents the same contract for node).
 import type { Env } from "./types.js";
 
-export type BridgeInput = { proposalId: string; register: string; title: string; changes: unknown[] };
+/** A dataset file the proposal's PR should write (rendered from its changes). */
+export type BridgeFile = { path: string; content: string };
+export type BridgeInput = { proposalId: string; register: string; title: string; changes: unknown[]; files?: BridgeFile[] };
 export type BridgeOpen = { prUrl: string; prState: "open" };
 export type BridgeMerge = { sha: string };
 
@@ -24,6 +26,16 @@ export class DeferredBridge implements ProposalBridge {
   }
 }
 
+/** UTF-8-safe base64 (btoa alone throws on non-Latin-1 concept content). */
+function toBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
+
 /** GitHub PR bridge — requires GH_TOKEN plus the per-register repo mapping (GH_REPOS). */
 export class GitHubBridge implements ProposalBridge {
   constructor(private readonly token: string, private readonly repoByRegister: Record<string, string>) {}
@@ -32,15 +44,80 @@ export class GitHubBridge implements ProposalBridge {
     if (!repo) throw new Error(`bridge: no GitHub repo mapped for register ${register}`);
     return repo;
   }
+  private api(repo: string, path: string, init: RequestInit): Promise<Response> {
+    return fetch(`https://api.github.com/repos/${repo}${path}`, {
+      ...init,
+      headers: { authorization: `Bearer ${this.token}`, "content-type": "application/json", accept: "application/vnd.github+json", ...(init.headers ?? {}) },
+    });
+  }
+
+  /**
+   * Commit the rendered files to the proposal branch (git data API —
+   * Workers cannot spawn git): branch off base, one commit with all files,
+   * then open the PR. Without files, the branch is expected to be prepared
+   * externally (the glossarist-ruby bridge CLI contract, #285) and only
+   * the PR is opened.
+   */
+  private async prepareBranch(repo: string, branch: string, base: string, files: BridgeFile[], message: string): Promise<void> {
+    const refRes = await this.api(repo, `/git/ref/heads/${base}`, { method: "GET" });
+    if (!refRes.ok) throw new Error(`bridge: cannot read base branch ${base} (${refRes.status})`);
+    const ref = (await refRes.json()) as { object: { sha: string } };
+    const baseSha = ref.object.sha;
+
+    // Create the proposal branch; 422 means a retry reusing the existing one.
+    const createRes = await this.api(repo, "/git/refs", {
+      method: "POST",
+      body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: baseSha }),
+    });
+    if (!createRes.ok && createRes.status !== 422) throw new Error(`bridge: branch create failed (${createRes.status})`);
+
+    const blobShas: { sha: string }[] = [];
+    for (const file of files) {
+      const blobRes = await this.api(repo, "/git/blobs", {
+        method: "POST",
+        body: JSON.stringify({ content: toBase64(file.content), encoding: "base64" }),
+      });
+      if (!blobRes.ok) throw new Error(`bridge: blob create failed for ${file.path} (${blobRes.status})`);
+      blobShas.push((await blobRes.json()) as { sha: string });
+    }
+    const treeRes = await this.api(repo, "/git/trees", {
+      method: "POST",
+      body: JSON.stringify({
+        base_tree: baseSha,
+        tree: files.map((file, i) => ({ path: file.path, mode: "100644", type: "blob", sha: blobShas[i]!.sha })),
+      }),
+    });
+    if (!treeRes.ok) throw new Error(`bridge: tree create failed (${treeRes.status})`);
+    const tree = (await treeRes.json()) as { sha: string };
+
+    const commitRes = await this.api(repo, "/git/commits", {
+      method: "POST",
+      body: JSON.stringify({ message, tree: tree.sha, parents: [baseSha] }),
+    });
+    if (!commitRes.ok) throw new Error(`bridge: commit create failed (${commitRes.status})`);
+    const commit = (await commitRes.json()) as { sha: string };
+
+    const updateRes = await this.api(repo, `/git/refs/heads/${branch}`, {
+      method: "PATCH",
+      body: JSON.stringify({ sha: commit.sha, force: true }),
+    });
+    if (!updateRes.ok) throw new Error(`bridge: branch update failed (${updateRes.status})`);
+  }
+
   async open(input: BridgeInput): Promise<BridgeOpen> {
     const repo = this.repoFor(input.register);
     const branch = `proposals/${input.proposalId}`;
+    if (input.files && input.files.length > 0) {
+      await this.prepareBranch(repo, branch, "main", input.files, `Proposal ${input.proposalId}: ${input.title}`);
+    }
     // The change rendering (YAML diff on the branch) is the glossarist-ruby
     // bridge CLI's contract (#285); this call opens the PR for that branch.
-    const res = await fetch(`https://api.github.com/repos/${repo}/pulls`, {
+    const body = input.files && input.files.length > 0
+      ? JSON.stringify(input.changes, null, 2) + "\n\nRendered files:\n" + input.files.map((f) => `- \`${f.path}\``).join("\n")
+      : JSON.stringify(input.changes, null, 2);
+    const res = await this.api(repo, "/pulls", {
       method: "POST",
-      headers: { authorization: `Bearer ${this.token}`, "content-type": "application/json", accept: "application/vnd.github+json" },
-      body: JSON.stringify({ title: `[Proposal ${input.proposalId}] ${input.title}`, head: branch, base: "main", body: JSON.stringify(input.changes, null, 2) }),
+      body: JSON.stringify({ title: `[Proposal ${input.proposalId}] ${input.title}`, head: branch, base: "main", body }),
     });
     if (!res.ok) throw new Error(`bridge: GitHub PR open failed (${res.status})`);
     const pr = (await res.json()) as { html_url: string };
