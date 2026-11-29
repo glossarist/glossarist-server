@@ -8,6 +8,9 @@
 import { getWorkflowConfig } from "./workflow.js";
 import { problem } from "./http.js";
 import { selectBridge } from "./bridge.js";
+import type { BridgeFile } from "./bridge.js";
+import { changesToFiles } from "./editor/changes.js";
+import type { EditorChange } from "./editor/changes.js";
 import type { Env } from "./types.js";
 
 type Stage = { id: string; transitions: string[]; byRole?: string };
@@ -53,12 +56,20 @@ export async function createProposal(req: Request, env: Env): Promise<Response> 
   const now = new Date().toISOString();
   let prUrl: string | null = null;
   let prState = "deferred";
+  let files: BridgeFile[] | undefined;
+  let rendered = "";
+  try {
+    files = changesToFiles(body.changes as EditorChange[]);
+    rendered = `${files.length} dataset file(s) rendered for the PR`;
+  } catch (e) {
+    rendered = `file rendering unavailable (${String((e as Error).message).slice(0, 120)}) — the proposal carries its raw changes only`;
+  }
   let note = "no PR bridge configured: submit will answer 503 until GH_TOKEN + GH_REPOS are set (owner-gated)";
   try {
-    const opened = await selectBridge(env).open({ proposalId: id, register, title, changes: body.changes });
+    const opened = await selectBridge(env).open({ proposalId: id, register, title, changes: body.changes, files });
     prUrl = opened.prUrl;
     prState = opened.prState;
-    note = "PR open; accept merges it into the dataset repository";
+    note = `PR open (${rendered}); accept merges it into the dataset repository`;
   } catch (e) {
     note = `PR bridge unavailable (${String((e as Error).message).slice(0, 80)}) — proposal stored as draft; submit answers 503 until the bridge is configured`;
   }
