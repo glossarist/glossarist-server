@@ -51,3 +51,6 @@ Denominator: a 26-item query-surface checklist appropriate to read-only vocabula
 
 ## Architecture note (parity)
 Per-concept artifacts (json/ttl/tbx/jsonld/yaml) are served by the tenant's static host (today: oimlsmart.github.io/vocab, mirrored at www.oimlsmart.org/vocab) — `/id` IRIs and RDF-form requests 303 to them. The Worker serves aggregates (R2), the full dynamic API, SPARQL, MCP, /dcat, /prov, /ontologies, and the site upgrade path (#25: R2-backed static streaming — Workers Static Assets ruled out by the 45,130-file/576 MB build). Per-concept R2 mirroring is a Phase-2 option.
+
+## Generic-items core, slice 2 proof (#46, 2026-11-29)
+Glossary runs unchanged over the generic core, verified locally (local-staging equivalent — no production flag flip): local D1 seeded via `scripts/ingest.mjs --local --push --enable-class glossary` (11 registers, 8,177 concepts → `items` rows projected); `wrangler dev` + `GET /v1/items?register=vim-2012&class=glossary` → 200 with item rows through the registry projection; `class=unit` → 409 gated; `GET /v1/registers/vim-2012/concepts` byte-identical v1 shape. The `--enable-class` gate is staging/local only — production `item_classes.enabled` stays 0 until tenants need it (owner decision).

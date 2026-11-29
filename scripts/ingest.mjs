@@ -15,9 +15,12 @@ const DATA = resolve(opt("data") ?? "../../oimlsmart/vocab/dist/data");
 const ONTOLOGIES = opt("ontologies") ? resolve(opt("ontologies")) : null;
 const BUILD_ID = opt("build-id") ?? `local-${new Date().toISOString().replace(/[:.]/g, "-")}`;
 const PUSH = args.includes("--push");
+const LOCAL = args.includes("--local"); // staging/local proof mode: D1 --local, no R2/KV writes
+const ENABLE_CLASS = opt("enable-class"); // enable the items data plane for a class (#46 slice 2 staging)
 const ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID;
 if (!PUSH) console.log("DRY RUN (pass --push to write)");
-if (PUSH && !ACCOUNT) { console.error("CLOUDFLARE_ACCOUNT_ID required for --push"); process.exit(1); }
+if (PUSH && !ACCOUNT && !LOCAL) { console.error("CLOUDFLARE_ACCOUNT_ID required for --push"); process.exit(1); }
+if (ENABLE_CLASS && !/^[a-z][a-z-]*$/.test(ENABLE_CLASS)) { console.error("--enable-class must be a class id"); process.exit(1); }
 
 const wr = (args_, opts = {}) => {
   if (!PUSH) return;
@@ -157,6 +160,10 @@ statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('build_id', ${s
 // data plane is flag-gated until tenants need it.
 statements.push(`INSERT OR REPLACE INTO item_classes(id, label, enabled) VALUES ('glossary', 'Glossary concept (ISO 10241-1)', 0);`);
 statements.push(`INSERT OR REPLACE INTO item_classes(id, label, enabled) VALUES ('unit', 'Unit of measurement (QUDT-aligned)', 0);`);
+if (ENABLE_CLASS) {
+  statements.push(`UPDATE item_classes SET enabled = 1 WHERE id = '${ENABLE_CLASS}';`);
+  console.log(`items data plane: class "${ENABLE_CLASS}" ENABLED (staging/local)`);
+}
 
 // SHACL validation gate (#33): validate the aggregates against the GLOSS
 // shapes when pyshacl is available (python3 -m pip install pyshacl).
@@ -237,7 +244,7 @@ const wranglerArgs = (key, path) =>
 const putOnce = ([bin, args]) => new Promise((res, rej) => {
   execFile(bin, args, { env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: ACCOUNT }, stdio: "ignore", shell: process.platform === "win32" }, (err) => (err ? rej(err) : res()));
 });
-await (async () => {
+if (!LOCAL) await (async () => {
   let idx = 0, done = 0;
   const failed = [];
   const worker = async () => {
@@ -260,7 +267,7 @@ await (async () => {
     process.exit(1);
   }
 })();
-console.log(`r2 uploads complete: ${r2Keys.length}`);
+if (!LOCAL) console.log(`r2 uploads complete: ${r2Keys.length}`);
 
 // --- write batched SQL + execute ------------------------------------------
 const BATCH = 400;
@@ -273,8 +280,8 @@ for (let i = 0; i < statements.length; i += BATCH) {
   files.push(f);
 }
 console.log(`sql batches: ${files.length}`);
-for (const f of files) wr(["d1", "execute", "glossarist", "--remote", "-y", "--file", f], { quiet: true });
+for (const f of files) wr(["d1", "execute", "glossarist", LOCAL ? "--local" : "--remote", "-y", "--file", f], { quiet: true });
 
-wr(["kv", "key", "put", "build_id", BUILD_ID, "--namespace-id", "3b2f36d46cbf490f974dc6121b3428b4", "--remote"], { quiet: false });
+if (!LOCAL) wr(["kv", "key", "put", "build_id", BUILD_ID, "--namespace-id", "3b2f36d46cbf490f974dc6121b3428b4", "--remote"], { quiet: false });
 rmSync(dirOut, { recursive: true, force: true });
-console.log(`INGESTED build ${BUILD_ID}: ${entries.length} registers, ${conceptRows} concepts, ${r2Keys.length} R2 objects`);
+console.log(`INGESTED${LOCAL ? " (local)" : ""} build ${BUILD_ID}: ${entries.length} registers, ${conceptRows} concepts, ${LOCAL ? 0 : r2Keys.length} R2 objects`);
