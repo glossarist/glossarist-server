@@ -4,7 +4,19 @@
 // changes through POST /v1/proposals:
 //
 //   changes: [{ op: "update", uuid: "<conceptId>", data: <gl:-prefixed
-//             JSON-LD localization> }]
+//             JSON-LD localization OR whole concept doc> }]
+//
+// Two wire shapes arrive here (same preservation contract, one routing
+// decision in changesToFiles):
+//   - localization-shaped `data` (carries gl:languageCode) — the edit path
+//     (concept-browser concept-form.ts); renders one localization doc.
+//   - concept-doc-shaped `data` (carries gl:localizedConcept) — the NEW
+//     -localization path of the translate slice (concept-browser#274,
+//     lib/editor/translate.ts translationPayload): adding a member to the
+//     localization map is a concept-level change, so the payload carries
+//     the WHOLE wire concept (identifier + localizedConcept map with every
+//     language, the target one seeded in); renders the full v3 multi-doc
+//     file (managed-concept head doc + one localization doc per language).
 //
 // This module translates that wire shape into real dataset-file content
 // (glossarist v3 managed-concept YAML, the multi-doc format written by
@@ -86,6 +98,13 @@ const LOCALIZATION_KEY_MAP: Readonly<Record<string, string>> = {
  * value passes through untouched rather than being synthesized into YAML.
  */
 const PASS_THROUGH_PREFIX = "gl:";
+
+// Concept-level wire keys — the whole-concept-doc shape (translate slice
+// #274) carries these on the concept object itself.
+const IDENTIFIER_WIRE_KEY = "gl:identifier";
+const LOCALIZED_CONCEPT_WIRE_KEY = "gl:localizedConcept";
+const CONCEPT_STATUS_WIRE_KEY = "gl:status";
+const LANGUAGE_CODE_WIRE_KEY = "gl:languageCode";
 
 /** JSON-LD envelope keys — read-model artifacts, dropped. */
 const ENVELOPE_KEYS = new Set(["@id", "@type", "@context"]);
@@ -192,17 +211,92 @@ export function wireLocalizationToConceptDoc(uuid: string, data: unknown): Recor
 }
 
 /**
+ * gl:-prefixed JSON-LD WHOLE CONCEPT DOC → the full v3 multi-doc content
+ * for `concepts/<identifier>.yaml`, in document order:
+ *   [0] the managed-concept head doc:
+ *         { data: { identifier, localized_concepts: {<lang>: <id>},
+ *                   ...pass-through concept fields },
+ *           status (when the payload carries gl:status),
+ *           schema_version: "3" }
+ *   [1..] one localization doc per `gl:localizedConcept` member, each
+ *         rendered by wireLocalizationToConceptDoc — { data, id:
+ *         <identifier>, schema_version: "3" } — the exact conventions the
+ *         single-localization path uses (localization docs keyed by the
+ *         concept identifier; glossarist derives the storage UUIDs at
+ *         ingest).
+ *
+ * `data` is the wire concept exactly as the translate slice submits it
+ * (translationPayload: the full wire concept with the seeded target
+ * language added to gl:localizedConcept). @id/@type/@context bookkeeping
+ * is dropped; gl:identifier names the head doc's identifier; gl:status
+ * moves to the head doc's document-level `status` (the V3::ManagedConcept
+ * home); every other concept-level field — known concept keys without a
+ * rendered home here (gl:source, gl:domain, gl:related, …) as well as
+ * unknown future gl:* keys — passes through UNTOUCHED under its wire key
+ * inside the head doc's data (the same preservation rule as the
+ * localization renderer).
+ */
+export function wireConceptToConceptDoc(data: unknown): Record<string, unknown>[] {
+  const wire = (data ?? {}) as Record<string, unknown>;
+  const identifier = String(wire[IDENTIFIER_WIRE_KEY] ?? "").trim();
+  if (!identifier) {
+    throw new Error("wireConceptToConceptDoc: whole-concept payload carries no gl:identifier — the concept file cannot name the concept");
+  }
+  const localizations = wire[LOCALIZED_CONCEPT_WIRE_KEY];
+  if (!isPlainObject(localizations) || Object.keys(localizations).length === 0) {
+    throw new Error(`wireConceptToConceptDoc: concept ${identifier} carries no gl:localizedConcept map — there is no localization to render`);
+  }
+
+  const localizedConcepts: Record<string, string> = {};
+  const localizationDocs: Record<string, unknown>[] = [];
+  for (const [lang, loc] of Object.entries(localizations)) {
+    if (!isPlainObject(loc)) {
+      throw new Error(`wireConceptToConceptDoc: localization "${lang}" of concept ${identifier} is not an object`);
+    }
+    const carried = loc[LANGUAGE_CODE_WIRE_KEY];
+    if (carried !== undefined && String(carried) !== lang) {
+      throw new Error(`wireConceptToConceptDoc: localization "${lang}" of concept ${identifier} carries gl:languageCode "${String(carried)}" — the map key and the language code must agree`);
+    }
+    // The map key names the language even when the member omits
+    // gl:languageCode (shallow copy — the wire input is never mutated).
+    localizationDocs.push(wireLocalizationToConceptDoc(identifier, carried === undefined ? { ...loc, [LANGUAGE_CODE_WIRE_KEY]: lang } : loc));
+    localizedConcepts[lang] = identifier;
+  }
+
+  // Head-doc data: managed identity first, pass-throughs in wire order.
+  const headData: Record<string, unknown> = { identifier, localized_concepts: localizedConcepts };
+  for (const [key, value] of Object.entries(wire)) {
+    if (key === IDENTIFIER_WIRE_KEY || key === LOCALIZED_CONCEPT_WIRE_KEY || key === CONCEPT_STATUS_WIRE_KEY || ENVELOPE_KEYS.has(key)) continue;
+    headData[key] = value;
+  }
+  const head: Record<string, unknown> = { data: headData };
+  if (CONCEPT_STATUS_WIRE_KEY in wire) head.status = wire[CONCEPT_STATUS_WIRE_KEY];
+  head.schema_version = "3";
+
+  return [head, ...localizationDocs];
+}
+
+/**
  * Changes → dataset files. Each update change renders one concept file at
- * `concepts/<uuid>.yaml` (dataset files are named by concept identifier)
- * with the v3 multi-doc layout: the concept document (doc 0 — identifier +
- * localized_concepts map) followed by the localization document (doc 1).
+ * `concepts/<uuid>.yaml` (dataset files are named by concept identifier).
+ *
+ * The one routing decision — payload shape:
+ *   - `data` carrying `gl:localizedConcept` is the whole-concept-doc
+ *     shape (translate slice #274) → wireConceptToConceptDoc renders the
+ *     full multi-doc file (head doc + one localization doc per language).
+ *   - anything else is a single-localization payload → the original
+ *     path: v3 multi-doc of the concept document (doc 0 — identifier +
+ *     localized_concepts map) followed by the localization document
+ *     (doc 1); a payload with no gl:languageCode is refused loudly.
  *
  * Identity honesty: the proposal payload carries only the concept
  * identifier, not the stored concept/localization UUIDs, so the written
  * concept doc omits `id` (glossarist derives a deterministic content UUID
- * at ingest) and the localization doc is keyed by the change's uuid. If a
- * payload later carries the storage UUIDs, this is the one place to stamp
- * them.
+ * at ingest) and the localization docs are keyed by the concept
+ * identifier. Whole-concept-doc payloads carry their own gl:identifier —
+ * a change whose uuid disagrees with it is refused rather than written
+ * under the wrong name. If a payload later carries the storage UUIDs,
+ * this is the one place to stamp them.
  */
 export function changesToFiles(changes: ReadonlyArray<EditorChange>): ChangeFile[] {
   return changes.map((change) => {
@@ -212,17 +306,29 @@ export function changesToFiles(changes: ReadonlyArray<EditorChange>): ChangeFile
     }
     const uuid = String(change.uuid ?? "").trim();
     if (!uuid) throw new Error("changesToFiles: change carries no uuid (concept identifier)");
-    const doc = wireLocalizationToConceptDoc(uuid, change.data);
-    const data = doc.data as Record<string, unknown>;
-    const lang = typeof data.language_code === "string" ? data.language_code : "";
-    if (!lang) {
-      throw new Error(`changesToFiles: localization for concept ${uuid} carries no gl:languageCode — the concept file cannot name the language`);
+
+    const wire = isPlainObject(change.data) ? change.data : {};
+    let docs: Record<string, unknown>[];
+    if (LOCALIZED_CONCEPT_WIRE_KEY in wire) {
+      const identifier = String(wire[IDENTIFIER_WIRE_KEY] ?? "").trim();
+      if (identifier !== uuid) {
+        throw new Error(`changesToFiles: change uuid "${uuid}" does not match the payload's gl:identifier "${identifier}" — refusing to write concept ${identifier || "(none)"} into ${uuid}'s file`);
+      }
+      docs = wireConceptToConceptDoc(wire);
+    } else {
+      const doc = wireLocalizationToConceptDoc(uuid, change.data);
+      const data = doc.data as Record<string, unknown>;
+      const lang = typeof data.language_code === "string" ? data.language_code : "";
+      if (!lang) {
+        throw new Error(`changesToFiles: localization for concept ${uuid} carries no gl:languageCode — the concept file cannot name the language`);
+      }
+      const conceptDoc = {
+        data: { identifier: uuid, localized_concepts: { [lang]: uuid } },
+        schema_version: "3",
+      };
+      docs = [conceptDoc, doc];
     }
-    const conceptDoc = {
-      data: { identifier: uuid, localized_concepts: { [lang]: uuid } },
-      schema_version: "3",
-    };
-    return { path: `concepts/${uuid}.yaml`, content: multiDocumentYaml([conceptDoc, doc]) };
+    return { path: `concepts/${uuid}.yaml`, content: multiDocumentYaml(docs) };
   });
 }
 

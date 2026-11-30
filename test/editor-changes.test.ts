@@ -1,8 +1,9 @@
 // #47 slice 2b — the editor-changes translation: gl:-prefixed JSON-LD
-// localization → glossarist v3 concept-document hash → multi-doc dataset
-// YAML. Pure module, pure tests: real fixtures, no doubles, no network.
+// localization (and, since the translate slice, whole-concept-doc) payloads
+// → glossarist v3 concept-document hashes → multi-doc dataset YAML.
+// Pure module, pure tests: real fixtures, no doubles, no network.
 import { describe, expect, it } from "vitest";
-import { wireLocalizationToConceptDoc, changesToFiles, yamlDocument, multiDocumentYaml } from "../src/editor/changes.js";
+import { wireLocalizationToConceptDoc, wireConceptToConceptDoc, changesToFiles, yamlDocument, multiDocumentYaml } from "../src/editor/changes.js";
 import { parseNaiveYaml, parseNaiveMultiDoc } from "./fixtures/naive-yaml.js";
 import { VIM_1_1_ENG } from "./fixtures/vim-1-1-eng.js";
 
@@ -185,6 +186,134 @@ describe("wireLocalizationToConceptDoc field coverage beyond the 1.1 fixture", (
 });
 
 // ---------------------------------------------------------------------------
+// wireConceptToConceptDoc — the whole-concept-doc shape (translate slice
+// #274: translationPayload carries the full wire concept with the seeded
+// target language added to gl:localizedConcept)
+// ---------------------------------------------------------------------------
+
+// The fra-added payload exactly as the translate slice emits it: the full
+// wire concept (envelope bookkeeping included) with the eng localization
+// verbatim and the fra seed placed under gl:localizedConcept.fra.
+const WHOLE_CONCEPT_ADD_FRA = {
+  "@context": "https://glossarist.org/ns/context.jsonld",
+  "@id": "https://example.org/vocab/scratch/concept/1.1",
+  "@type": "gl:Concept",
+  "gl:identifier": "1.1",
+  "gl:status": "valid",
+  "gl:localizedConcept": {
+    eng: VIM_1_1_ENG,
+    fra: {
+      "@id": "https://example.org/vocab/scratch/concept/1.1/fra",
+      "@type": "gl:LocalizedConcept",
+      "gl:languageCode": "fra",
+      "gl:entryStatus": "valid",
+      "gl:designation": [{ "@type": "gl:Expression", "gl:normativeStatus": "preferred", "gl:term": "grandeur" }],
+      "gl:definition": [
+        { "@type": "gl:DetailedDefinition", "gl:content": "attribut d'un phénomène, d'un corps ou d'une substance, que l'on peut exprimer quantitativement par un nombre et une référence" },
+      ],
+    },
+  },
+};
+
+describe("wireConceptToConceptDoc — whole-concept-doc rendering", () => {
+  const docs = wireConceptToConceptDoc(WHOLE_CONCEPT_ADD_FRA);
+
+  it("renders the head doc first, then one localization doc per language in wire order", () => {
+    expect(docs).toHaveLength(3);
+    const [, engDoc, fraDoc] = docs as Record<string, unknown>[];
+    expect((engDoc!.data as Record<string, unknown>).language_code).toBe("eng");
+    expect((fraDoc!.data as Record<string, unknown>).language_code).toBe("fra");
+  });
+
+  it("head doc carries identifier + the language-keyed localized_concepts map, values = the identifier", () => {
+    const head = docs[0] as Record<string, unknown>;
+    expect(head.data).toMatchObject({ identifier: "1.1", localized_concepts: { eng: "1.1", fra: "1.1" } });
+    expect(head.schema_version).toBe("3");
+  });
+
+  it("head doc lifts gl:status to the document-level status (the V3::ManagedConcept home)", () => {
+    expect(docs[0]!.status).toBe("valid");
+    expect((docs[0]!.data as Record<string, unknown>)["gl:status"]).toBeUndefined();
+  });
+
+  it("drops the concept-level JSON-LD envelope (@context/@id/@type)", () => {
+    const headData = docs[0]!.data as Record<string, unknown>;
+    expect(headData["@context"]).toBeUndefined();
+    expect(headData["@id"]).toBeUndefined();
+    expect(headData["@type"]).toBeUndefined();
+  });
+
+  it("passes unknown concept-level gl:* fields through untouched under their wire key", () => {
+    const payload = {
+      ...WHOLE_CONCEPT_ADD_FRA,
+      "gl:related": [{ "gl:relationshipType": "supersedes", "gl:ref": { "gl:source": "VIM 3", "gl:id": "1.1" } }],
+      "gl:someFutureField": { nested: [1, 2] },
+    };
+    const headData = wireConceptToConceptDoc(payload)[0]!.data as Record<string, unknown>;
+    expect(headData["gl:related"]).toEqual(payload["gl:related"]);
+    expect(headData["gl:someFutureField"]).toEqual({ nested: [1, 2] });
+  });
+
+  it("localization docs reuse the localization renderer's conventions (id = identifier, full data)", () => {
+    const [, engDoc, fraDoc] = docs as Record<string, unknown>[];
+    for (const doc of [engDoc, fraDoc]) {
+      expect(doc!.id).toBe("1.1");
+      expect(doc!.schema_version).toBe("3");
+      expect(Object.keys(doc!)).toEqual(["data", "id", "schema_version"]);
+    }
+    // The eng member went through the same translation as the direct path.
+    expect((engDoc!.data as Record<string, unknown>).terms).toEqual([{ type: "expression", normative_status: "preferred", designation: "quantity" }]);
+    expect((fraDoc!.data as Record<string, unknown>).terms).toEqual([{ type: "expression", normative_status: "preferred", designation: "grandeur" }]);
+    expect((fraDoc!.data as Record<string, unknown>).definition).toEqual([
+      { content: "attribut d'un phénomène, d'un corps ou d'une substance, que l'on peut exprimer quantitativement par un nombre et une référence" },
+    ]);
+  });
+
+  it("injects language_code from the map key when a member omits gl:languageCode — input never mutated", () => {
+    const member = { "gl:entryStatus": "valid", "gl:designation": [{ "gl:term": "quantity" }] };
+    const payload = { "gl:identifier": "7.7", "gl:localizedConcept": { deu: member } };
+    const snapshot = JSON.stringify(payload);
+    const docs = wireConceptToConceptDoc(payload);
+    expect(JSON.stringify(payload)).toBe(snapshot);
+    expect((docs[1]!.data as Record<string, unknown>).language_code).toBe("deu");
+    expect(docs[0]!.data).toMatchObject({ localized_concepts: { deu: "7.7" } });
+  });
+
+  it("omits the status key when the payload carries no gl:status", () => {
+    const { "gl:status": _dropped, ...withoutStatus } = WHOLE_CONCEPT_ADD_FRA;
+    const head = wireConceptToConceptDoc(withoutStatus)[0] as Record<string, unknown>;
+    expect(head.status).toBeUndefined();
+    expect(Object.keys(head)).toEqual(["data", "schema_version"]);
+  });
+
+  it("refuses loudly on missing identifier, missing/empty localization map, non-object members, and key/code disagreement", () => {
+    expect(() => wireConceptToConceptDoc({ "gl:localizedConcept": { eng: { "gl:languageCode": "eng" } } })).toThrow(/no gl:identifier/);
+    expect(() => wireConceptToConceptDoc({ "gl:identifier": "1.1" })).toThrow(/no gl:localizedConcept/);
+    expect(() => wireConceptToConceptDoc({ "gl:identifier": "1.1", "gl:localizedConcept": {} })).toThrow(/no gl:localizedConcept/);
+    expect(() => wireConceptToConceptDoc({ "gl:identifier": "1.1", "gl:localizedConcept": { eng: "oops" } })).toThrow(/"eng" of concept 1\.1 is not an object/);
+    expect(() =>
+      wireConceptToConceptDoc({ "gl:identifier": "1.1", "gl:localizedConcept": { fra: { "gl:languageCode": "deu" } } }),
+    ).toThrow(/map key and the language code must agree/);
+  });
+
+  it("is deterministic — same payload rendered twice, byte-identical multi-doc string", () => {
+    expect(multiDocumentYaml(wireConceptToConceptDoc(WHOLE_CONCEPT_ADD_FRA))).toBe(multiDocumentYaml(docs));
+  });
+
+  it("parses back (naive reader) to head + eng + fra docs, byte-exact content", () => {
+    const parsed = parseNaiveMultiDoc(multiDocumentYaml(docs));
+    expect(parsed).toHaveLength(3);
+    const [head, engDoc, fraDoc] = parsed as Record<string, unknown>[];
+    expect(head!.data).toEqual({ identifier: "1.1", localized_concepts: { eng: "1.1", fra: "1.1" } });
+    expect(head!.status).toBe("valid");
+    expect((engDoc!.data as Record<string, unknown>).language_code).toBe("eng");
+    expect((engDoc!.data as Record<string, unknown>)["gl:references"]).toEqual(VIM_1_1_ENG["gl:references"]);
+    expect((fraDoc!.data as Record<string, unknown>).language_code).toBe("fra");
+    expect((fraDoc!.data as Record<string, unknown>).terms).toEqual([{ type: "expression", normative_status: "preferred", designation: "grandeur" }]);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // YAML serializer — determinism + parse-back
 // ---------------------------------------------------------------------------
 
@@ -310,5 +439,32 @@ describe("changesToFiles", () => {
       { op: "update", uuid: "1.2", data: fra },
     ]);
     expect(files.map((f) => f.path)).toEqual(["concepts/1.1.yaml", "concepts/1.2.yaml"]);
+  });
+
+  it("routes localization-shaped data down the single-localization path (2 docs, no status)", () => {
+    const docs = parseNaiveMultiDoc(changesToFiles([{ op: "update", uuid: CONCEPT_ID, data: VIM_1_1_ENG }])[0]!.content);
+    expect(docs).toHaveLength(2);
+    expect((docs[0] as Record<string, unknown>).status).toBeUndefined();
+  });
+
+  it("routes concept-doc-shaped data (has gl:localizedConcept) to the whole-concept renderer (head + one doc per language)", () => {
+    const file = changesToFiles([{ op: "update", uuid: CONCEPT_ID, data: WHOLE_CONCEPT_ADD_FRA }])[0]!;
+    expect(file.path).toBe("concepts/1.1.yaml");
+    const docs = parseNaiveMultiDoc(file.content);
+    expect(docs).toHaveLength(3);
+    const [head, engDoc, fraDoc] = docs as Record<string, unknown>[];
+    expect(head!.data).toMatchObject({ identifier: "1.1", localized_concepts: { eng: "1.1", fra: "1.1" } });
+    expect(head!.status).toBe("valid");
+    expect((engDoc!.data as Record<string, unknown>).language_code).toBe("eng");
+    expect((fraDoc!.data as Record<string, unknown>).language_code).toBe("fra");
+  });
+
+  it("refuses a whole-concept change whose uuid disagrees with the payload's gl:identifier", () => {
+    expect(() => changesToFiles([{ op: "update", uuid: "9.9", data: WHOLE_CONCEPT_ADD_FRA }])).toThrow(/does not match the payload's gl:identifier/);
+  });
+
+  it("refuses unknown shapes loudly (no concept map, no language code, non-object data)", () => {
+    expect(() => changesToFiles([{ op: "update", uuid: "9.9", data: {} }])).toThrow(/gl:languageCode/);
+    expect(() => changesToFiles([{ op: "update", uuid: "9.9", data: "garbage" }])).toThrow(/gl:languageCode/);
   });
 });
