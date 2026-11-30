@@ -7,7 +7,9 @@
 import { json, problem, withConditional } from "./http.js";
 import type { Env } from "./types.js";
 
-const ROLES = ["registerOwner", "registerManager", "systemManager", "controlBody", "proposer", "user"] as const;
+// Exported for the OpenAPI document (src/openapi.ts) — the workflow-spec
+// schema's byRole enum must name exactly the roles the validator enforces.
+export const ROLES = ["registerOwner", "registerManager", "systemManager", "controlBody", "proposer", "user"] as const;
 type Role = (typeof ROLES)[number];
 
 type Stage = { id: string; transitions: string[]; byRole?: Role };
