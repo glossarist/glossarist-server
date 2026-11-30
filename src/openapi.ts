@@ -1,8 +1,11 @@
 // /openapi.json — full OpenAPI 3.1 description of the /v1 REST surface:
 // schemas, parameters, examples per endpoint. Single source for clients and
 // the AI-crawler index; kept in step with the route table by construction
-// (both live in this deployment).
+// (both live in this deployment) and guarded by
+// test/openapi-completeness.test.ts, which diffs src/routes.ts's route table
+// against the paths below so the contract cannot silently drift again.
 import { json } from "./http.js";
+import { ROLES } from "./workflow.js";
 
 const problem = {
   type: "object",
@@ -83,19 +86,217 @@ const searchHits = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// Editorial workflow (#45): workflow config, proposals, sweep.
+// ---------------------------------------------------------------------------
+
+const workflowSpec = {
+  type: "object",
+  description: "A FERIN register specification: rolesAndResponsibilities + governanceProcesses, plus the x-glossarist machine extensions the proposal state machine reads. PUT validates the machine profile structurally (stage graph, role names, non-empty controlBody identities); full draft-07 validation of every section is deferred (no validator dependency). Stored verbatim.",
+  properties: {
+    rolesAndResponsibilities: { type: "object", description: `duties per role; must name all six: ${ROLES.join(", ")}` },
+    governanceProcesses: { type: "object" },
+    "x-glossarist": {
+      type: "object",
+      properties: {
+        stateMachine: {
+          type: "object",
+          properties: {
+            stages: {
+              type: "array",
+              minItems: 2,
+              items: {
+                type: "object",
+                required: ["id", "transitions"],
+                properties: {
+                  id: { type: "string" },
+                  transitions: { type: "array", items: { type: "string" }, description: "legal transition targets from this stage; terminal stages may be empty" },
+                  byRole: { type: "string", enum: [...ROLES] },
+                },
+              },
+            },
+          },
+        },
+        identities: { type: "object", description: "concrete identity subjects per role; controlBody must be a non-empty array", properties: { controlBody: { type: "array", items: { type: "string" } } } },
+        minReviewWindowDays: { type: "number", description: "control-body review window the sweep enforces (default 14)" },
+      },
+    },
+  },
+};
+
+const workflowEnvelope = {
+  type: "object",
+  required: ["register", "workflow"],
+  properties: { register: { type: "string" }, workflow: { "$ref": "#/components/schemas/WorkflowSpec" } },
+};
+
+const workflowPutResult = {
+  type: "object",
+  required: ["register", "configured", "validatedProfile"],
+  properties: {
+    register: { type: "string" },
+    configured: { type: "boolean" },
+    validatedProfile: { type: "string", examples: ["x-glossarist-machine-profile"] },
+    note: { type: "string" },
+  },
+};
+
+const createProposalRequest = {
+  type: "object",
+  required: ["register", "title", "changes"],
+  properties: {
+    register: { type: "string" },
+    title: { type: "string" },
+    changes: { type: "array", minItems: 1, description: "one atomic content change set; each change renders to dataset files for the publication PR", items: { "$ref": "#/components/schemas/EditorChange" } },
+  },
+};
+
+const createProposalResult = {
+  type: "object",
+  required: ["id", "register", "state", "title", "pr_url", "pr_state", "note"],
+  properties: {
+    id: { type: "string", format: "uuid" },
+    register: { type: "string" },
+    state: { type: "string", examples: ["draft"] },
+    title: { type: "string" },
+    pr_url: { type: ["string", "null"], description: "null while no PR bridge is configured" },
+    pr_state: { type: ["string", "null"], description: "'deferred' until the bridge opens the publication PR" },
+    note: { type: "string", description: "honesty note: PR-open confirmation, or the bridge-unavailable explanation (submit answers 503 until GH_TOKEN + GH_REPOS are configured, owner-gated)" },
+  },
+};
+
+const editorChange = {
+  type: "object",
+  required: ["op", "uuid", "data"],
+  properties: {
+    op: { type: "string", enum: ["update"], description: "the only op rendering to dataset files today" },
+    uuid: { type: "string", description: "concept identifier the change targets" },
+    data: { type: "object", description: "gl:-prefixed JSON-LD localization (carries gl:languageCode), or the whole wire concept (carries gl:localizedConcept) for the new-localization path; unknown gl:* keys pass through untouched" },
+  },
+};
+
+const proposalEvent = {
+  type: "object",
+  description: "Append-only state-machine event.",
+  properties: {
+    seq: { type: "number" },
+    state: { type: "string" },
+    actor: { type: "string", description: "controlBody:admin while gates run on the admin token" },
+    at: { type: "string", format: "date-time" },
+    note: { type: ["string", "null"], description: "creation/merge context, e.g. PR-opened or bridge-unavailable honesty notes" },
+  },
+};
+
+const proposalSummary = {
+  type: "object",
+  required: ["id", "register", "state", "title", "created_by", "created_at", "updated_at"],
+  properties: {
+    id: { type: "string", format: "uuid" },
+    register: { type: "string" },
+    state: { type: "string", description: "current stage id from the register's workflow state machine (draft until submitted)" },
+    title: { type: "string" },
+    created_by: { type: "string" },
+    created_at: { type: "string", format: "date-time" },
+    updated_at: { type: "string", format: "date-time" },
+    pr_url: { type: ["string", "null"], description: "null until the PR bridge opens the publication PR at submit" },
+  },
+};
+
+const proposalDetail = {
+  type: "object",
+  required: ["id", "register", "state", "title", "payload", "created_by", "created_at", "updated_at", "events"],
+  properties: {
+    id: { type: "string", format: "uuid" },
+    register: { type: "string" },
+    state: { type: "string" },
+    title: { type: "string" },
+    payload: { type: "array", description: "the atomic concept changes exactly as submitted", items: { "$ref": "#/components/schemas/EditorChange" } },
+    pr_url: { type: ["string", "null"] },
+    published_sha: { type: ["string", "null"], description: "merge commit sha once accept has merged the PR (publication = merged PR; git is the SSOT)" },
+    created_by: { type: "string" },
+    created_at: { type: "string", format: "date-time" },
+    updated_at: { type: "string", format: "date-time" },
+    events: { type: "array", items: { "$ref": "#/components/schemas/ProposalEvent" } },
+  },
+};
+
+const proposalTransitionResult = {
+  type: "object",
+  required: ["id", "state", "at"],
+  properties: {
+    id: { type: "string", format: "uuid" },
+    state: { type: "string", description: "the transition name — it becomes the proposal's new state" },
+    at: { type: "string", format: "date-time" },
+  },
+};
+
+const sweepItem = {
+  type: "object",
+  properties: {
+    id: { type: "string", format: "uuid" },
+    register: { type: "string" },
+    title: { type: "string" },
+    daysUnderReview: { type: "number" },
+    expired: { type: "boolean" },
+  },
+};
+
+const sweepReport = {
+  type: "object",
+  required: ["sweptAt", "stale", "report", "email"],
+  properties: {
+    sweptAt: { type: "string", format: "date-time" },
+    stale: { type: "array", description: "under-review proposals past their register's control-body window (x-glossarist.minReviewWindowDays, default 14)", items: { "$ref": "#/components/schemas/SweepItem" } },
+    report: { type: "string", description: "the human-readable notification text the cron schedule logs" },
+    email: { type: "string", description: "email dispatch honesty field: not-configured until the Email Service binding is set (owner-gated)" },
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Generic items (#46): the class registry + the flag-gated data plane.
+// ---------------------------------------------------------------------------
+
+const itemClass = {
+  type: "object",
+  required: ["id", "label", "ontologyModule", "exports", "browserSurfaces", "enabled"],
+  properties: {
+    id: { type: "string", examples: ["glossary"] },
+    label: { type: "string" },
+    ontologyModule: { type: "string", description: "ontology module the class renders through (concept-model split), e.g. gloss or qudt" },
+    shaclRef: { type: ["string", "null"], description: "path of the class's SHACL shapes artifact under /ontologies" },
+    exports: { type: "array", items: { type: "string" }, description: "bulk formats offered on /v1/registers/{id}/exports/{format}" },
+    browserSurfaces: { type: "object", properties: { list: { type: "string" }, detail: { type: "string" } } },
+    note: { type: "string" },
+    enabled: { type: "boolean", description: "whether the /v1/items data plane is switched on for this class in D1 (item_classes.enabled)" },
+  },
+};
+
+const item = {
+  type: "object",
+  properties: {
+    uuid: { type: "string" },
+    identifier: { type: ["string", "null"] },
+    status: { type: ["string", "null"] },
+    valid_from: { type: ["string", "null"], format: "date" },
+    valid_to: { type: ["string", "null"], format: "date" },
+  },
+};
+
 function p(name: string, where: "path" | "query", required = false, description?: string) {
   return { name, in: where, required, schema: { type: "string" }, ...(description ? { description } : {}) };
 }
 const ok = (description: string) => ({ "200": { description, content: { "application/json": {} } } });
 const notFound = { "404": { description: "Problem Details", content: { "application/problem+json": {} } } };
+const problemResponse = (description: string) => ({ description, content: { "application/problem+json": { schema: { "$ref": "#/components/schemas/Problem" } } } });
+const unauthorized = problemResponse("Problem Details (unauthorized): admin token required — a registerOwner action; OAuth role binding arrives in a later slice, until then every gate answers 401 with that note");
 
 export function openapiDocument(origin: string): Record<string, unknown> {
   return {
     openapi: "3.1.0",
     info: {
       title: "Glossarist Vocab API",
-      version: "1.1.0",
-      description: "Machine access to glossarist terminology registers. JSON-LD-first: every JSON response is also available as Turtle, TBX or CSV where meaningful (content negotiation; Accept header). RDF/TBX forms of concepts are 303 pointers to the published lossless artifacts. Errors are RFC 9457 Problem Details. Also here: /sparql (SPARQL 1.1 subset, read-only), /mcp (Model Context Protocol), /dcat, /prov, /ontologies, /conformance, /asyncapi.json (streaming + webhook surface).",
+      version: "1.2.0",
+      description: "Machine access to glossarist terminology registers. JSON-LD-first: every JSON response is also available as Turtle, TBX or CSV where meaningful (content negotiation; Accept header). RDF/TBX forms of concepts are 303 pointers to the published lossless artifacts. Errors are RFC 9457 Problem Details. Also here: /sparql (SPARQL 1.1 subset, read-only), /mcp (Model Context Protocol), /dcat, /prov, /ontologies, /conformance, /asyncapi.json (streaming + webhook surface). Editorial surface: per-register workflow specifications (GET/PUT /v1/registers/{id}/workflow), proposals wrapping one atomic concept change with an append-only event log and PR-bridge publication (/v1/proposals), and the stale-review sweep (POST /v1/sweep) — the write gates run on the admin bearer token until OAuth role binding ships. Generic items: GET /v1/item-classes is the public registry contract; GET /v1/items is the data plane, flag-gated per class.",
       contact: { name: "Glossarist", url: "https://glossarist.org" },
       license: { name: "BSD-2-Clause" },
     },
@@ -105,6 +306,148 @@ export function openapiDocument(origin: string): Record<string, unknown> {
       "/v1/registers/{id}": { get: { summary: "Register manifest + build metadata", parameters: [p("id", "path", true)], responses: { ...ok("Register + meta"), "404": notFound } } },
       "/v1/registers/{id}/concepts": {
         get: { summary: "Paged concept index", parameters: [p("id", "path", true), p("lang", "query", false, "filter: has designation in language"), p("status", "query"), p("cursor", "query", false, "opaque cursor from next_cursor"), p("limit", "query")], responses: { ...ok("Page + next_cursor"), "404": notFound } },
+      },
+      // --- Editorial workflow (#45): config, proposals, sweep ---
+      "/v1/registers/{id}/workflow": {
+        get: {
+          summary: "Read the register's editorial workflow specification",
+          description: "Returns the stored FERIN register specification verbatim. 409 workflow_not_configured when the registerOwner has not installed one — proposals cannot be created for the register until then. ETag/If-None-Match supported.",
+          tags: ["editorial"],
+          parameters: [p("id", "path", true)],
+          responses: {
+            "200": { description: "WorkflowEnvelope", content: { "application/json": { schema: { "$ref": "#/components/schemas/WorkflowEnvelope" } } } },
+            "404": notFound,
+            "409": problemResponse("Problem Details (workflow_not_configured): proposals cannot be created for this register until the registerOwner installs a workflow specification"),
+          },
+        },
+        put: {
+          summary: "Install/replace the register's workflow specification",
+          description: "registerOwner action, admin-token gated (x-glossarist-actor header names the actor, default 'admin'). Validates the machine profile structurally: x-glossarist.stateMachine.stages (at least 2 stages, transition targets must be declared stages, byRole within the six roles), all six roles present under rolesAndResponsibilities, non-empty x-glossarist.identities.controlBody. Full draft-07 validation of every FERIN section is deferred (no validator dependency) — stated in the response note.",
+          security: [{ adminToken: [] }],
+          tags: ["editorial"],
+          parameters: [p("id", "path", true)],
+          requestBody: { required: true, content: { "application/json": { schema: { "$ref": "#/components/schemas/WorkflowSpec" } } } },
+          responses: {
+            "200": { description: "WorkflowPutResult", content: { "application/json": { schema: { "$ref": "#/components/schemas/WorkflowPutResult" } } } },
+            "400": problemResponse("Problem Details (invalid_json): request body must be JSON"),
+            "401": unauthorized,
+            "404": notFound,
+            "422": problemResponse("Problem Details (invalid_workflow_spec): the joined validation errors are in detail"),
+          },
+        },
+      },
+      "/v1/proposals": {
+        post: {
+          summary: "Create a draft proposal (one atomic concept change)",
+          description: "Proposer-identity gated (admin token in slice 2; OAuth binding is a later slice). The register must have a workflow configured (409 otherwise). Honesty notes: if file rendering fails, the proposal carries its raw changes only; without GH_TOKEN + GH_REPOS there is no PR bridge, so pr_url is null, pr_state is 'deferred', and submit answers 503 until the owner configures the bridge.",
+          security: [{ adminToken: [] }],
+          tags: ["editorial"],
+          requestBody: { required: true, content: { "application/json": { schema: { "$ref": "#/components/schemas/CreateProposalRequest" } } } },
+          responses: {
+            "201": { description: "Proposal created as draft", content: { "application/json": { schema: { "$ref": "#/components/schemas/CreateProposalResult" } } } },
+            "400": problemResponse("Problem Details (invalid_json | invalid_proposal: register and title required; changes must be a non-empty array of {op, uuid, data})"),
+            "401": problemResponse("Problem Details (unauthorized): proposer identity required (admin token in slice 2; OAuth binding is a later slice)"),
+            "409": problemResponse("Problem Details (workflow_not_configured): the registerOwner must PUT the register's workflow first"),
+          },
+        },
+        get: {
+          summary: "List proposals (public; newest first, max 100)",
+          tags: ["editorial"],
+          parameters: [p("register", "query", false, "filter by register id"), p("state", "query", false, "filter by state-machine state, e.g. draft, under-review, accepted")],
+          responses: {
+            "200": { description: "Proposal list", content: { "application/json": { schema: { type: "object", required: ["proposals"], properties: { proposals: { type: "array", items: { "$ref": "#/components/schemas/ProposalSummary" } } } } } } },
+          },
+        },
+      },
+      "/v1/proposals/{id}": {
+        get: {
+          summary: "Proposal detail + append-only event log",
+          tags: ["editorial"],
+          parameters: [p("id", "path", true)],
+          responses: {
+            "200": { description: "ProposalDetail", content: { "application/json": { schema: { "$ref": "#/components/schemas/ProposalDetail" } } } },
+            "404": notFound,
+          },
+        },
+      },
+      "/v1/proposals/{id}/{transition}": {
+        post: {
+          summary: "Run a state-machine transition on a proposal",
+          description: "The transition must be legal from the proposal's current state per the register's workflow config (x-glossarist.stateMachine); the transition name becomes the proposal's new state and an event is appended. accept publishes via the PR bridge (merge = publish; git is the SSOT) and records published_sha — without GH_TOKEN + GH_REPOS it answers 503 bridge_unavailable and the proposal stays under-review.",
+          security: [{ adminToken: [] }],
+          tags: ["editorial"],
+          parameters: [
+            p("id", "path", true),
+            { name: "transition", in: "path", required: true, schema: { type: "string", enum: ["submit", "accept", "reject", "withdraw"] } },
+          ],
+          responses: {
+            "200": { description: "ProposalTransitionResult", content: { "application/json": { schema: { "$ref": "#/components/schemas/ProposalTransitionResult" } } } },
+            "401": unauthorized,
+            "404": notFound,
+            "409": problemResponse("Problem Details (workflow_not_configured | invalid_transition): the transitions allowed from the current state are listed in detail"),
+            "503": problemResponse("Problem Details (bridge_unavailable): accept requires GH_TOKEN + GH_REPOS (owner-gated) — the proposal stays under-review"),
+          },
+        },
+      },
+      "/v1/sweep": {
+        post: {
+          summary: "Run the stale-proposal sweep on demand",
+          description: "registerOwner action, admin-token gated. Finds under-review proposals past their register's control-body window (x-glossarist.minReviewWindowDays, default 14) and returns them plus the notification text the cron schedule logs. Email dispatch is not configured (Email Service binding is owner-gated) — stated in the response.",
+          security: [{ adminToken: [] }],
+          tags: ["editorial"],
+          responses: {
+            "200": { description: "SweepReport", content: { "application/json": { schema: { "$ref": "#/components/schemas/SweepReport" } } } },
+            "401": unauthorized,
+          },
+        },
+      },
+      // --- Generic items (#46): registry contract + flag-gated data plane ---
+      "/v1/item-classes": {
+        get: {
+          summary: "Item-class registry (public metadata contract)",
+          description: "Every registered item class with its ontology module, SHACL artifact, export formats and browser surfaces, plus whether its data plane is enabled. The registry contract is public; the item data plane is per-class flag-gated (item_classes.enabled in D1) until tenants need it.",
+          tags: ["items"],
+          responses: {
+            "200": { description: "Item-class catalog", content: { "application/json": { schema: { type: "object", required: ["classes", "note"], properties: { classes: { type: "array", items: { "$ref": "#/components/schemas/ItemClass" } }, note: { type: "string" } } } } } },
+          },
+        },
+      },
+      "/v1/items": {
+        get: {
+          summary: "Generic item rows (flag-gated data plane)",
+          description: "Paged item identity rows for one register and class (class defaults to glossary). 409 items_class_not_enabled unless the class is enabled in D1 — no production exposure until tenants need it (#46).",
+          tags: ["items"],
+          parameters: [p("register", "query", true), p("class", "query", false, "item class id (default: glossary)"), p("cursor", "query", false, "opaque cursor from next_cursor"), p("limit", "query", false, "max 200")],
+          responses: {
+            "200": { description: "Paged items + next_cursor", content: { "application/json": { schema: { type: "object", required: ["register", "class", "items"], properties: { register: { type: "string" }, class: { type: "string" }, items: { type: "array", items: { "$ref": "#/components/schemas/Item" } }, next_cursor: { type: ["string", "null"] }, next: { type: ["string", "null"] } } } } } },
+            "400": problemResponse("Problem Details (register_required)"),
+            "404": problemResponse("Problem Details (unknown_register | unknown_item_class)"),
+            "409": problemResponse("Problem Details (items_class_not_enabled): enable item_classes.enabled for the class — flag-gated until tenants need it"),
+          },
+        },
+      },
+      // --- System surface ---
+      "/healthz": {
+        get: { summary: "Liveness", tags: ["system"], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", required: ["ok"], properties: { ok: { type: "boolean" } } } } } } } },
+      },
+      "/admin/embed": {
+        get: {
+          summary: "Seed designation vectors into Vectorize (chunked admin route)",
+          description: "Admin-token gated (token query parameter or Authorization bearer). Upserts one batch of designation embeddings per call (Workers AI bge-m3, 1024-dim, one Vectorize namespace per language) and returns the next cursor; done=true when the designation table is exhausted. Keeps API tokens inside the account — no bulk embedding export.",
+          security: [{ adminToken: [] }],
+          tags: ["system"],
+          parameters: [p("token", "query", false, "admin token (alternative to the Authorization bearer header)"), p("cursor", "query", false, "rowid offset to resume from")],
+          responses: {
+            "200": { description: "Batch result", content: { "application/json": { schema: { type: "object", required: ["done"], properties: { done: { type: "boolean" }, cursor: { type: "number" }, next: { type: "number" }, embedded: { type: "number" } } } } } },
+            "401": problemResponse("Problem Details (unauthorized): admin token required"),
+          },
+        },
+      },
+      "/llms-full.txt": {
+        get: { summary: "Extended AI-crawler index", tags: ["agents"], responses: { "200": { description: "text/plain; charset=utf-8", content: { "text/plain": {} } } } },
+      },
+      "/openapi.json": {
+        get: { summary: "This document", description: "OpenAPI 3.1 description of the whole surface; guarded against route-table drift by test/openapi-completeness.test.ts.", tags: ["system"], responses: { "200": { description: "OpenAPI document" } } },
       },
       "/v1/concepts/{uuid}": { get: { summary: "Full concept entry (structured view)", parameters: [p("uuid", "path", true), p("register", "query", true)], responses: { ...ok("ConceptEntry"), "404": notFound } } },
       "/v1/concepts/{uuid}/lineage": { get: { summary: "Edition supersession chain (honest empty when unmodeled)", parameters: [p("uuid", "path", true), p("register", "query")], responses: ok("Lineage") } },
@@ -120,22 +463,60 @@ export function openapiDocument(origin: string): Record<string, unknown> {
       "/ontologies": { get: { summary: "Ontology artifact index", responses: ok("Index") } },
       "/ontologies/{id}": { get: { summary: "Ontology document (GLOSS OWL / SHACL shapes; conneg)", parameters: [p("id", "path", true)], responses: { ...ok("Document"), "404": notFound } } },
       "/conformance": { get: { summary: "Machine-readable conformance classes (self-checked)", responses: ok("ConformanceReport") } },
-      "/sparql": { get: { summary: "SPARQL 1.1 subset (read-only, cost-limited)", parameters: [p("query", "query", true, "URL-encoded SPARQL; SELECT/ASK return SPARQL-JSON, CONSTRUCT returns Turtle")], responses: { "200": { description: "Results" }, "400": { description: "Problem Details (syntax / write refusal)" } } } },
+      "/sparql": {
+        get: { summary: "SPARQL 1.1 subset (read-only, cost-limited)", parameters: [p("query", "query", true, "URL-encoded SPARQL; SELECT/ASK return SPARQL-JSON, CONSTRUCT returns Turtle")], responses: { "200": { description: "Results" }, "400": { description: "Problem Details (syntax / write refusal)" } } },
+        post: {
+          summary: "SPARQL 1.1 subset via POST (read-only, cost-limited)",
+          description: "Same engine and limits as GET: the query as the raw body with content-type application/sparql-query, or form-encoded query= (application/x-www-form-urlencoded). 4s wall-clock deadline, 200k-solution ceiling.",
+          tags: ["agents"],
+          requestBody: { required: true, content: { "application/sparql-query": {}, "application/x-www-form-urlencoded": {} } },
+          responses: {
+            "200": { description: "Results (SELECT/ASK → SPARQL-JSON, CONSTRUCT → Turtle)" },
+            "400": { description: "Problem Details (query_required | sparql_syntax | sparql_cost)" },
+            "408": { description: "Problem Details (sparql_timeout)" },
+            "503": { description: "Problem Details (not_ingested): no build ingested yet" },
+          },
+        },
+      },
       "/mcp": { post: { summary: "Model Context Protocol over Streamable HTTP (see /asyncapi.json)", responses: { "200": { description: "JSON-RPC response or SSE stream" } } } },
       "/llms.txt": { get: { summary: "AI-crawler index", responses: ok("Text") } },
       "/asyncapi.json": { get: { summary: "AsyncAPI 3.0: MCP transport + webhook channels", responses: ok("AsyncAPI") } },
     },
     components: {
+      securitySchemes: {
+        adminToken: {
+          type: "http",
+          scheme: "bearer",
+          description: "ADMIN_TOKEN bearer — the editorial write gate for now: workflow PUT, sweep, proposal create + transitions, embed seeding. The workflow spec's identities (registerOwner/controlBody OAuth subjects) are recorded but not yet enforced; OAuth role binding is a later slice, so every gate currently answers 401 with that note.",
+        },
+      },
       schemas: {
         Register: register,
         ConceptSummary: conceptSummary,
         ConceptEntry: conceptEntry,
         SearchHits: searchHits,
+        WorkflowSpec: workflowSpec,
+        WorkflowEnvelope: workflowEnvelope,
+        WorkflowPutResult: workflowPutResult,
+        EditorChange: editorChange,
+        CreateProposalRequest: createProposalRequest,
+        CreateProposalResult: createProposalResult,
+        ProposalEvent: proposalEvent,
+        ProposalSummary: proposalSummary,
+        ProposalDetail: proposalDetail,
+        ProposalTransitionResult: proposalTransitionResult,
+        SweepItem: sweepItem,
+        SweepReport: sweepReport,
+        ItemClass: itemClass,
+        Item: item,
         Problem: problem,
       },
     },
     tags: [
       { name: "registers" }, { name: "concepts" }, { name: "search" }, { name: "rdf" }, { name: "agents" },
+      { name: "editorial", description: "Workflow configuration, proposals (state machine + PR-bridge publication) and the stale-review sweep; write operations are admin-token gated until OAuth role binding ships" },
+      { name: "items", description: "Generic item-class registry and the per-class flag-gated data plane" },
+      { name: "system", description: "Liveness, contract documents and admin maintenance routes" },
     ],
   };
 }
