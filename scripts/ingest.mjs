@@ -16,6 +16,7 @@ const ONTOLOGIES = opt("ontologies") ? resolve(opt("ontologies")) : null;
 const BUILD_ID = opt("build-id") ?? `local-${new Date().toISOString().replace(/[:.]/g, "-")}`;
 const PUSH = args.includes("--push");
 const LOCAL = args.includes("--local"); // staging/local proof mode: D1 --local, no R2/KV writes
+const NO_R2 = args.includes("--no-r2"); // D1-only remote ingest: R2 content unchanged, refresh rows only
 const ENABLE_CLASS = opt("enable-class"); // enable the items data plane for a class (#46 slice 2 staging)
 const ITEM_CLASS = opt("class") ?? "glossary"; // item class to project ingested rows as (#46 slice 3)
 const ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -156,7 +157,7 @@ for (const reg of entries) {
   }
 }
 
-statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('build_id', ${sql(BUILD_ID)});`);
+if (!NO_R2) statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('build_id', ${sql(BUILD_ID)});`); // D1-only runs did not change the R2 build — never touch the serving switch
 
 // item-class registry seed (#46): registration never flips the enabled
 // flag (UPSERT keeps an existing flag) — the data plane is flag-gated
@@ -251,7 +252,7 @@ const wranglerArgs = (key, path) =>
 const putOnce = ([bin, args]) => new Promise((res, rej) => {
   execFile(bin, args, { env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: ACCOUNT }, stdio: "ignore", shell: process.platform === "win32" }, (err) => (err ? rej(err) : res()));
 });
-if (!LOCAL) await (async () => {
+if (!LOCAL && !NO_R2) await (async () => {
   let idx = 0, done = 0;
   const failed = [];
   const worker = async () => {
@@ -274,7 +275,7 @@ if (!LOCAL) await (async () => {
     process.exit(1);
   }
 })();
-if (!LOCAL) console.log(`r2 uploads complete: ${r2Keys.length}`);
+if (!LOCAL && !NO_R2) console.log(`r2 uploads complete: ${r2Keys.length}`);
 
 // --- write batched SQL + execute ------------------------------------------
 const BATCH = 400;
@@ -289,6 +290,6 @@ for (let i = 0; i < statements.length; i += BATCH) {
 console.log(`sql batches: ${files.length}`);
 for (const f of files) wr(["d1", "execute", "glossarist", LOCAL ? "--local" : "--remote", "-y", "--file", f], { quiet: true });
 
-if (!LOCAL) wr(["kv", "key", "put", "build_id", BUILD_ID, "--namespace-id", "3b2f36d46cbf490f974dc6121b3428b4", "--remote"], { quiet: false });
+if (!LOCAL && !NO_R2) wr(["kv", "key", "put", "build_id", BUILD_ID, "--namespace-id", "3b2f36d46cbf490f974dc6121b3428b4", "--remote"], { quiet: false });
 rmSync(dirOut, { recursive: true, force: true });
-console.log(`INGESTED${LOCAL ? " (local)" : ""} build ${BUILD_ID}: ${entries.length} registers, ${conceptRows} concepts, ${LOCAL ? 0 : r2Keys.length} R2 objects`);
+console.log(`INGESTED${LOCAL ? " (local)" : NO_R2 ? " (D1-only)" : ""} build ${BUILD_ID}: ${entries.length} registers, ${conceptRows} concepts, ${LOCAL || NO_R2 ? 0 : r2Keys.length} R2 objects`);

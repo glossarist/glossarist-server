@@ -383,11 +383,14 @@
       }
     },
     {
-      "name": "items-gated",
-      "path": "/v1/items?register=vim-2012",
+      "name": "items-served",
+      "path": "/v1/items?register=si-units&class=unit",
       "expect": {
-        "status": 409,
-        "problem": true
+        "status": 200,
+        "contains": [
+          "ampere",
+          "items"
+        ]
       }
     }
   ]
