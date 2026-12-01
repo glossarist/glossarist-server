@@ -1,11 +1,14 @@
 // Editorial workflow (issue #45, slice 2): the proposal core. Proposals wrap
 // one atomic content change; publication = the merged PR (git SSOT). The
 // state machine is read from the register's FERIN workflow config
-// (x-glossarist.stateMachine); every transition appends an event. Slice 2
-// gates transitions with the admin token (OAuth role binding is a later
-// slice) and runs the bridge as a defer — the GitHub bridge (slice 3) fills
+// (x-glossarist.stateMachine); every transition appends an event. Gates:
+// the admin token (backward compat) or an OIDC subject declared in the
+// register's x-glossarist.identities for the required role — proposer for
+// creation, the state's byRole for transitions (issue #45 OAuth role
+// binding). The bridge runs as a defer — the GitHub bridge (slice 3) fills
 // pr_url at submit time.
-import { getWorkflowConfig } from "./workflow.js";
+import { getWorkflowConfig, type Role as WorkflowRole } from "./workflow.js";
+import { authenticateEditorial, authorizeRole } from "./auth/oidc.js";
 import { problem } from "./http.js";
 import { selectBridge } from "./bridge.js";
 import type { BridgeFile } from "./bridge.js";
@@ -22,11 +25,6 @@ const CORS = {
   "access-control-allow-headers": "Accept, Authorization, Content-Type",
 };
 
-function requireActor(req: Request, env: Env): string | null {
-  const token = req.headers.get("authorization")?.replace(/^Bearer /, "");
-  return env.ADMIN_TOKEN && token === env.ADMIN_TOKEN ? "controlBody:admin" : null;
-}
-
 async function appendEvent(env: Env, id: string, seq: number, state: string, actor: string, note?: string) {
   await env.DB.prepare(
     "INSERT INTO proposal_events(proposal_id, seq, state, actor, at, note) VALUES (?, ?, ?, ?, ?, ?)",
@@ -40,8 +38,8 @@ async function eventsFor(env: Env, id: string) {
 
 /** POST /v1/proposals — create a draft proposal (payload = atomic concept change). */
 export async function createProposal(req: Request, env: Env): Promise<Response> {
-  const actor = requireActor(req, env);
-  if (!actor) return problem(401, "unauthorized", "Proposer identity required (admin token in slice 2; OAuth binding is a later slice)");
+  const auth = await authenticateEditorial(req, env, "Proposer identity required");
+  if (!auth.ok) return auth.response;
   let body: { register?: string; title?: string; changes?: unknown };
   try { body = await req.json(); } catch { return problem(400, "invalid_json", "Request body must be JSON"); }
   const register = String(body.register ?? "");
@@ -51,6 +49,9 @@ export async function createProposal(req: Request, env: Env): Promise<Response> 
 
   const config = await getWorkflowConfig(env, register);
   if (!config) return problem(409, "workflow_not_configured", "This register has no editorial workflow configured", "the registerOwner must PUT /v1/registers/" + register + "/workflow first");
+  const denied = authorizeRole(auth.caller, "proposer", config, "creating a proposal requires a subject declared in x-glossarist.identities.proposer");
+  if (denied) return denied;
+  const actor = auth.caller.actor;
 
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -86,8 +87,8 @@ export async function createProposal(req: Request, env: Env): Promise<Response> 
 
 /** POST /v1/proposals/{id}/{transition} — legal transitions per the register's state machine. */
 export async function transitionProposal(req: Request, env: Env, url: URL): Promise<Response> {
-  const actor = requireActor(req, env);
-  if (!actor) return problem(401, "unauthorized", "Identity required for transitions (admin token in slice 2)");
+  const auth = await authenticateEditorial(req, env, "Identity required for transitions");
+  if (!auth.ok) return auth.response;
   const [, , , id, transition] = url.pathname.split("/");
   const row = await env.DB.prepare("SELECT * FROM proposals WHERE id = ?").bind(id).first() as ProposalRow | null;
   if (!row) return problem(404, "unknown_proposal", "No such proposal", id);
@@ -100,6 +101,13 @@ export async function transitionProposal(req: Request, env: Env, url: URL): Prom
   if (!stage.transitions.includes(transition)) {
     return problem(409, "invalid_transition", `Illegal transition ${row.state} → ${transition}`, `allowed from ${row.state}: ${stage.transitions.join(", ")}`);
   }
+  // The role the register's config declares for transitions FROM this state
+  // (FERIN: the config is the authorization source of truth — an
+  // undeclared byRole leaves the gate to the admin token only).
+  const denied = authorizeRole(auth.caller, (stage.byRole as WorkflowRole | undefined) ?? null, config,
+    `the "${transition}" transition from state "${row.state}" requires the state's byRole subject`);
+  if (denied) return denied;
+  const actor = auth.caller.actor;
 
   // The accept transition publishes via the bridge (merge = publish).
   let publishedSha: string | null = null;

@@ -5,6 +5,10 @@ export interface Env {
   AI: Ai;
   VECTORIZE: VectorizeIndex;
   ADMIN_TOKEN?: string;
+  /** The OIDC issuer (e.g. https://id.oimlsmart.org). Optional: set → OIDC
+   *  bearer tokens accepted at the editorial gates (subjects declared in
+   *  each register's x-glossarist.identities); unset → admin-token-only. */
+  OIDC_ISSUER?: string;
   GH_TOKEN?: string;
   GH_REPOS?: string;
   BRIDGE_LOCAL_ROOT?: string;
