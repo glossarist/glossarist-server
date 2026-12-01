@@ -144,7 +144,11 @@ async function lineageFor(req: Request, env: Env, url: URL): Promise<Response> {
     "SELECT from_uuid, to_uuid, kind, note FROM lineage WHERE register = ? AND (from_uuid = ? OR to_uuid = ?)",
   ).bind(register, uuid, uuid).all();
   const meta = await env.DB.prepare("SELECT value FROM meta WHERE key = 'lineage_coverage'").first() as { value: string } | null;
-  return json({ register, uuid, lineage: rows.results, lineage_coverage: meta?.value ?? "0", note: "empty lineage is reported honestly: edition supersession appears here only where the dataset models it" });
+  const empty = (rows.results as unknown[]).length === 0;
+  const note = empty
+    ? "empty lineage is reported honestly: edition supersession appears here only where the dataset models it"
+    : "edges marked [derived, unconfirmed] come from the staged clause-presence proposals (glossarist-server#39) and await the register owner's editorial confirmation — they are not modeled supersession";
+  return json({ register, uuid, lineage: rows.results, lineage_coverage: meta?.value ?? "0", note });
 }
 
 async function search(req: Request, env: Env, url: URL): Promise<Response> {
