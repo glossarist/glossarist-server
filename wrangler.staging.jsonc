@@ -1,0 +1,35 @@
+// Staging environment (glossarist/glossarist-server#32, acceptance for #46):
+// a second worker deployed from the same source as production, isolated ONLY
+// in the data plane that staging is meant to mutate:
+//
+//   ISOLATED (staging-owned):
+//   - D1 "glossarist-staging"  — seeded with scripts/ingest.mjs --db glossarist-staging
+//   - Durable Object namespace — own ReviewQueueDurableObject id space (own migrations)
+//   - workers.dev URL          — glossarist-server-staging.<account>.workers.dev (no custom domain)
+//
+//   SHARED with production (read-mostly; staging must NOT write):
+//   - R2 "glossarist-artifacts" — immutable per-build content; ingest with
+//     --no-r2 against staging so uploads never land here
+//   - KV "VERSIONS" (build_id)  — serving switch; staging reads it via D1
+//     meta.build_id (copied from production at seed time), never writes KV
+//   - AI + Vectorize "glossarist-semantic" — read-only query surface
+//
+// Deploy: npx wrangler deploy -c wrangler.staging.jsonc
+// Seed:   see README "Staging environment".
+{
+  "name": "glossarist-server-staging",
+  "main": "src/index.ts",
+  "workers_dev": true,
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "assets": { "directory": "./public" },
+  "d1_databases": [{ "binding": "DB", "database_name": "glossarist-staging", "database_id": "6daa2f49-d766-4f71-8222-20265ffd1683" }],
+  "r2_buckets": [{ "binding": "ARTIFACTS", "bucket_name": "glossarist-artifacts" }],
+  "kv_namespaces": [{ "binding": "VERSIONS", "id": "3b2f36d46cbf490f974dc6121b3428b4" }],
+  "durable_objects": {
+    "bindings": [{ "name": "REVIEW_QUEUE", "class_name": "ReviewQueueDurableObject" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ReviewQueueDurableObject"] }],
+  "ai": { "binding": "AI" },
+  "vectorize": [{ "binding": "VECTORIZE", "index_name": "glossarist-semantic" }],
+}

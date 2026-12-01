@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Ingest generated OIML vocab data → R2 (aggregates, versioned) + D1 (index).
 // Usage: node scripts/ingest.mjs --data <dist/data> [--build-id <id>] [--push]
+//        [--db <d1-name>] [--no-r2] [--local] [--class <id>] [--enable-class <id>]
 // Without --push: dry run (counts only). R2/D1 writes go through wrangler.
 import { readFileSync, existsSync, readdirSync, statSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join, basename, resolve } from "node:path";
@@ -19,10 +20,12 @@ const LOCAL = args.includes("--local"); // staging/local proof mode: D1 --local,
 const NO_R2 = args.includes("--no-r2"); // D1-only remote ingest: R2 content unchanged, refresh rows only
 const ENABLE_CLASS = opt("enable-class"); // enable the items data plane for a class (#46 slice 2 staging)
 const ITEM_CLASS = opt("class") ?? "glossary"; // item class to project ingested rows as (#46 slice 3)
+const DB_NAME = opt("db") ?? "glossarist"; // target D1 database name (staging seeds pass --db glossarist-staging)
 const ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID;
 if (!PUSH) console.log("DRY RUN (pass --push to write)");
 if (PUSH && !ACCOUNT && !LOCAL) { console.error("CLOUDFLARE_ACCOUNT_ID required for --push"); process.exit(1); }
 if (ENABLE_CLASS && !/^[a-z][a-z-]*$/.test(ENABLE_CLASS)) { console.error("--enable-class must be a class id"); process.exit(1); }
+if (!/^[a-z][a-z0-9-]*$/.test(DB_NAME)) { console.error("--db must be a D1 database name"); process.exit(1); }
 if (!/^[a-z][a-z-]*$/.test(ITEM_CLASS)) { console.error("--class must be a class id"); process.exit(1); }
 
 const wr = (args_, opts = {}) => {
@@ -288,7 +291,7 @@ for (let i = 0; i < statements.length; i += BATCH) {
   files.push(f);
 }
 console.log(`sql batches: ${files.length}`);
-for (const f of files) wr(["d1", "execute", "glossarist", LOCAL ? "--local" : "--remote", "-y", "--file", f], { quiet: true });
+for (const f of files) wr(["d1", "execute", DB_NAME, LOCAL ? "--local" : "--remote", "-y", "--file", f], { quiet: true });
 
 if (!LOCAL && !NO_R2) wr(["kv", "key", "put", "build_id", BUILD_ID, "--namespace-id", "3b2f36d46cbf490f974dc6121b3428b4", "--remote"], { quiet: false });
 rmSync(dirOut, { recursive: true, force: true });
