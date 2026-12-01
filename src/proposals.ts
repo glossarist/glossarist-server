@@ -109,14 +109,21 @@ export async function transitionProposal(req: Request, env: Env, url: URL): Prom
   if (denied) return denied;
   const actor = auth.caller.actor;
 
-  // The accept transition publishes via the bridge (merge = publish).
+  // The publish transition: merging the PR is the deliberation→published
+  // move. It fires when the transition targets a TERMINAL stage (no
+  // outbound transitions) and the proposal carries a PR — independent of
+  // stage naming (verb-named configs say "accept"; the design note says
+  // "published"). A bridge-unavailable refusal leaves the proposal in its
+  // current state (the publish is the transition).
+  const targetStage = stages.find((s) => s.id === transition);
+  const terminal = !!targetStage && Array.isArray(targetStage.transitions) && targetStage.transitions.length === 0;
   let publishedSha: string | null = null;
-  if (transition === "accepted") {
+  if (terminal && row.pr_url) {
     try {
       const merged = await selectBridge(env).merge({ proposalId: id, register: row.register, branch: row.pr_url ?? "" });
       publishedSha = merged.sha;
     } catch (e) {
-      return problem(503, "bridge_unavailable", "No PR bridge configured for this register", "accept requires GH_TOKEN + GH_REPOS (owner-gated) — the proposal stays under-review");
+      return problem(503, "bridge_unavailable", "No PR bridge configured for this register", "the publish transition requires GH_TOKEN + GH_REPOS (owner-gated) — the proposal stays in its current state");
     }
   }
   const seqRow = await env.DB.prepare("SELECT MAX(seq) AS s FROM proposal_events WHERE proposal_id = ?").bind(id).first() as { s: number } | null;
