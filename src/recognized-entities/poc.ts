@@ -20,6 +20,16 @@
 // Credential status (§5) is a verify-time concern against the issuer's live
 // status list; PoC attestations carry none, and an attestation that DOES
 // carry one refuses a silent pass (honest `status-unavailable`).
+//
+// ML-DSA (§7 step 3): the registry also carries an `mlds-poc` suite over the
+// native WebCrypto ML-DSA primitive (FIPS 204; parameter sets ML-DSA-44/65/87,
+// keygen default ML-DSA-65). Same canonical-JSON-bytes convention, pure mode
+// with empty context, randomized signatures (no byte-stable proof values,
+// unlike Ed25519). Per §4 the suite's conformance comes from NIST ACVP
+// sigVer FIPS204 external/pure vectors run green in CI
+// (test/fixtures/acvp-ml-dsa-sigver-pure.ts) — the id stays "mlds-poc"
+// because no registered ML-DSA Data-Integrity cryptosuite is claimed or
+// implemented here.
 
 export type PocEntity = {
   id: string;
@@ -44,7 +54,8 @@ export type PocProof = {
   cryptosuite: string;
   verificationMethod: string;
   proofPurpose: "assertionMethod";
-  /** base64url (RFC 8032 Ed25519 signing is deterministic). */
+  /** base64url. Ed25519 signing is deterministic (RFC 8032); ML-DSA signing is
+   *  randomized per FIPS 204, so ML-DSA proof values are NOT byte-stable. */
   proofValue: string;
 };
 
@@ -71,14 +82,44 @@ export type VerifyResult = { valid: boolean; reason?: string };
 type SuiteHandler = {
   sign(bytes: Uint8Array<ArrayBuffer>, privateKey: CryptoKey): Promise<string>;
   verify(bytes: Uint8Array<ArrayBuffer>, signatureB64Url: string, publicKey: CryptoKey): Promise<boolean>;
+  /** §4 gate, stated per suite: what conformance evidence backs this entry.
+   *  "No suite is 'supported' until its conformance vectors pass in CI." */
+  conformance: string;
 };
 
 export const POC_CRYPTOSUITE = "eddsa-jcs-2023-poc";
+
+/** §7 step 3: post-quantum suite over native WebCrypto ML-DSA (pure mode,
+ *  empty context). Deliberately NOT a registered ML-DSA Data-Integrity
+ *  cryptosuite id — the signed bytes are PoC canonical JSON. */
+export const MLDSA_POC_CRYPTOSUITE = "mlds-poc";
+
+/** FIPS 204 parameter sets Node's WebCrypto registers under their own name. */
+export const MLDSA_PARAM_SETS = ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"] as const;
+export type MlDsaParamSet = (typeof MLDSA_PARAM_SETS)[number];
+export const MLDSA_DEFAULT_PARAM_SET: MlDsaParamSet = "ML-DSA-65";
+
+/** ML-DSA signature lengths in bytes, per FIPS 204 (used to pin param sets). */
+export const MLDSA_SIGNATURE_LENGTHS: Record<MlDsaParamSet, number> = {
+  "ML-DSA-44": 2420,
+  "ML-DSA-65": 3309,
+  "ML-DSA-87": 4627,
+};
+
+function mldsAlgOf(key: CryptoKey, op: "sign" | "verify"): MlDsaParamSet {
+  const name = key.algorithm.name;
+  if (typeof name !== "string" || !(MLDSA_PARAM_SETS as readonly string[]).includes(name)) {
+    throw new TypeError(`mlds-poc: ${op} requires an ML-DSA key, got algorithm '${String(name)}'`);
+  }
+  return name as MlDsaParamSet;
+}
 
 const suites = new Map<string, SuiteHandler>([
   [
     POC_CRYPTOSUITE,
     {
+      conformance:
+        "poc-only — no conformance vectors run; per §4 this suite is NOT 'supported'",
       async sign(bytes, privateKey) {
         const sig = await crypto.subtle.sign("Ed25519", privateKey, bytes);
         return toBase64Url(new Uint8Array(sig));
@@ -86,6 +127,23 @@ const suites = new Map<string, SuiteHandler>([
       async verify(bytes, signatureB64Url, publicKey) {
         const signature = fromBase64Url(signatureB64Url); // throws on bad encoding -> honest proof-error
         return crypto.subtle.verify("Ed25519", publicKey, signature, bytes);
+      },
+    },
+  ],
+  [
+    MLDSA_POC_CRYPTOSUITE,
+    {
+      conformance:
+        "NIST ACVP ML-DSA sigVer FIPS204 external/pure vectors green in CI (test/fixtures/acvp-ml-dsa-sigver-pure.ts, §7 step 3); suite id stays 'mlds-poc' — no registered ML-DSA Data-Integrity cryptosuite is claimed",
+      async sign(bytes, privateKey) {
+        const alg = mldsAlgOf(privateKey, "sign"); // param set lives in the key, not the suite id
+        const sig = await crypto.subtle.sign(alg, privateKey, bytes);
+        return toBase64Url(new Uint8Array(sig));
+      },
+      async verify(bytes, signatureB64Url, publicKey) {
+        const alg = mldsAlgOf(publicKey, "verify");
+        const signature = fromBase64Url(signatureB64Url);
+        return crypto.subtle.verify(alg, publicKey, signature, bytes);
       },
     },
   ],
@@ -156,7 +214,47 @@ export async function importPrivateKey(jwk: JsonWebKey): Promise<CryptoKey> {
 
 async function toVerifyKey(verifyKey: CryptoKey | JsonWebKey): Promise<CryptoKey> {
   if (verifyKey.constructor.name === "CryptoKey") return verifyKey as CryptoKey;
-  return importPublicKey(verifyKey as JsonWebKey);
+  const jwk = verifyKey as JsonWebKey;
+  // AKP = ML-DSA key material (any parameter set — import validates the alg).
+  if (jwk.kty === "AKP") return importMlDsaPublicKey(jwk);
+  return importPublicKey(jwk);
+}
+
+// --- ML-DSA keys (AKP JWKs per draft-ietf-cose-dilithium: kty "AKP", alg the
+// parameter-set name, `pub`/`priv` base64url raw key bytes). Note: Node's
+// WebCrypto does NOT support raw-format export/import for ML-DSA — JWK only. ---
+
+/** Runtime probe (§7 step 3): native WebCrypto ML-DSA for a parameter set. */
+export async function supportsMlDsa(paramSet: MlDsaParamSet = MLDSA_DEFAULT_PARAM_SET): Promise<boolean> {
+  try {
+    await crypto.subtle.generateKey(paramSet, true, ["sign", "verify"]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function generateMlDsaKeyPair(paramSet: MlDsaParamSet = MLDSA_DEFAULT_PARAM_SET): Promise<CryptoKeyPair> {
+  return (await crypto.subtle.generateKey(paramSet, true, ["sign", "verify"])) as CryptoKeyPair;
+}
+
+function mldsAlgFromJwk(jwk: JsonWebKey): MlDsaParamSet {
+  if (jwk.kty !== "AKP") {
+    throw new TypeError(`ML-DSA JWK must have kty "AKP", got '${String(jwk.kty)}'`);
+  }
+  const alg = jwk.alg;
+  if (typeof alg !== "string" || !(MLDSA_PARAM_SETS as readonly string[]).includes(alg)) {
+    throw new TypeError(`ML-DSA JWK must carry alg one of ${MLDSA_PARAM_SETS.join("|")}, got '${String(alg)}'`);
+  }
+  return alg as MlDsaParamSet;
+}
+
+export async function importMlDsaPublicKey(jwk: JsonWebKey): Promise<CryptoKey> {
+  return crypto.subtle.importKey("jwk", jwk, mldsAlgFromJwk(jwk), true, ["verify"]);
+}
+
+export async function importMlDsaPrivateKey(jwk: JsonWebKey): Promise<CryptoKey> {
+  return crypto.subtle.importKey("jwk", jwk, mldsAlgFromJwk(jwk), true, ["sign"]);
 }
 
 // --- mint ---
