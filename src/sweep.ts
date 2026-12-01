@@ -1,12 +1,13 @@
 // Editorial workflow (issue #45, slice 5): the stale-proposal sweep
-// workflow. Runs on a schedule (cron) or on demand (admin-gated
-// POST /v1/sweep): finds under-review proposals whose control-body window
-// has expired per the register's workflow config, and reports them (email
-// dispatch wires in when the Email binding is configured — the send step
-// is stubbed and honest about it).
+// workflow. Runs on a schedule (cron) or on demand (admin-gated or
+// OIDC registerOwner-gated POST /v1/sweep): finds under-review proposals
+// whose control-body window has expired per the register's workflow config,
+// and reports them (email dispatch wires in when the Email binding is
+// configured — the send step is stubbed and honest about it).
 import { windowExpired } from "./review-queue-logic.js";
 import { getWorkflowConfig, type WorkflowSpec } from "./workflow.js";
-import { json, problem } from "./http.js";
+import { authenticateEditorial, authorizeRole, subjectHoldsRole } from "./auth/oidc.js";
+import { json } from "./http.js";
 import type { Env } from "./types.js";
 
 export type UnderReviewRow = { id: string; register: string; title: string; updated_at: string; min_duration_days: number | null };
@@ -54,10 +55,25 @@ export async function runSweep(env: Env, now = new Date()): Promise<{ items: Swe
   return { items, report: renderNotification(items) };
 }
 
-/** POST /v1/sweep — on-demand sweep, admin-token gated (registerOwner action). */
+/** POST /v1/sweep — on-demand sweep, registerOwner action: the admin token
+ *  (backward compat) or an OIDC subject declared registerOwner in ANY
+ *  workflow-configured register (the sweep spans every register, so the
+ *  gate is the union of the declared registerOwner subjects; report-only —
+ *  it mutates nothing). */
 export async function sweepEndpoint(req: Request, env: Env): Promise<Response> {
-  const token = req.headers.get("authorization")?.replace(/^Bearer /, "");
-  if (!env.ADMIN_TOKEN || token !== env.ADMIN_TOKEN) return problem(401, "unauthorized", "Admin token required (registerOwner action; OAuth role binding arrives in a later slice)");
+  const auth = await authenticateEditorial(req, env, "Admin token or declared registerOwner required");
+  if (!auth.ok) return auth.response;
+  const caller = auth.caller;
+  if (caller.via === "oidc") {
+    const subject = caller.subject;
+    const rows = await env.DB.prepare("SELECT register, spec FROM workflow_config").all<{ spec: string }>();
+    const holder = (rows.results ?? [])
+      .map((r) => JSON.parse(r.spec) as WorkflowSpec)
+      .find((spec) => subjectHoldsRole(spec, "registerOwner", subject)) ?? null;
+    const denied = authorizeRole(caller, "registerOwner", holder,
+      "the sweep spans every configured register — a subject declared as registerOwner in any register's x-glossarist.identities may run it");
+    if (denied) return denied;
+  }
   const { items, report } = await runSweep(env);
   return json({ sweptAt: new Date().toISOString(), stale: items, report, email: "not-configured (Email Service binding is owner-gated)" });
 }

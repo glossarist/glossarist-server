@@ -5,12 +5,11 @@
 // is deferred) plus the x-glossarist machine extensions our state machine
 // reads: the stage graph and the concrete identities per role.
 import { json, problem, withConditional } from "./http.js";
+import { authenticateEditorial, authorizeRole } from "./auth/oidc.js";
 import type { Env } from "./types.js";
 
-// Exported for the OpenAPI document (src/openapi.ts) — the workflow-spec
-// schema's byRole enum must name exactly the roles the validator enforces.
 export const ROLES = ["registerOwner", "registerManager", "systemManager", "controlBody", "proposer", "user"] as const;
-type Role = (typeof ROLES)[number];
+export type Role = (typeof ROLES)[number];
 
 type Stage = { id: string; transitions: string[]; byRole?: Role };
 
@@ -67,7 +66,10 @@ export async function putWorkflowConfig(env: Env, register: string, spec: Workfl
   ).bind(register, JSON.stringify(spec), actor, new Date().toISOString()).run();
 }
 
-/** GET/PUT /v1/registers/{id}/workflow — PUT is admin-token gated in slice 1 (OAuth role binding is a later slice). */
+/** GET/PUT /v1/registers/{id}/workflow — PUT is gated on the admin token OR
+ *  an OIDC subject declared registerOwner in the register's CURRENT spec
+ *  (issue #45 OAuth role binding). A register with no config yet has no
+ *  declared owner — the first PUT bootstraps via the admin token. */
 export async function workflowEndpoint(req: Request, env: Env, url: URL): Promise<Response> {
   const register = url.pathname.split("/")[3];
   const reg = await env.DB.prepare("SELECT id FROM registers WHERE id = ?").bind(register).first();
@@ -80,13 +82,17 @@ export async function workflowEndpoint(req: Request, env: Env, url: URL): Promis
   }
 
   if (req.method !== "PUT") return problem(405, "method_not_allowed", "GET or PUT");
-  const token = req.headers.get("authorization")?.replace(/^Bearer /, "");
-  if (!env.ADMIN_TOKEN || token !== env.ADMIN_TOKEN) return problem(401, "unauthorized", "Admin token required (registerOwner action; OAuth role binding arrives in a later slice)");
+  const auth = await authenticateEditorial(req, env, "Admin token or declared registerOwner required");
+  if (!auth.ok) return auth.response;
+  const current = await getWorkflowConfig(env, register);
+  const denied = authorizeRole(auth.caller, "registerOwner", current,
+    "installing or changing a workflow specification is the registerOwner action (authorization reads the CURRENT config; a register with no config bootstraps via the admin token)");
+  if (denied) return denied;
   let body: unknown;
   try { body = await req.json(); } catch { return problem(400, "invalid_json", "Request body must be JSON"); }
   const check = validateWorkflowSpec(body);
   if (!check.ok) return problem(422, "invalid_workflow_spec", "Workflow specification failed validation", check.errors.join("; "));
-  const actor = req.headers.get("x-glossarist-actor") ?? "admin";
+  const actor = auth.caller.via === "admin" ? (req.headers.get("x-glossarist-actor") ?? "admin") : auth.caller.subject;
   await putWorkflowConfig(env, register, check.spec, actor);
   return json({ register, configured: true, validatedProfile: "x-glossarist-machine-profile", note: "stored as a FERIN register specification; full draft-07 validation of every section is deferred (no validator dependency)" });
 }

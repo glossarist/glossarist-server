@@ -288,7 +288,7 @@ function p(name: string, where: "path" | "query", required = false, description?
 const ok = (description: string) => ({ "200": { description, content: { "application/json": {} } } });
 const notFound = { "404": { description: "Problem Details", content: { "application/problem+json": {} } } };
 const problemResponse = (description: string) => ({ description, content: { "application/problem+json": { schema: { "$ref": "#/components/schemas/Problem" } } } });
-const unauthorized = problemResponse("Problem Details (unauthorized): admin token required — a registerOwner action; OAuth role binding arrives in a later slice, until then every gate answers 401 with that note");
+const unauthorized = problemResponse("Problem Details (unauthorized): the editorial gates accept the ADMIN_TOKEN bearer or an OIDC bearer token issued by OIDC_ISSUER (default https://id.oimlsmart.org) whose subject is declared in the register's workflow config for the required role (x-glossarist.identities.<role>) — with OIDC_ISSUER unset the gates are admin-token-only");
 
 export function openapiDocument(origin: string): Record<string, unknown> {
   return {
@@ -296,7 +296,7 @@ export function openapiDocument(origin: string): Record<string, unknown> {
     info: {
       title: "Glossarist Vocab API",
       version: "1.2.0",
-      description: "Machine access to glossarist terminology registers. JSON-LD-first: every JSON response is also available as Turtle, TBX or CSV where meaningful (content negotiation; Accept header). RDF/TBX forms of concepts are 303 pointers to the published lossless artifacts. Errors are RFC 9457 Problem Details. Also here: /sparql (SPARQL 1.1 subset, read-only), /mcp (Model Context Protocol), /dcat, /prov, /ontologies, /conformance, /asyncapi.json (streaming + webhook surface). Editorial surface: per-register workflow specifications (GET/PUT /v1/registers/{id}/workflow), proposals wrapping one atomic concept change with an append-only event log and PR-bridge publication (/v1/proposals), and the stale-review sweep (POST /v1/sweep) — the write gates run on the admin bearer token until OAuth role binding ships. Generic items: GET /v1/item-classes is the public registry contract; GET /v1/items is the data plane, flag-gated per class.",
+      description: "Machine access to glossarist terminology registers. JSON-LD-first: every JSON response is also available as Turtle, TBX or CSV where meaningful (content negotiation; Accept header). RDF/TBX forms of concepts are 303 pointers to the published lossless artifacts. Errors are RFC 9457 Problem Details. Also here: /sparql (SPARQL 1.1 subset, read-only), /mcp (Model Context Protocol), /dcat, /prov, /ontologies, /conformance, /asyncapi.json (streaming + webhook surface). Editorial surface: per-register workflow specifications (GET/PUT /v1/registers/{id}/workflow), proposals wrapping one atomic concept change with an append-only event log and PR-bridge publication (/v1/proposals), and the stale-review sweep (POST /v1/sweep) — the write gates accept the ADMIN_TOKEN bearer or an OIDC bearer token (issuer in OIDC_ISSUER, default https://id.oimlsmart.org) whose subject the register's workflow spec declares for the required role (x-glossarist.identities.<role>); with OIDC_ISSUER unset they are admin-token-only. Generic items: GET /v1/item-classes is the public registry contract; GET /v1/items is the data plane, flag-gated per class.",
       contact: { name: "Glossarist", url: "https://glossarist.org" },
       license: { name: "BSD-2-Clause" },
     },
@@ -322,7 +322,7 @@ export function openapiDocument(origin: string): Record<string, unknown> {
         },
         put: {
           summary: "Install/replace the register's workflow specification",
-          description: "registerOwner action, admin-token gated (x-glossarist-actor header names the actor, default 'admin'). Validates the machine profile structurally: x-glossarist.stateMachine.stages (at least 2 stages, transition targets must be declared stages, byRole within the six roles), all six roles present under rolesAndResponsibilities, non-empty x-glossarist.identities.controlBody. Full draft-07 validation of every FERIN section is deferred (no validator dependency) — stated in the response note.",
+          description: "registerOwner action, gated on the admin token or an OIDC subject declared registerOwner in the register's CURRENT config (the first PUT on a config-less register bootstraps via the admin token; x-glossarist-actor header names an admin caller, an OIDC caller is recorded by subject). Validates the machine profile structurally: x-glossarist.stateMachine.stages (at least 2 stages, transition targets must be declared stages, byRole within the six roles), all six roles present under rolesAndResponsibilities, non-empty x-glossarist.identities.controlBody. Full draft-07 validation of every FERIN section is deferred (no validator dependency) — stated in the response note.",
           security: [{ adminToken: [] }],
           tags: ["editorial"],
           parameters: [p("id", "path", true)],
@@ -331,6 +331,7 @@ export function openapiDocument(origin: string): Record<string, unknown> {
             "200": { description: "WorkflowPutResult", content: { "application/json": { schema: { "$ref": "#/components/schemas/WorkflowPutResult" } } } },
             "400": problemResponse("Problem Details (invalid_json): request body must be JSON"),
             "401": unauthorized,
+            "403": problemResponse("Problem Details (forbidden): the authenticated subject is not declared registerOwner in the register's current workflow config (a config-less register bootstraps via the admin token)"),
             "404": notFound,
             "422": problemResponse("Problem Details (invalid_workflow_spec): the joined validation errors are in detail"),
           },
@@ -339,14 +340,15 @@ export function openapiDocument(origin: string): Record<string, unknown> {
       "/v1/proposals": {
         post: {
           summary: "Create a draft proposal (one atomic concept change)",
-          description: "Proposer-identity gated (admin token in slice 2; OAuth binding is a later slice). The register must have a workflow configured (409 otherwise). Honesty notes: if file rendering fails, the proposal carries its raw changes only; without GH_TOKEN + GH_REPOS there is no PR bridge, so pr_url is null, pr_state is 'deferred', and submit answers 503 until the owner configures the bridge.",
+          description: "Proposer-identity gated (admin token or an OIDC subject declared in x-glossarist.identities.proposer). The register must have a workflow configured (409 otherwise). Honesty notes: if file rendering fails, the proposal carries its raw changes only; without GH_TOKEN + GH_REPOS there is no PR bridge, so pr_url is null, pr_state is 'deferred', and submit answers 503 until the owner configures the bridge.",
           security: [{ adminToken: [] }],
           tags: ["editorial"],
           requestBody: { required: true, content: { "application/json": { schema: { "$ref": "#/components/schemas/CreateProposalRequest" } } } },
           responses: {
             "201": { description: "Proposal created as draft", content: { "application/json": { schema: { "$ref": "#/components/schemas/CreateProposalResult" } } } },
             "400": problemResponse("Problem Details (invalid_json | invalid_proposal: register and title required; changes must be a non-empty array of {op, uuid, data})"),
-            "401": problemResponse("Problem Details (unauthorized): proposer identity required (admin token in slice 2; OAuth binding is a later slice)"),
+            "401": problemResponse("Problem Details (unauthorized): proposer identity required — the admin token or an OIDC bearer whose subject is declared in x-glossarist.identities.proposer"),
+            "403": problemResponse("Problem Details (forbidden): the authenticated subject is not declared in x-glossarist.identities.proposer"),
             "409": problemResponse("Problem Details (workflow_not_configured): the registerOwner must PUT the register's workflow first"),
           },
         },
@@ -373,7 +375,7 @@ export function openapiDocument(origin: string): Record<string, unknown> {
       "/v1/proposals/{id}/{transition}": {
         post: {
           summary: "Run a state-machine transition on a proposal",
-          description: "The transition must be legal from the proposal's current state per the register's workflow config (x-glossarist.stateMachine); the transition name becomes the proposal's new state and an event is appended. accept publishes via the PR bridge (merge = publish; git is the SSOT) and records published_sha — without GH_TOKEN + GH_REPOS it answers 503 bridge_unavailable and the proposal stays under-review.",
+          description: "The transition must be legal from the proposal's current state per the register's workflow config (x-glossarist.stateMachine) and the caller must hold the state's byRole (an admin-token caller, or an OIDC subject declared in x-glossarist.identities.<byRole>; a state with no declared byRole is admin-token-only); the transition name becomes the proposal's new state and an event is appended. accept publishes via the PR bridge (merge = publish; git is the SSOT) and records published_sha — without GH_TOKEN + GH_REPOS it answers 503 bridge_unavailable and the proposal stays under-review.",
           security: [{ adminToken: [] }],
           tags: ["editorial"],
           parameters: [
@@ -383,6 +385,7 @@ export function openapiDocument(origin: string): Record<string, unknown> {
           responses: {
             "200": { description: "ProposalTransitionResult", content: { "application/json": { schema: { "$ref": "#/components/schemas/ProposalTransitionResult" } } } },
             "401": unauthorized,
+            "403": problemResponse("Problem Details (forbidden): the authenticated subject does not hold the state's byRole (x-glossarist.identities.<byRole>)"),
             "404": notFound,
             "409": problemResponse("Problem Details (workflow_not_configured | invalid_transition): the transitions allowed from the current state are listed in detail"),
             "503": problemResponse("Problem Details (bridge_unavailable): accept requires GH_TOKEN + GH_REPOS (owner-gated) — the proposal stays under-review"),
@@ -392,12 +395,13 @@ export function openapiDocument(origin: string): Record<string, unknown> {
       "/v1/sweep": {
         post: {
           summary: "Run the stale-proposal sweep on demand",
-          description: "registerOwner action, admin-token gated. Finds under-review proposals past their register's control-body window (x-glossarist.minReviewWindowDays, default 14) and returns them plus the notification text the cron schedule logs. Email dispatch is not configured (Email Service binding is owner-gated) — stated in the response.",
+          description: "registerOwner action, gated on the admin token or an OIDC subject declared registerOwner in any workflow-configured register (the sweep spans every register — report-only, it mutates nothing). Finds under-review proposals past their register's control-body window (x-glossarist.minReviewWindowDays, default 14) and returns them plus the notification text the cron schedule logs. Email dispatch is not configured (Email Service binding is owner-gated) — stated in the response.",
           security: [{ adminToken: [] }],
           tags: ["editorial"],
           responses: {
             "200": { description: "SweepReport", content: { "application/json": { schema: { "$ref": "#/components/schemas/SweepReport" } } } },
             "401": unauthorized,
+            "403": problemResponse("Problem Details (forbidden): the authenticated subject is not declared registerOwner in any register's workflow config"),
           },
         },
       },
@@ -487,7 +491,7 @@ export function openapiDocument(origin: string): Record<string, unknown> {
         adminToken: {
           type: "http",
           scheme: "bearer",
-          description: "ADMIN_TOKEN bearer — the editorial write gate for now: workflow PUT, sweep, proposal create + transitions, embed seeding. The workflow spec's identities (registerOwner/controlBody OAuth subjects) are recorded but not yet enforced; OAuth role binding is a later slice, so every gate currently answers 401 with that note.",
+          description: "ADMIN_TOKEN bearer — the editorial write gate: workflow PUT, sweep, proposal create + transitions, embed seeding. The OAuth role binding (#45) accepts an alternative credential at the editorial gates: an OIDC bearer token issued by OIDC_ISSUER (the identity service's ES256 JWT, verified against its JWKS) whose sub is declared in the register's x-glossarist.identities for the required role; the declared config subjects are the FERIN authorization source of truth. The admin token keeps working everywhere (backward compat), and with OIDC_ISSUER unset every gate is admin-token-only.",
         },
       },
       schemas: {
