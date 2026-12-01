@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS registers(id TEXT PRIMARY KEY, title TEXT, subtitle TEXT, uri_base TEXT, languages TEXT, concept_count INTEGER DEFAULT 0, edition TEXT);
+CREATE TABLE IF NOT EXISTS registers(id TEXT PRIMARY KEY, title TEXT, subtitle TEXT, uri_base TEXT, languages TEXT, concept_count INTEGER DEFAULT 0, edition TEXT, series TEXT, domain TEXT);
 CREATE TABLE IF NOT EXISTS concepts(register TEXT, uuid TEXT, identifier TEXT, status TEXT, title_eng TEXT, PRIMARY KEY(register, uuid));
 CREATE INDEX IF NOT EXISTS idx_concepts_reg ON concepts(register, identifier);
 CREATE TABLE IF NOT EXISTS designations(register TEXT, uuid TEXT, lang TEXT, designation TEXT, normative_status TEXT);
