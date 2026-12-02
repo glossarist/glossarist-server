@@ -111,6 +111,29 @@
       }
     },
     {
+      "name": "mcp-search-concepts",
+      "path": "/mcp",
+      "method": "POST",
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "tools/call",
+        "params": {
+          "name": "search_concepts",
+          "arguments": {
+            "q": "ampere"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "contains": [
+          "isError\":false",
+          "\\\"designation\\\": \\\"ampere\\\""
+        ]
+      }
+    },
+    {
       "name": "dcat-jsonld",
       "path": "/dcat",
       "accept": "application/ld+json",

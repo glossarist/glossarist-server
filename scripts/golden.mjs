@@ -33,6 +33,10 @@ for (const c of spec.cases) {
       const body = await res.json();
       okExtra = body.result?.serverInfo?.name === c.expect["server-info"];
     }
+    if (c.expect["tools-min"] !== undefined) {
+      const body = await res.json();
+      okExtra = (body.result?.tools?.length ?? 0) >= c.expect["tools-min"];
+    }
     if (c.expect["bindings-min"] !== undefined) {
       const body = await res.json();
       okExtra = (body.results?.bindings?.length ?? 0) >= c.expect["bindings-min"];
