@@ -30,3 +30,16 @@ describe("siteKeyFor directory URLs", () => {
     expect(m && "key" in m ? m.key : "").toBe("site/vocab");
   });
 });
+
+describe("siteKeyFor concept deep links (dotted route segments)", () => {
+  it("maps a concept deep link to its directory page key — the dotted id is a segment, not an extension", () => {
+    const m = siteKeyFor("/vocab/dataset/vim-2012/concept/1.1");
+    expect(m && "key" in m ? m.key : "").toBe("site/vocab/dataset/vim-2012/concept/1.1");
+    expect(m && "contentType" in m ? m.contentType : "").toBe("application/octet-stream");
+  });
+
+  it("still detects real file extensions by basename", () => {
+    expect(siteKeyFor("/vocab/data/vim-2012/concepts/1.1.jsonld")).toMatchObject({ contentType: "application/ld+json" });
+    expect(siteKeyFor("/vocab/dataset/x.gcr")).toMatchObject({ contentType: "application/zip" });
+  });
+});
