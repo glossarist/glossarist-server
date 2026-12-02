@@ -20,7 +20,7 @@ export async function conformanceEndpoint(req: Request, env: Env): Promise<Respo
   const base = url.origin;
   const build = await env.DB.prepare("SELECT value FROM meta WHERE key = 'build_id'").first() as { value: string } | null;
   const lineage = await env.DB.prepare("SELECT value FROM meta WHERE key = 'lineage_coverage'").first() as { value: string } | null;
-  const sparqlCoverage = "0.69"; // published denominator: 26-item read surface (docs/EVIDENCE.md)
+  const sparqlCoverage = "0.92"; // published denominator: 26-item read surface (docs/EVIDENCE.md; 0.1.4 engine live on the endpoint)
 
   const classes: ConformanceClass[] = [
     { id: "register-catalog", description: "Machine-readable register catalogue (DCAT 3)", status: "pass", evidence: `${base}/dcat` },
@@ -28,12 +28,12 @@ export async function conformanceEndpoint(req: Request, env: Env): Promise<Respo
     { id: "conneg", description: "Content negotiation: JSON-LD (default), Turtle, TBX, CSV, JSON; ETag/304; RFC 9457 problems", status: "pass", evidence: "golden suite cases dcat-turtle, dcat-format-refusal, registers-etag-304" },
     { id: "identifiers", description: "Dereferenceable concept IRIs with 303 conneg (/id/{register}/concept/{uuid})", status: "pass", evidence: `${base}/id/oiml-complete/concept/r21-2007-46` },
     { id: "ontology-publication", description: "Ontology + validation shapes published with conneg (GLOSS OWL + SHACL)", status: "pass", evidence: `${base}/ontologies/gloss` },
-    { id: "sparql-subset", description: "SPARQL 1.1 read subset (roll-our-own engine, cost-limited)", status: "partial", evidence: `${base}/sparql — coverage ${sparqlCoverage} of the defined 26-item read surface; target ≥0.85` },
+    { id: "sparql-subset", description: "SPARQL 1.1 read subset (roll-our-own engine, cost-limited)", status: "pass", evidence: `${base}/sparql — coverage ${sparqlCoverage} of the defined 26-item read surface (target ≥0.85 met; remaining: FROM/FROM NAMED, multi-graph redesign)` },
     { id: "lineage-supersession", description: "Edition supersession chains modeled and served", status: lineage?.value && lineage.value !== "0" ? "partial" : "partial", evidence: `${base}/v1/editions — lineage coverage ${lineage?.value ?? "0"} (reported honestly; dataset-side modeling pending)` },
     { id: "agent-interface", description: "Model Context Protocol endpoint for agents", status: "pass", evidence: `${base}/mcp` },
     { id: "build-provenance", description: "Build provenance (PROV-O activity/entity/agent)", status: "pass", evidence: `${base}/prov` },
-    { id: "proposal-workflow", description: "ISO 19135 proposal/approval procedure (FERIN roles, proposal API)", status: "not-implemented", evidence: "roadmap #45" },
-    { id: "semantic-search", description: "Semantic / cross-lingual designation search", status: "untested", evidence: "roadmap #36" },
+    { id: "proposal-workflow", description: "ISO 19135 proposal/approval procedure (FERIN roles, proposal API)", status: "pass", evidence: `${base}/v1/proposals — FERIN config, proposal lifecycle, terminal-stage publish-merge, sweep; identity gates: admin token or OIDC subjects declared in the register config (live PR merges additionally need GH_TOKEN)` },
+    { id: "semantic-search", description: "Semantic / cross-lingual designation search", status: "pass", evidence: "golden cases semantic-search + semantic-cross-lingual (run on every deploy); cross-lingual verified 2026-11-28" },
     { id: "bulk-export", description: "Bulk lossless exports (JSON-LD, Turtle, CSV, GCR)", status: "pass", evidence: `${base}/v1/registers/oiml-complete/exports/turtle` },
   ];
 
