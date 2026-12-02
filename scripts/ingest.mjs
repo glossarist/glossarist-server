@@ -141,11 +141,16 @@ for (const reg of entries) {
     }
   }
 
-  // relations from edges.json (defensive shape walk)
+  // relations from edges.json (defensive shape walk). Cross-register
+  // supersedes/equivalent edges ARE the edition lineage: the datasets encode
+  // the supersession chains themselves, so they project into the lineage
+  // table as modeled rows — nothing derived, nothing staged (owner ruling
+  // on #39: "it's all encoded inside the datasets already").
   const edgesPath = join(dir, "edges.json");
   if (existsSync(edgesPath)) {
     let edges;
     try { edges = JSON.parse(readFileSync(edgesPath, "utf8")); } catch { edges = []; }
+    const CONCEPT_IRI = /\/dataset\/([a-z0-9-]+)\/concept\/(.+)$/;
     for (const e of Array.isArray(edges) ? edges : (edges.edges ?? [])) {
       const subj = e.source?.id ?? e.source ?? null;
       const obj = e.target?.id ?? e.target ?? null;
@@ -154,6 +159,17 @@ for (const reg of entries) {
       statements.push(
         `INSERT OR REPLACE INTO relations(register, subject, predicate, object) VALUES (${sql(reg)}, ${sql(String(subj))}, ${sql(String(pred))}, ${sql(String(obj))});`,
       );
+      const t = String(pred);
+      if (t === "supersedes" || t === "equivalent" || t === "superseded_by") {
+        const m1 = CONCEPT_IRI.exec(String(subj));
+        const m2 = CONCEPT_IRI.exec(String(obj));
+        if (m1 && m2 && m1[1] !== m2[1]) {
+          lineageRows++;
+          statements.push(
+            `INSERT OR REPLACE INTO lineage(register, from_uuid, to_uuid, kind, note) VALUES (${sql(m1[1])}, ${sql(m1[2])}, ${sql(`${m2[1]}:${m2[2]}`)}, ${sql(t)}, 'modeled in dataset');`,
+          );
+        }
+      }
     }
   }
 
@@ -273,7 +289,7 @@ statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('registers', ${
 const totalConcepts = conceptRows;
 statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('lineage_coverage', ${sql(lineageRows === 0 || totalConcepts === 0 ? "0" : String(lineageRows / totalConcepts))});`);
 
-console.log(`rows: ${conceptRows} concepts, ${designationRows} designations, ${sourceRows} sources, statements: ${statements.length}`);
+console.log(`rows: ${conceptRows} concepts, ${designationRows} designations, ${sourceRows} sources, ${lineageRows} lineage edges (modeled in datasets), statements: ${statements.length}`);
 console.log(`r2 objects: ${r2Keys.length}`);
 
 if (!PUSH) { console.log("dry run complete"); process.exit(0); }

@@ -148,7 +148,7 @@ async function lineageFor(req: Request, env: Env, url: URL): Promise<Response> {
   const empty = (rows.results as unknown[]).length === 0;
   const note = empty
     ? "empty lineage is reported honestly: edition supersession appears here only where the dataset models it"
-    : "edges marked [derived, unconfirmed] come from the staged clause-presence proposals (glossarist-server#39) and await the register owner's editorial confirmation — they are not modeled supersession";
+    : "lineage edges are read from the datasets' own modeled supersedes/equivalent edges; to_uuid is \"<register>:<concept id>\" naming the concept in the other edition";
   return json({ register, uuid, lineage: rows.results, lineage_coverage: meta?.value ?? "0", note });
 }
 
