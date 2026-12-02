@@ -24,13 +24,15 @@ if (args.includes("--staging-too")) DATABASES.push("glossarist-staging");
 if (PUSH && !ACCOUNT) { console.error("CLOUDFLARE_ACCOUNT_ID required for --push"); process.exit(1); }
 for (const db of DATABASES) if (!/^[a-z][a-z0-9-]*$/.test(db)) { console.error(`bad db name: ${db}`); process.exit(1); }
 
-// [table, key columns (NULL-safe), exact-copy check columns]
+// [table, GROUP BY key columns, the same key as one NULL-safe expression
+//  (SQLite has no multi-argument COUNT(DISTINCT …)), the row's non-key
+//  columns as one expression — members of a group must be exact copies]
 const TABLES = [
-  ["designations", "register, uuid, lang", "COALESCE(designation,'§'), COALESCE(normative_status,'§'), COALESCE(designation_norm,'§')"],
-  ["relations", "register, subject, predicate, object", "'subject,predicate,object'"],
-  ["lineage", "register, from_uuid, to_uuid, kind", "COALESCE(note,'§')"],
-  ["concept_sources", "register, uuid, urn, COALESCE(clause,''), COALESCE(kind,'')", "'clause,kind'"],
-  ["sources", "register, urn", "'record'"],
+  ["designations", "register, uuid, lang", "register||'|'||uuid||'|'||COALESCE(lang,'')", "COALESCE(designation,'§')||'|'||COALESCE(normative_status,'§')||'|'||COALESCE(designation_norm,'§')"],
+  ["relations", "register, subject, predicate, object", "register||'|'||subject||'|'||predicate||'|'||object", "'identical'"],
+  ["lineage", "register, from_uuid, to_uuid, kind", "register||'|'||from_uuid||'|'||to_uuid||'|'||COALESCE(kind,'')", "COALESCE(note,'§')"],
+  ["concept_sources", "register, uuid, urn, COALESCE(clause,''), COALESCE(kind,'')", "register||'|'||uuid||'|'||urn||'|'||COALESCE(clause,'')||'|'||COALESCE(kind,'')", "'identical'"],
+  ["sources", "register, urn", "register||'|'||urn", "COALESCE(record,'§')"],
 ];
 
 const d1 = (db, sql) => {
@@ -42,8 +44,8 @@ const d1 = (db, sql) => {
 for (const db of DATABASES) {
   console.log(`== ${db}${PUSH ? "" : " (dry run)"}`);
   let failed = false;
-  for (const [table, key, cols] of TABLES) {
-    const [pre] = d1(db, `SELECT COUNT(*) AS total, (SELECT COUNT(*) FROM (SELECT DISTINCT ${key} FROM ${table})) AS dist FROM ${table}`);
+  for (const [table, key, keyExpr, cols] of TABLES) {
+    const [pre] = d1(db, `SELECT COUNT(*) AS total, (SELECT COUNT(*) FROM (SELECT DISTINCT ${keyExpr} FROM ${table})) AS dist FROM ${table}`);
     const [hetero] = d1(db, `SELECT COUNT(*) AS n FROM (SELECT ${key} FROM ${table} GROUP BY ${key} HAVING COUNT(DISTINCT ${cols}) > 1)`);
     console.log(`  ${table}: ${pre.total} rows, ${pre.dist} distinct → ${pre.total - pre.dist} redundant; heterogeneous groups: ${hetero.n}`);
     if (hetero.n !== 0) { console.error(`  REFUSING ${table}: ${hetero.n} groups are not exact copies`); failed = true; }
