@@ -37,6 +37,17 @@ const wr = (args_, opts = {}) => {
 const sql = (v) =>
   v == null ? "NULL" : `'${String(v).replace(/'/g, "''")}'`;
 
+// Item class derived from the concept's own rdf:type (@type in the
+// interchange file) — a `--class quantity` run over a tenant holding both
+// unit and quantity registers must not misfile units as quantities (the
+// two-run flow did exactly that; see items-class projection fix).
+const TYPE_TO_CLASS = new Map([
+  ["gloss:Unit", "unit"],
+  ["qudt:Unit", "unit"],
+  ["gloss:QuantityKind", "quantity"],
+  ["qudt:QuantityKind", "quantity"],
+]);
+
 // --- enumerate registers -------------------------------------------------
 const skipFiles = new Set(["_vocab.ttl", "versions.ttl", "routing.json", "site-config.json", "activity"]);
 const entries = readdirSync(DATA).filter((n) => {
@@ -59,6 +70,23 @@ for (const reg of entries) {
     `INSERT OR REPLACE INTO registers(id, title, subtitle, uri_base, languages, concept_count, edition, series, domain) VALUES (${sql(reg)}, ${sql(manifest.title)}, ${sql(manifest.subtitle)}, ${sql(manifest.uriBase)}, ${sql(languages)}, ${manifest.conceptCount ?? 0}, ${sql(manifest.year ?? null)}, ${sql(series)}, ${sql(domain)});`,
   );
 
+  // uuid → item class harvested from the per-concept interchange files
+  // (their @type names the glossarist/QUDT class); concepts without a
+  // recognizable type fall back to the ingest's --class flag.
+  const classByUuid = new Map();
+  const classCounts = {};
+  const typeConceptsDir = join(dir, "concepts");
+  if (existsSync(typeConceptsDir)) {
+    for (const f of readdirSync(typeConceptsDir)) {
+      if (!f.endsWith(".json")) continue;
+      let c;
+      try { c = JSON.parse(readFileSync(join(typeConceptsDir, f), "utf8")); } catch { continue; }
+      const types = Array.isArray(c["@type"]) ? c["@type"] : c["@type"] ? [c["@type"]] : [];
+      const derived = types.map((t) => TYPE_TO_CLASS.get(t)).find(Boolean);
+      if (derived) classByUuid.set(String(c["gloss:identifier"] ?? f.replace(/\.json$/, "")), derived);
+    }
+  }
+
   // concepts + designations from search chunks (canonical summary rows)
   const chunksDir = join(dir, "chunks");
   if (existsSync(chunksDir)) {
@@ -66,12 +94,15 @@ for (const reg of entries) {
       const chunk = JSON.parse(readFileSync(join(chunksDir, f), "utf8"));
       for (const c of chunk.concepts ?? []) {
         conceptRows++;
+        const itemClass = classByUuid.get(String(c.id)) ?? ITEM_CLASS;
+        classCounts[itemClass] = (classCounts[itemClass] ?? 0) + 1;
         statements.push(
           `INSERT OR REPLACE INTO concepts(register, uuid, identifier, status, title_eng) VALUES (${sql(reg)}, ${sql(c.id)}, ${sql(c.designations?.eng ?? Object.values(c.designations ?? {})[0] ?? null)}, ${sql(c.status ?? "valid")}, ${sql(c.eng ?? null)});`,
         );
-        // generic items core (#46): items projected under the ingest's class
+        // generic items core (#46): items projected under the concept's own
+        // class when its @type declares one, else the ingest's --class flag
         statements.push(
-          `INSERT OR REPLACE INTO items(register, uuid, class, identifier, status, valid_from, valid_to) VALUES (${sql(reg)}, ${sql(c.id)}, '${ITEM_CLASS}', ${sql(c.designations?.eng ?? Object.values(c.designations ?? {})[0] ?? null)}, ${sql(c.status ?? "valid")}, NULL, NULL);`,
+          `INSERT OR REPLACE INTO items(register, uuid, class, identifier, status, valid_from, valid_to) VALUES (${sql(reg)}, ${sql(c.id)}, '${itemClass}', ${sql(c.designations?.eng ?? Object.values(c.designations ?? {})[0] ?? null)}, ${sql(c.status ?? "valid")}, NULL, NULL);`,
         );
         for (const [lang, d] of Object.entries(c.designations ?? {})) {
           if (!d) continue;
@@ -84,6 +115,9 @@ for (const reg of entries) {
         }
       }
     }
+  }
+  if (Object.keys(classCounts).length) {
+    console.log(`  ${reg} items: ${Object.entries(classCounts).map(([k, v]) => `${k}=${v}`).join(", ")}`);
   }
 
   // concept-level sources from browser concept files
