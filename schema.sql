@@ -18,6 +18,16 @@ CREATE TABLE IF NOT EXISTS sources(register TEXT, urn TEXT, record TEXT);
 CREATE INDEX IF NOT EXISTS idx_sources ON sources(register, urn);
 CREATE TABLE IF NOT EXISTS concept_sources(register TEXT, uuid TEXT, urn TEXT, clause TEXT, kind TEXT);
 CREATE INDEX IF NOT EXISTS idx_csrc ON concept_sources(register, urn);
+-- Idempotency keys: the ingest writes every projection with INSERT OR REPLACE,
+-- which only replaces where a unique constraint exists. Without these, every
+-- re-ingest appended a full copy (production carried 45,033 designation rows
+-- for 15,714 distinct keys). NULLable columns are keyed through COALESCE so
+-- NULL clauses cannot evade the key.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_desig_uniq ON designations(register, uuid, lang);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_rel_uniq ON relations(register, subject, predicate, object);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_lineage_uniq ON lineage(register, from_uuid, to_uuid, kind);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_csrc_uniq ON concept_sources(register, uuid, urn, COALESCE(clause, ''), COALESCE(kind, ''));
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sources_uniq ON sources(register, urn);
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 
 CREATE TABLE IF NOT EXISTS workflow_config(register TEXT PRIMARY KEY, spec TEXT, updated_by TEXT, updated_at TEXT);
