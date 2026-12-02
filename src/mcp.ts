@@ -2,6 +2,7 @@
 // Tools from the glossarist-mcp package; backend reads D1 directly.
 import { createMcpHandler, MCP_TOOL_SCHEMAS, type Backend } from "glossarist-mcp";
 import { embedQuery } from "./semantic.js";
+import { normalizeDesignation } from "./normalize-designation.js";
 import type { Env } from "./types.js";
 
 class D1Backend implements Backend {
@@ -44,7 +45,12 @@ class D1Backend implements Backend {
   }
 
   async searchConcepts(q: string, opts?: { lang?: string; register?: string; limit?: number }) {
-    const like = `%${q.replace(/[%_]/g, "")}%`;
+    // Dual arm (#113 item 3): byte-wise LIKE + the diacritic-folded norm arm —
+    // the query is folded with the same normalizer the ingest applied when it
+    // wrote designation_norm, so "ampere" reaches "ampère".
+    const stripped = q.replace(/[%_]/g, "");
+    const like = `%${stripped}%`;
+    const normLike = `%${normalizeDesignation(stripped)}%`;
     // All columns qualified: both designations and concepts carry register
     // and uuid, so unqualified names are ambiguous in this join (the bug
     // that broke search_concepts on the live endpoint).
@@ -53,10 +59,11 @@ class D1Backend implements Backend {
               designations.lang AS lang, designations.designation AS designation, concepts.status AS status
        FROM designations
        JOIN concepts ON concepts.register = designations.register AND concepts.uuid = designations.uuid
-       WHERE designations.designation LIKE ? ${opts?.lang ? "AND designations.lang = ?" : ""} ${opts?.register ? "AND designations.register = ?" : ""}
+       WHERE (designations.designation LIKE ? OR designations.designation_norm LIKE ?) ${opts?.lang ? "AND designations.lang = ?" : ""} ${opts?.register ? "AND designations.register = ?" : ""}
        ORDER BY designations.designation LIMIT ?`,
     ).bind(
       like,
+      normLike,
       ...(opts?.lang ? [opts.lang] : []),
       ...(opts?.register ? [opts.register] : []),
       Math.min(opts?.limit ?? 25, 100),

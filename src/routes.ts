@@ -15,6 +15,7 @@ import { ontologiesIndex, ontologyDoc } from "./ontologies.js";
 import { conformanceEndpoint } from "./conformance.js";
 import { openapiEndpoint } from "./openapi.js";
 import { adminEmbed, semanticSearch } from "./semantic.js";
+import { normalizeDesignation } from "./normalize-designation.js";
 import { staticSite } from "./site.js";
 
 // Paths that must always answer with Problem Details JSON, never the HTML
@@ -158,11 +159,17 @@ async function search(req: Request, env: Env, url: URL): Promise<Response> {
   const lang = url.searchParams.get("lang");
   const register = url.searchParams.get("register");
   const limit = Math.min(Number(url.searchParams.get("limit") ?? 25), 100);
-  const like = `%${q.replace(/[%_]/g, "")}%`;
+  const stripped = q.replace(/[%_]/g, "");
+  // Dual arm (#113 item 3): byte-wise LIKE keeps exact/case-folded-ASCII hits;
+  // the norm arm folds the query the same way the ingest folded designations,
+  // so ASCII queries reach accented rows ("ampere" → "ampère"). NULL norms
+  // (unmigrated rows) match nothing on that arm — byte-wise stays the floor.
+  const like = `%${stripped}%`;
+  const normLike = `%${normalizeDesignation(stripped)}%`;
   const rows = await env.DB.prepare(
     `SELECT register, uuid, lang, designation, normative_status FROM designations
-     WHERE designation LIKE ? ${lang ? "AND lang = ?" : ""} ${register ? "AND register = ?" : ""} ORDER BY designation LIMIT ?`,
-  ).bind(...(lang ? [like, lang] : [like]), ...(register ? [register] : []), limit).all();
+     WHERE (designation LIKE ? OR designation_norm LIKE ?) ${lang ? "AND lang = ?" : ""} ${register ? "AND register = ?" : ""} ORDER BY designation LIMIT ?`,
+  ).bind(...(lang ? [like, normLike, lang] : [like, normLike]), ...(register ? [register] : []), limit).all();
   return json({ query: q, hits: rows.results });
 }
 

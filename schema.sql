@@ -1,7 +1,13 @@
 CREATE TABLE IF NOT EXISTS registers(id TEXT PRIMARY KEY, title TEXT, subtitle TEXT, uri_base TEXT, languages TEXT, concept_count INTEGER DEFAULT 0, edition TEXT, series TEXT, domain TEXT);
 CREATE TABLE IF NOT EXISTS concepts(register TEXT, uuid TEXT, identifier TEXT, status TEXT, title_eng TEXT, PRIMARY KEY(register, uuid));
 CREATE INDEX IF NOT EXISTS idx_concepts_reg ON concepts(register, identifier);
-CREATE TABLE IF NOT EXISTS designations(register TEXT, uuid TEXT, lang TEXT, designation TEXT, normative_status TEXT);
+CREATE TABLE IF NOT EXISTS designations(register TEXT, uuid TEXT, lang TEXT, designation TEXT, normative_status TEXT, designation_norm TEXT);
+-- designation_norm (#113 item 3): the diacritic-stripped, lowercased shadow of
+-- designation (src/normalize-designation.ts), written by the ingest and
+-- backfilled by scripts/migrate-designation-norm.mjs. Search matches
+-- `designation LIKE ? OR designation_norm LIKE ?` so ASCII queries hit
+-- accented designations ("ampere" → "ampère"). NULL on unmigrated rows: those
+-- fall back to the byte-wise arm only.
 CREATE INDEX IF NOT EXISTS idx_desig_reg ON designations(register, lang, designation);
 CREATE INDEX IF NOT EXISTS idx_desig_uuid ON designations(register, uuid);
 CREATE TABLE IF NOT EXISTS relations(register TEXT, subject TEXT, predicate TEXT, object TEXT);
