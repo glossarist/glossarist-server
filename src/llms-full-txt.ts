@@ -24,7 +24,7 @@ export async function llmsFullTxt(_req: Request, env: Env): Promise<Response> {
     "## How to consume",
     "- Concept identifiers: GET /id/{register}/concept/{uuid} — content-negotiated (JSON-LD default; Accept: text/turtle for Turtle).",
     "- Search: GET /v1/search?q=… (keyword) or &semantic=true (vector, cross-lingual when lang omitted).",
-    "- Query: GET /sparql?query=… (SPARQL 1.1 subset, read-only; SELECT/ASK → SPARQL JSON, CONSTRUCT → Turtle).",
+    "- Query: GET /sparql?query=… (SPARQL 1.1 subset, read-only; SELECT/ASK → SPARQL JSON, CONSTRUCT/DESCRIBE → Turtle; property paths incl. ^inverse and elt+/elt?).",
     "- Agents: POST /mcp (Model Context Protocol; tools: list_registers, search_concepts, search_concepts_semantic, get_concept, get_lineage, list_editions, resolve_citation).",
     "- Catalogue: GET /dcat (DCAT 3). Provenance: GET /prov (PROV-O). Ontology: GET /ontologies/gloss (+ SHACL shapes at /ontologies/gloss-shacl).",
     "- API reference: GET /openapi.json (OpenAPI 3.1; the full surface incl. editorial + items). Events/streaming: GET /asyncapi.json. Conformance: GET /conformance.",
