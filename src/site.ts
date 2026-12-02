@@ -62,7 +62,10 @@ export function siteKeyFor(pathname: string): SiteKey {
   if (path.includes("..") || path.includes("\0")) return null;
 
   const rel = path.slice(seg.length + 2);
-  const ext = rel.includes(".") ? (rel.split(".").pop() ?? "").toLowerCase() : "";
+  // Extension from the BASENAME only — concept ids like "1.1" are route
+  // segments, not files ("dataset/vim-2012/concept/1.1" is an HTML route).
+  const basename = rel.split("/").pop() ?? "";
+  const ext = basename.includes(".") ? (basename.split(".").pop() ?? "").toLowerCase() : "";
   const contentType = CONTENT_TYPES[ext] ?? "application/octet-stream";
   const immutable = rel.startsWith("_astro/") || rel.startsWith("_favicon") || ext === "woff2" || ext === "woff";
   return { key: `${prefix}/${rel}`.replace(/\/$/, ""), contentType, immutable };
@@ -81,7 +84,10 @@ export async function staticSite(req: Request, env: Env, url: URL): Promise<Resp
   const base = `builds/${build.value}/${mapped.key}`;
   let contentType = mapped.contentType;
   let obj = await env.ARTIFACTS.get(base);
-  if (!obj && (mapped.contentType.startsWith("text/html") || !mapped.key.includes("."))) {
+  if (!obj) {
+    // Static-site convention: extension-less routes are Astro directory
+    // pages — `dataset/vim-2012/concept/1.1` lives at `…/1.1/index.html`.
+    // One extra get on a miss is cheap; genuine misses fall through.
     obj = await env.ARTIFACTS.get(`${base}/index.html`); // clean URLs: /learn → /learn/index.html
     if (obj) contentType = "text/html; charset=utf-8";
   }
