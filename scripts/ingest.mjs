@@ -6,6 +6,7 @@
 import { readFileSync, existsSync, readdirSync, statSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join, basename, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
+import { normalizeDesignation } from "../src/normalize-designation.ts";
 
 const args = process.argv.slice(2);
 const opt = (k) => {
@@ -75,8 +76,10 @@ for (const reg of entries) {
         for (const [lang, d] of Object.entries(c.designations ?? {})) {
           if (!d) continue;
           designationRows++;
+          // designation_norm (#113 item 3): diacritic-stripped lowercase shadow,
+          // the same normalizer the query side folds the search term with.
           statements.push(
-            `INSERT OR REPLACE INTO designations(register, uuid, lang, designation, normative_status) VALUES (${sql(reg)}, ${sql(c.id)}, ${sql(lang)}, ${sql(String(d))}, NULL);`,
+            `INSERT OR REPLACE INTO designations(register, uuid, lang, designation, normative_status, designation_norm) VALUES (${sql(reg)}, ${sql(c.id)}, ${sql(lang)}, ${sql(String(d))}, NULL, ${sql(normalizeDesignation(String(d)))});`,
           );
         }
       }

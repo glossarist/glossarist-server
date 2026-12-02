@@ -44,25 +44,31 @@ class SqliteD1 {
 
 // The exact tables from schema.sql that searchConcepts joins — both carry
 // register and uuid, which is the ambiguity the fix qualifies away.
+// designation_norm (#113 item 3) is the diacritic-folded shadow column; seed
+// values below are what src/normalize-designation.ts produces for each row.
 const SCHEMA = `
 CREATE TABLE concepts(register TEXT, uuid TEXT, identifier TEXT, status TEXT, title_eng TEXT, PRIMARY KEY(register, uuid));
-CREATE TABLE designations(register TEXT, uuid TEXT, lang TEXT, designation TEXT, normative_status TEXT);
+CREATE TABLE designations(register TEXT, uuid TEXT, lang TEXT, designation TEXT, normative_status TEXT, designation_norm TEXT);
 `;
 
 // si-units and vim-2012 both hold a concept uuid "ampere" — cross-register
 // uuid collision is deliberate: a mis-qualified join would mix the rows.
+// The fra row's designation_norm is "ampere": byte-wise LIKE cannot reach it
+// from the ASCII query, the norm arm can (#113 item 3).
 const SEED = `
 INSERT INTO concepts VALUES
   ('si-units', 'ampere', 'ampere', 'valid', 'ampere'),
   ('si-units', 'volt',   'volt',   'valid', 'volt'),
   ('vim-2012', 'ampere', 'ampere', 'valid', 'ampere (VIM)'),
-  ('cie-2020', '17-27-044', 'arc lamp', 'valid', 'arc lamp');
+  ('cie-2020', '17-27-044', 'arc lamp', 'valid', 'arc lamp'),
+  ('si-units', 'strom-dk', 'strøm', 'valid', 'strøm');
 INSERT INTO designations VALUES
-  ('si-units', 'ampere', 'eng', 'ampere', 'normative'),
-  ('si-units', 'ampere', 'fra', 'ampère', 'normative'),
-  ('si-units', 'volt',   'eng', 'volt',   'normative'),
-  ('vim-2012', 'ampere', 'eng', 'ampere', 'normative'),
-  ('cie-2020', '17-27-044', 'eng', 'arc lamp', 'normative');
+  ('si-units', 'ampere', 'eng', 'ampere', 'normative', 'ampere'),
+  ('si-units', 'ampere', 'fra', 'ampère', 'normative', 'ampere'),
+  ('si-units', 'volt',   'eng', 'volt',   'normative', 'volt'),
+  ('vim-2012', 'ampere', 'eng', 'ampere', 'normative', 'ampere'),
+  ('cie-2020', '17-27-044', 'eng', 'arc lamp', 'normative', 'arc lamp'),
+  ('si-units', 'strom-dk', 'dan', 'strøm', 'normative', 'strøm');
 `;
 
 function makeEnv(): Env {
@@ -96,9 +102,10 @@ describe("mcp tools/call search_concepts (real SQLite)", () => {
     expect(isError).toBe(false);
     expect(text).not.toMatch(/D1_ERROR|ambiguous/i);
     const hits = JSON.parse(text) as { register: string; uuid: string; lang: string; designation: string; identifier: string | null; status: string }[];
-    // LIKE is byte-wise: 'ampère' does not match the ASCII query — the two
-    // eng rows in si-units and vim-2012 are the exact expected set
-    expect(hits.length).toBe(2);
+    // Byte-wise LIKE alone reaches the two eng rows; the norm arm (#113 item 3)
+    // adds the accented fra row — the folded query "ampere" matches its
+    // designation_norm. Three is the exact expected set.
+    expect(hits.length).toBe(3);
     const eng = hits.find((h) => h.register === "si-units" && h.uuid === "ampere" && h.lang === "eng");
     expect(eng).toBeDefined();
     // identifier + status are joined from concepts — the reason the join exists
@@ -108,6 +115,10 @@ describe("mcp tools/call search_concepts (real SQLite)", () => {
     const vim = hits.find((h) => h.register === "vim-2012" && h.lang === "eng");
     expect(vim).toBeDefined();
     expect(vim!.identifier).toBe("ampere");
+    // the accented row arrives through the norm arm, carrying its real text
+    const fra = hits.find((h) => h.register === "si-units" && h.lang === "fra");
+    expect(fra).toBeDefined();
+    expect(fra!.designation).toBe("ampère");
   });
 
   it("lang filter restricts to that language", async () => {
@@ -137,5 +148,49 @@ describe("mcp tools/call search_concepts (real SQLite)", () => {
     const { isError, text } = await callTool(env, "search_concepts", { q: "zzzqqqxxx" });
     expect(isError).toBe(false);
     expect(JSON.parse(text)).toEqual([]);
+  });
+
+  // ── diacritic-insensitive search (#113 item 3) ─────────────────────────
+  it("ASCII query reaches the accented designation via the norm arm", async () => {
+    const { isError, text } = await callTool(env, "search_concepts", { q: "ampere", lang: "fra" });
+    expect(isError).toBe(false);
+    const hits = JSON.parse(text) as { designation: string }[];
+    expect(hits.length).toBe(1);
+    expect(hits[0].designation).toBe("ampère");
+  });
+
+  it("accented UPPERCASE query reaches the accented row (byte-wise LIKE folds ASCII only)", async () => {
+    const { isError, text } = await callTool(env, "search_concepts", { q: "AMPÈRE", lang: "fra" });
+    expect(isError).toBe(false);
+    const hits = JSON.parse(text) as { designation: string; lang: string }[];
+    // 'È' vs 'è' differ beyond ASCII, so neither byte-wise LIKE nor SQLite's
+    // ASCII-only case folding can serve this — the folded norm arm is the
+    // only path to the fra row
+    expect(hits.length).toBe(1);
+    expect(hits[0].designation).toBe("ampère");
+    expect(hits[0].lang).toBe("fra");
+  });
+
+  it("folding is symmetric: an accented query reaches the ASCII designations too", async () => {
+    const { isError, text } = await callTool(env, "search_concepts", { q: "ampère" });
+    expect(isError).toBe(false);
+    const hits = JSON.parse(text) as { designation: string; lang: string }[];
+    // norm("ampère") = "ampere", so the norm arm now reaches the eng rows as
+    // well as the accented row — ORDER BY designation puts the ASCII rows first
+    expect(hits.length).toBe(3);
+    expect(hits.filter((h) => h.designation === "ampere").length).toBe(2);
+    expect(hits[hits.length - 1].designation).toBe("ampère");
+  });
+
+  it("non-decomposable characters stay literal: ø query hits strøm, ASCII 'strom' honestly misses", async () => {
+    // ø has no canonical decomposition, so norm("strøm") stays "strøm" — the
+    // honest boundary of a plain TEXT shadow column (no ICU folding in D1)
+    const accented = await callTool(env, "search_concepts", { q: "strøm" });
+    expect(accented.isError).toBe(false);
+    const hits = JSON.parse(accented.text) as { designation: string }[];
+    expect(hits.length).toBe(1);
+    expect(hits[0].designation).toBe("strøm");
+    const ascii = await callTool(env, "search_concepts", { q: "strom" });
+    expect(JSON.parse(ascii.text)).toEqual([]);
   });
 });
