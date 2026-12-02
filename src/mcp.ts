@@ -109,7 +109,7 @@ class D1Backend implements Backend {
       "SELECT from_uuid, to_uuid, kind, note FROM lineage WHERE register = ? AND (from_uuid = ? OR to_uuid = ?)",
     ).bind(register, uuid, uuid).all();
     const coverage = await this.env.DB.prepare("SELECT value FROM meta WHERE key = 'lineage_coverage'").first() as { value: string } | null;
-    return { lineage: rows.results, lineage_coverage: coverage?.value ?? "0", note: "edition supersession appears here only where the dataset models it" };
+    return { lineage: rows.results, lineage_coverage: coverage?.value ?? "0", note: "lineage edges are the datasets' own modeled supersedes/equivalent edges; to_uuid is \"<register>:<concept id>\"" };
   }
 
   async resolveCitation(urn: string, register?: string) {
