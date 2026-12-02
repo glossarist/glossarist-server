@@ -45,11 +45,16 @@ class D1Backend implements Backend {
 
   async searchConcepts(q: string, opts?: { lang?: string; register?: string; limit?: number }) {
     const like = `%${q.replace(/[%_]/g, "")}%`;
+    // All columns qualified: both designations and concepts carry register
+    // and uuid, so unqualified names are ambiguous in this join (the bug
+    // that broke search_concepts on the live endpoint).
     const rows = await this.env.DB.prepare(
-      `SELECT register, uuid, identifier, lang, designation, status FROM designations
+      `SELECT designations.register AS register, designations.uuid AS uuid, concepts.identifier AS identifier,
+              designations.lang AS lang, designations.designation AS designation, concepts.status AS status
+       FROM designations
        JOIN concepts ON concepts.register = designations.register AND concepts.uuid = designations.uuid
-       WHERE designation LIKE ? ${opts?.lang ? "AND lang = ?" : ""} ${opts?.register ? "AND designations.register = ?" : ""}
-       ORDER BY designation LIMIT ?`,
+       WHERE designations.designation LIKE ? ${opts?.lang ? "AND designations.lang = ?" : ""} ${opts?.register ? "AND designations.register = ?" : ""}
+       ORDER BY designations.designation LIMIT ?`,
     ).bind(
       like,
       ...(opts?.lang ? [opts.lang] : []),
