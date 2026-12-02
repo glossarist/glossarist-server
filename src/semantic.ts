@@ -54,11 +54,12 @@ export async function adminEmbed(req: Request, env: Env, url: URL): Promise<Resp
 
 type VectorMatch = { id: string; score: number; metadata?: Record<string, unknown> };
 
-/** GET /v1/search?semantic=true&q=…&lang=… — vector search over designations. */
+/** GET /v1/search?semantic=true&q=…&lang=…&register=… — vector search over designations. */
 export async function semanticSearch(req: Request, env: Env, url: URL): Promise<Response> {
   const q = url.searchParams.get("q")?.trim() ?? "";
   if (!q) return problem(400, "query_required", "The q query parameter is required");
   const lang = url.searchParams.get("lang");
+  const register = url.searchParams.get("register");
   const limit = Math.min(Number(url.searchParams.get("limit") ?? 10), 25);
 
   const vector = await embedQuery(env, q);
@@ -66,6 +67,7 @@ export async function semanticSearch(req: Request, env: Env, url: URL): Promise<
     topK: limit * (lang ? 1 : 3),
     returnMetadata: "all",
     ...(lang ? { namespace: lang } : {}),
+    ...(register ? { filter: { register } } : {}),
   });
   const matches = (queried.matches ?? []) as VectorMatch[];
 
@@ -97,7 +99,7 @@ export async function semanticSearch(req: Request, env: Env, url: URL): Promise<
     ].join("\n");
     return new Response(ttl + "\n", { status: 200, headers: { "content-type": "text/turtle", vary: "accept", "access-control-allow-origin": "*" } });
   }
-  return new Response(JSON.stringify({ query: q, semantic: true, lang: lang ?? "all", hits }), {
+  return new Response(JSON.stringify({ query: q, semantic: true, lang: lang ?? "all", register: register ?? null, hits }), {
     status: 200,
     headers: { "content-type": format === "json" ? "application/json" : "application/ld+json", vary: "accept", "access-control-allow-origin": "*" },
   });

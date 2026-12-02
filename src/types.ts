@@ -12,6 +12,23 @@ export interface Env {
   GH_TOKEN?: string;
   GH_REPOS?: string;
   BRIDGE_LOCAL_ROOT?: string;
+  /** #37 AI Search trial: instance binding + flag. Unset everywhere until the
+   *  owner creates the AI Search instance (dash-created API token required);
+   *  /v1/ask answers honestly (409/503) at each missing layer. */
+  ASK_SEARCH?: {
+    search(opts: {
+      query?: string;
+      messages?: { role: string; content: string }[];
+      ai_search_options?: Record<string, unknown>;
+    }): Promise<unknown>;
+    chatCompletions(opts: {
+      messages: { role: string; content: string }[];
+      model?: string;
+      ai_search_options?: Record<string, unknown>;
+    }): Promise<unknown>;
+  };
+  ASK_ENABLED?: string;
+  ASK_MODEL?: string;
 }
 export type RouteHandler = (req: Request, env: Env, url: URL) => Promise<Response> | Response;
 export type Route = [method: string, pattern: RegExp, handler: RouteHandler];

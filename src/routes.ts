@@ -15,6 +15,7 @@ import { ontologiesIndex, ontologyDoc } from "./ontologies.js";
 import { conformanceEndpoint } from "./conformance.js";
 import { openapiEndpoint } from "./openapi.js";
 import { adminEmbed, semanticSearch } from "./semantic.js";
+import { askEndpoint } from "./ask.js";
 import { normalizeDesignation } from "./normalize-designation.js";
 import { staticSite } from "./site.js";
 
@@ -264,6 +265,7 @@ export const routes: Route[] = [
   ["GET", /^\/v1\/concepts\/[^/]+\/lineage$/, lineageFor],
   ["GET", /^\/v1\/search$/, search],
   ["GET", /^\/v1\/suggest$/, suggest],
+  ["GET", /^\/v1\/ask$/, askEndpoint],
   ["GET", /^\/v1\/editions$/, editions],
   ["GET", /^\/v1\/sources\/.+$/, sourcesFor],
   ["GET", /^\/id\/[^/]+\/concept\/[^/]+$/, iriRoute],

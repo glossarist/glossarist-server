@@ -86,6 +86,28 @@ const searchHits = {
   },
 };
 
+// #37 AI Search trial
+const askResult = {
+  type: "object",
+  required: ["query", "mode"],
+  properties: {
+    query: { type: "string" },
+    mode: { type: "string", enum: ["search", "answer"] },
+    answer: { type: ["string", "null"], description: "Generated answer (answer mode only); null when the model returned none" },
+    citations: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          score: { type: ["number", "null"] },
+          source: { type: ["string", "null"], description: "Indexed page key the chunk came from" },
+          excerpt: { type: ["string", "null"], description: "Chunk text, first 400 chars" },
+        },
+      },
+    },
+  },
+};
+
 // ---------------------------------------------------------------------------
 // Editorial workflow (#45): workflow config, proposals, sweep.
 // ---------------------------------------------------------------------------
@@ -458,6 +480,7 @@ export function openapiDocument(origin: string): Record<string, unknown> {
       "/v1/concepts/{uuid}/relations": { get: { summary: "Typed relations, incoming + outgoing", parameters: [p("uuid", "path", true), p("register", "query"), p("direction", "query", false, "either | outgoing | incoming")], responses: ok("Relations") } },
       "/v1/search": { get: { summary: "Designation search (keyword, or semantic when semantic=true)", parameters: [p("q", "query", true), p("semantic", "query", false, "true = vector search; cross-lingual when lang omitted"), p("lang", "query"), p("register", "query"), p("limit", "query")], responses: { ...ok("SearchHits"), "400": { description: "Problem Details (q required)" } } } },
       "/v1/suggest": { get: { summary: "Designation autocomplete", parameters: [p("q", "query", true)], responses: ok("Suggestions") } },
+      "/v1/ask": { get: { summary: "Ask the register (AI Search trial, #37; flag-gated)", description: "Natural-language question answered from the AI Search instance bound to this deployment. Honest degradation: 409 ask_disabled when the trial flag is off, 503 ask_unconfigured when no instance is bound. mode=search returns scored chunks; mode=answer generates a cited answer.", parameters: [p("q", "query", true), p("mode", "query", false, "search (default) | answer"), p("limit", "query")], responses: { ...ok("AskResult"), "400": { description: "Problem Details (q required)" }, "409": { description: "Trial disabled on this deployment" }, "502": { description: "AI Search query failed" }, "503": { description: "No AI Search instance bound" } } } },
       "/v1/editions": { get: { summary: "Edition series (e.g. VIM 1984-2012)", parameters: [p("lineage", "query", false, "series id")], responses: ok("Series") } },
       "/v1/sources/{urn}": { get: { summary: "Citation resolution", parameters: [p("urn", "path", true), p("register", "query")], responses: { ...ok("Records"), "404": notFound } } },
       "/v1/registers/{id}/exports/{format}": { get: { summary: "Bulk lossless export", parameters: [p("id", "path", true), { name: "format", in: "path", required: true, schema: { type: "string", enum: ["jsonld", "turtle", "csv", "gcr"] } }], responses: { "200": { description: "File stream (content-disposition attachment)" }, "404": notFound } } },
@@ -499,6 +522,7 @@ export function openapiDocument(origin: string): Record<string, unknown> {
         ConceptSummary: conceptSummary,
         ConceptEntry: conceptEntry,
         SearchHits: searchHits,
+        AskResult: askResult,
         WorkflowSpec: workflowSpec,
         WorkflowEnvelope: workflowEnvelope,
         WorkflowPutResult: workflowPutResult,
