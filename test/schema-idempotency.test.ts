@@ -61,4 +61,27 @@ describe("schema idempotency (INSERT OR REPLACE replays)", () => {
     expect(row.note).toBe("modeled in dataset");
     expect(count(db, "lineage")).toBe(1);
   });
+
+  // The ingest's coverage statement, verbatim: a ratio over the whole
+  // database, so a tenant ingested later is counted — not just this run.
+  const COVERAGE = `INSERT OR REPLACE INTO meta(key, value) VALUES ('lineage_coverage', CAST((SELECT COUNT(*) FROM lineage) AS REAL) / MAX((SELECT COUNT(*) FROM concepts), 1));`;
+  const coverageOf = (db: DatabaseSync) => (db.prepare(`SELECT value FROM meta WHERE key = 'lineage_coverage'`).get() as { value: string }).value;
+
+  it("lineage_coverage counts every tenant's edges, not the current run's", () => {
+    const db = freshDb();
+    db.exec(`INSERT INTO concepts VALUES ('vim', 'a', 'a', 'valid', NULL), ('vim', 'b', 'b', 'valid', NULL), ('cie', 'c', 'c', 'valid', NULL), ('cie', 'd', 'd', 'valid', NULL);`);
+    db.exec(`INSERT INTO lineage VALUES ('vim', 'a', 'x:a', 'supersedes', 'modeled in dataset');`);
+    db.exec(COVERAGE);
+    expect(Number(coverageOf(db))).toBeCloseTo(0.25);
+    // the second tenant's run adds its edges; the same statement now sees both
+    db.exec(`INSERT INTO lineage VALUES ('cie', 'c', 'old:c', 'supersedes', 'modeled in dataset'), ('cie', 'd', 'old:d', 'supersedes', 'modeled in dataset');`);
+    db.exec(COVERAGE);
+    expect(Number(coverageOf(db))).toBeCloseTo(0.75);
+  });
+
+  it("lineage_coverage is an honest zero with no edges and never divides by zero", () => {
+    const db = freshDb();
+    db.exec(COVERAGE);
+    expect(coverageOf(db)).toBe("0.0");
+  });
 });
