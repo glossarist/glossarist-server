@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Ingest generated OIML vocab data → R2 (aggregates, versioned) + D1 (index).
 // Usage: node scripts/ingest.mjs --data <dist/data> [--build-id <id>] [--push]
-//        [--db <d1-name>] [--no-r2] [--local] [--class <id>] [--enable-class <id>]
+//        [--db <d1-name>] [--no-r2] [--no-switch] [--local] [--class <id>] [--enable-class <id>]
 // Without --push: dry run (counts only). R2/D1 writes go through wrangler.
 import { readFileSync, existsSync, readdirSync, statSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join, basename, resolve } from "node:path";
@@ -19,6 +19,8 @@ const BUILD_ID = opt("build-id") ?? `local-${new Date().toISOString().replace(/[
 const PUSH = args.includes("--push");
 const LOCAL = args.includes("--local"); // staging/local proof mode: D1 --local, no R2/KV writes
 const NO_R2 = args.includes("--no-r2"); // D1-only remote ingest: R2 content unchanged, refresh rows only
+const NO_SWITCH = args.includes("--no-switch"); // upload R2 content under BUILD_ID but leave the serving switch alone — for populating a new build with every tenant before one final run flips it
+const SWITCH = PUSH && !LOCAL && !NO_R2 && !NO_SWITCH;
 const ENABLE_CLASS = opt("enable-class"); // enable the items data plane for a class (#46 slice 2 staging)
 const ITEM_CLASS = opt("class") ?? "glossary"; // item class to project ingested rows as (#46 slice 3)
 const DB_NAME = opt("db") ?? "glossarist"; // target D1 database name (staging seeds pass --db glossarist-staging)
@@ -197,7 +199,7 @@ for (const reg of entries) {
   }
 }
 
-if (!NO_R2) statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('build_id', ${sql(BUILD_ID)});`); // D1-only runs did not change the R2 build — never touch the serving switch
+if (!NO_R2 && !NO_SWITCH) statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('build_id', ${sql(BUILD_ID)});`); // D1-only / no-switch runs did not change what is served — never touch the serving switch
 
 // item-class registry seed (#46): registration never flips the enabled
 // flag (UPSERT keeps an existing flag) — the data plane is flag-gated
@@ -269,9 +271,11 @@ if (SITE) {
 }
 statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('generated_at', ${sql(new Date().toISOString())});`);
 statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('registers', ${sql(JSON.stringify(entries))});`);
-// lineage coverage: honest zero unless lineage rows exist
-const totalConcepts = conceptRows;
-statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('lineage_coverage', ${sql(lineageRows === 0 || totalConcepts === 0 ? "0" : String(lineageRows / totalConcepts))});`);
+// lineage coverage: the ratio over EVERYTHING in the database, evaluated at
+// write time — a per-run ratio (this run's edges / this run's concepts) went
+// stale the moment a second tenant was ingested (vim-only run: 0.08 while cie
+// carries 2,614 modeled edges of its own).
+statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('lineage_coverage', CAST((SELECT COUNT(*) FROM lineage) AS REAL) / MAX((SELECT COUNT(*) FROM concepts), 1));`);
 
 console.log(`rows: ${conceptRows} concepts, ${designationRows} designations, ${sourceRows} sources, ${lineageRows} lineage edges (modeled in datasets), statements: ${statements.length}`);
 console.log(`r2 objects: ${r2Keys.length}`);
@@ -330,6 +334,6 @@ for (let i = 0; i < statements.length; i += BATCH) {
 console.log(`sql batches: ${files.length}`);
 for (const f of files) wr(["d1", "execute", DB_NAME, LOCAL ? "--local" : "--remote", "-y", "--file", f], { quiet: true });
 
-if (!LOCAL && !NO_R2) wr(["kv", "key", "put", "build_id", BUILD_ID, "--namespace-id", "3b2f36d46cbf490f974dc6121b3428b4", "--remote"], { quiet: false });
+if (SWITCH) wr(["kv", "key", "put", "build_id", BUILD_ID, "--namespace-id", "3b2f36d46cbf490f974dc6121b3428b4", "--remote"], { quiet: false });
 rmSync(dirOut, { recursive: true, force: true });
-console.log(`INGESTED${LOCAL ? " (local)" : NO_R2 ? " (D1-only)" : ""} build ${BUILD_ID}: ${entries.length} registers, ${conceptRows} concepts, ${LOCAL || NO_R2 ? 0 : r2Keys.length} R2 objects`);
+console.log(`INGESTED${LOCAL ? " (local)" : NO_R2 ? " (D1-only)" : NO_SWITCH ? " (no-switch)" : ""} build ${BUILD_ID}: ${entries.length} registers, ${conceptRows} concepts, ${LOCAL || NO_R2 ? 0 : r2Keys.length} R2 objects`);
