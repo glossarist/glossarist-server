@@ -47,6 +47,20 @@ node scripts/ingest.mjs --push --no-r2 --db glossarist-staging --class unit     
 node scripts/ingest.mjs --push --no-r2 --db glossarist-staging --class quantity  --data <units tenant dist/data>
 ```
 
+Site releases (the `--site` tree is ~45k objects): upload through the worker's
+binding instead of one `wrangler r2 object put` per object. Run a remote-binding
+dev session and point the ingest at it — the batched path writes the same keys,
+then does the D1 writes and the build-id switch exactly like the wrangler path:
+
+```
+npx wrangler dev --remote                       # local .dev.vars supplies ADMIN_TOKEN
+node scripts/ingest.mjs --push --build-id <id> --data <dist/data> --site <dist> \
+  --ontologies data/ontologies --r2-via http://localhost:8787
+```
+
+Populate a new build id with every tenant first (`--no-switch` on all but the
+last run), so the switch never exposes a half-populated build.
+
 Two seed steps that `--no-r2` intentionally skips and staging must do explicitly:
 
 1. **build_id** — R2 content is keyed by the production build, so staging's D1

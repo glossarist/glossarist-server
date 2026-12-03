@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Ingest generated OIML vocab data → R2 (aggregates, versioned) + D1 (index).
 // Usage: node scripts/ingest.mjs --data <dist/data> [--build-id <id>] [--push]
-//        [--db <d1-name>] [--no-r2] [--no-switch] [--local] [--class <id>] [--enable-class <id>]
+//        [--db <d1-name>] [--no-r2] [--no-switch] [--r2-via <worker base url> [--upload-token <t>]]
+//        [--local] [--class <id>] [--enable-class <id>]
 // Without --push: dry run (counts only). R2/D1 writes go through wrangler.
 import { readFileSync, existsSync, readdirSync, statSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join, basename, resolve } from "node:path";
@@ -19,6 +20,7 @@ const BUILD_ID = opt("build-id") ?? `local-${new Date().toISOString().replace(/[
 const PUSH = args.includes("--push");
 const LOCAL = args.includes("--local"); // staging/local proof mode: D1 --local, no R2/KV writes
 const NO_R2 = args.includes("--no-r2"); // D1-only remote ingest: R2 content unchanged, refresh rows only
+const R2_VIA = opt("r2-via") ? opt("r2-via").replace(/\/$/, "") : null; // upload R2 objects through a running worker's POST /admin/upload (binding writes, NDJSON batches) instead of one wrangler spawn per object
 const NO_SWITCH = args.includes("--no-switch"); // upload R2 content under BUILD_ID but leave the serving switch alone — for populating a new build with every tenant before one final run flips it
 const SWITCH = PUSH && !LOCAL && !NO_R2 && !NO_SWITCH;
 const ENABLE_CLASS = opt("enable-class"); // enable the items data plane for a class (#46 slice 2 staging)
@@ -296,7 +298,53 @@ const wranglerArgs = (key, path) =>
 const putOnce = ([bin, args]) => new Promise((res, rej) => {
   execFile(bin, args, { env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: ACCOUNT }, stdio: "ignore", shell: process.platform === "win32" }, (err) => (err ? rej(err) : res()));
 });
-if (!LOCAL && !NO_R2) await (async () => {
+// --r2-via: the same objects, but through a running worker's binding. One
+// `wrangler r2 object put` per object costs ~1.5 s of CPU in a fresh process
+// (hours for the 45k-object site tree, days under machine load); a batched
+// POST carries hundreds of objects per request. Contents are read per batch,
+// so nothing large is held in memory. Batches are index ranges, retried
+// individually; uploads are idempotent.
+if (!LOCAL && !NO_R2 && R2_VIA) await (async () => {
+  let uploadToken = opt("upload-token");
+  if (!uploadToken) {
+    try { uploadToken = readFileSync(".dev.vars", "utf8").split("\n").find((l) => l.startsWith("ADMIN_TOKEN="))?.split("=")[1]?.trim().replace(/^"|"$/g, ""); } catch { /* checked below */ }
+  }
+  if (!uploadToken) { console.error("--r2-via needs --upload-token or ADMIN_TOKEN in .dev.vars"); process.exit(1); }
+  const BATCH_BYTES = 6 * 1024 * 1024, BATCH_ENTRIES = 500, IN_FLIGHT = 4;
+  const batches = [];
+  let cur = [], curBytes = 0;
+  for (const [key, path] of r2Keys) {
+    const approx = statSync(path).size * 1.34 + key.length + 24;
+    if (cur.length && (curBytes + approx > BATCH_BYTES || cur.length >= BATCH_ENTRIES)) { batches.push(cur); cur = []; curBytes = 0; }
+    cur.push([key, path]); curBytes += approx;
+  }
+  if (cur.length) batches.push(cur);
+  let next = 0, done = 0, bytes = 0;
+  const failed = [];
+  const worker = async () => {
+    while (next < batches.length) {
+      const batch = batches[next++];
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const body = batch.map(([key, path]) => JSON.stringify({ key, b64: readFileSync(path).toString("base64") })).join("\n");
+          const res = await fetch(`${R2_VIA}/admin/upload?token=${encodeURIComponent(uploadToken)}`, { method: "POST", headers: { "content-type": "application/x-ndjson" }, body });
+          if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 160)}`);
+          const r = await res.json();
+          done += r.uploaded; bytes += r.bytes;
+          break;
+        } catch (e) {
+          if (attempt >= 3) { failed.push(`${batch[0][0]}…: ${String(e.message ?? e).slice(0, 160)}`); break; }
+          await sleep(2000 * attempt);
+        }
+      }
+      if (done % 5000 < BATCH_ENTRIES) console.log(`r2 uploads (batched): ~${done}/${r2Keys.length}`);
+    }
+  };
+  await Promise.all(Array.from({ length: IN_FLIGHT }, worker));
+  if (failed.length) { console.error(`r2 uploads FAILED for ${failed.length} batches — rerun (idempotent): ${failed.slice(0, 3).join(" | ")}`); process.exit(1); }
+  console.log(`r2 uploads complete (batched via ${R2_VIA}): ${done} objects, ${bytes} bytes`);
+})();
+if (!LOCAL && !NO_R2 && !R2_VIA) await (async () => {
   let idx = 0, done = 0;
   const failed = [];
   const worker = async () => {
@@ -319,7 +367,7 @@ if (!LOCAL && !NO_R2) await (async () => {
     process.exit(1);
   }
 })();
-if (!LOCAL && !NO_R2) console.log(`r2 uploads complete: ${r2Keys.length}`);
+if (!LOCAL && !NO_R2 && !R2_VIA) console.log(`r2 uploads complete: ${r2Keys.length}`);
 
 // --- write batched SQL + execute ------------------------------------------
 const BATCH = 400;

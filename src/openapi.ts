@@ -469,6 +469,20 @@ export function openapiDocument(origin: string): Record<string, unknown> {
           },
         },
       },
+      "/admin/upload": {
+        post: {
+          summary: "Batched R2 writes through the bucket binding (site tree, aggregates)",
+          description: "Admin-token gated. Body is NDJSON: one `{key, b64}` object per line (base64 content, binary-safe), keys confined to `builds/`, at most 2000 entries per request. Replaces one `wrangler r2 object put` per object (~1.5 s of CPU each — hours for the 45k-object site tree) with a handful of binding puts.",
+          security: [{ adminToken: [] }],
+          tags: ["system"],
+          parameters: [p("token", "query", false, "admin token (alternative to the Authorization bearer header)")],
+          responses: {
+            "200": { description: "Batch result", content: { "application/json": { schema: { type: "object", required: ["uploaded", "bytes"], properties: { uploaded: { type: "number" }, bytes: { type: "number" } } } } } },
+            "400": problemResponse("Problem Details (bad batch): malformed line, key outside builds/, empty or oversized"),
+            "401": problemResponse("Problem Details (unauthorized): admin token required"),
+          },
+        },
+      },
       "/llms-full.txt": {
         get: { summary: "Extended AI-crawler index", tags: ["agents"], responses: { "200": { description: "text/plain; charset=utf-8", content: { "text/plain": {} } } } },
       },

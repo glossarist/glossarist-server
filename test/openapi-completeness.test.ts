@@ -63,10 +63,10 @@ for (const [path, item] of Object.entries(doc.paths)) {
 
 describe("openapi completeness (route-table drift guard)", () => {
   it("parses the whole route table", () => {
-    // 35 route tuples as of this guard's introduction (dispatch maps HEAD to
+    // 36 route tuples as of this guard's introduction (dispatch maps HEAD to
     // GET, so no HEAD tuples exist). If this count drops, routes were
     // removed; if it grows, the new routes must be documented below.
-    expect(routeTable.length).toBe(35);
+    expect(routeTable.length).toBe(36);
     expect(routeTable.every((r) => r.path.startsWith("/"))).toBe(true);
   });
 
