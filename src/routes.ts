@@ -16,6 +16,7 @@ import { conformanceEndpoint } from "./conformance.js";
 import { openapiEndpoint } from "./openapi.js";
 import { adminEmbed, semanticSearch } from "./semantic.js";
 import { askEndpoint } from "./ask.js";
+import { adminUpload } from "./admin-upload.js";
 import { normalizeDesignation } from "./normalize-designation.js";
 import { staticSite } from "./site.js";
 
@@ -243,6 +244,7 @@ export const routes: Route[] = [
   ["GET", /^\/ontologies$/, ontologiesIndex],
   ["GET", /^\/conformance$/, conformanceEndpoint],
   ["GET", /^\/admin\/embed$/, adminEmbed],
+  ["POST", /^\/admin\/upload$/, adminUpload],
   ["GET", /^\/ontologies\/[^/]+$/, ontologyDoc],
   ["GET", /^\/llms\.txt$/, llmsTxt],
   ["GET", /^\/llms-full\.txt$/, llmsFullTxt],
