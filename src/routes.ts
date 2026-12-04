@@ -17,6 +17,7 @@ import { openapiEndpoint } from "./openapi.js";
 import { adminEmbed, semanticSearch } from "./semantic.js";
 import { askEndpoint } from "./ask.js";
 import { adminUpload } from "./admin-upload.js";
+import { keysEndpoint, issueEntryCredential, issueEntityCredential, recordAttestation, verifyItem, listEntities, getEntity } from "./credentials.js";
 import { normalizeDesignation } from "./normalize-designation.js";
 import { staticSite } from "./site.js";
 
@@ -172,7 +173,13 @@ async function search(req: Request, env: Env, url: URL): Promise<Response> {
     `SELECT register, uuid, lang, designation, normative_status FROM designations
      WHERE (designation LIKE ? OR designation_norm LIKE ?) ${lang ? "AND lang = ?" : ""} ${register ? "AND register = ?" : ""} ORDER BY designation LIMIT ?`,
   ).bind(...(lang ? [like, normLike, lang] : [like, normLike]), ...(register ? [register] : []), limit).all();
-  return json({ query: q, hits: rows.results });
+  // Recognized entities (the second item class) are searchable alongside
+  // designations — an additive field; glossary hits are unchanged.
+  const strippedE = q.replace(/[%_]/g, "");
+  const entities = await env.DB.prepare(
+    `SELECT register, uuid, name, kind, identifier FROM entity_names WHERE (name LIKE ? OR identifier LIKE ?) ${register ? "AND register = ?" : ""} ORDER BY name LIMIT 10`,
+  ).bind(...[`%${strippedE}%`, `%${strippedE}%`, ...(register ? [register] : [])]).all();
+  return json({ query: q, hits: rows.results, entities: entities.results });
 }
 
 async function suggest(req: Request, env: Env, url: URL): Promise<Response> {
@@ -268,6 +275,13 @@ export const routes: Route[] = [
   ["GET", /^\/v1\/search$/, search],
   ["GET", /^\/v1\/suggest$/, suggest],
   ["GET", /^\/v1\/ask$/, askEndpoint],
+  ["GET", /^\/v1\/keys$/, keysEndpoint],
+  ["GET", /^\/v1\/entities$/, listEntities],
+  ["GET", /^\/v1\/entities\/[^/]+$/, getEntity],
+  ["POST", /^\/v1\/registers\/[^/]+\/credentials\/entry$/, issueEntryCredential],
+  ["POST", /^\/v1\/registers\/[^/]+\/credentials\/entity$/, issueEntityCredential],
+  ["POST", /^\/v1\/registers\/[^/]+\/attestations$/, recordAttestation],
+  ["POST", /^\/v1\/registers\/[^/]+\/verify$/, verifyItem],
   ["GET", /^\/v1\/editions$/, editions],
   ["GET", /^\/v1\/sources\/.+$/, sourcesFor],
   ["GET", /^\/id\/[^/]+\/concept\/[^/]+$/, iriRoute],

@@ -28,6 +28,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_rel_uniq ON relations(register, subject, p
 CREATE UNIQUE INDEX IF NOT EXISTS idx_lineage_uniq ON lineage(register, from_uuid, to_uuid, kind);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_csrc_uniq ON concept_sources(register, uuid, urn, COALESCE(clause, ''), COALESCE(kind, ''));
 CREATE UNIQUE INDEX IF NOT EXISTS idx_sources_uniq ON sources(register, urn);
+-- #48 recognized entities + verifiable credentials (design note §2-§5).
+-- Attestations are stored verbatim (the signed document), never re-modeled.
+CREATE TABLE IF NOT EXISTS entity_names(register TEXT, uuid TEXT, name TEXT, kind TEXT, identifier TEXT, country TEXT);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_entity_names_uniq ON entity_names(register, uuid);
+CREATE TABLE IF NOT EXISTS attestations(register TEXT, uuid TEXT, id TEXT, credential TEXT, proof_suite TEXT, valid_from TEXT, valid_to TEXT, status_list TEXT, source_note TEXT, recorded_at TEXT);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_attestations_uniq ON attestations(register, uuid, id);
+CREATE INDEX IF NOT EXISTS idx_attestations_item ON attestations(register, uuid);
+CREATE TABLE IF NOT EXISTS verification_snapshots(register TEXT, uuid TEXT, checked_at TEXT, summary TEXT, results TEXT);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_verification_snapshots_uniq ON verification_snapshots(register, uuid);
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 
 CREATE TABLE IF NOT EXISTS workflow_config(register TEXT PRIMARY KEY, spec TEXT, updated_by TEXT, updated_at TEXT);

@@ -212,6 +212,8 @@ statements.push(`INSERT INTO item_classes(id, label, enabled) VALUES ('unit', 'U
   ON CONFLICT(id) DO UPDATE SET label = excluded.label;`);
 statements.push(`INSERT INTO item_classes(id, label, enabled) VALUES ('quantity', 'Quantity kind (ISQ; qudt:QuantityKind)', 0)
   ON CONFLICT(id) DO UPDATE SET label = excluded.label;`);
+statements.push(`INSERT INTO item_classes(id, label, enabled) VALUES ('recognized-entity', 'Recognized entity (role holders and attested organizations, with verifiable attestations)', 0)
+  ON CONFLICT(id) DO UPDATE SET label = excluded.label;`);
 if (ENABLE_CLASS) {
   statements.push(`UPDATE item_classes SET enabled = 1 WHERE id = '${ENABLE_CLASS}';`);
   console.log(`items data plane: class "${ENABLE_CLASS}" ENABLED (staging/local)`);
