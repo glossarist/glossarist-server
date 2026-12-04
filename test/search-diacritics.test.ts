@@ -42,6 +42,8 @@ class SqliteD1 {
 // byte-wise arm (the migration floor the OR keeps).
 const SCHEMA = `
 CREATE TABLE designations(register TEXT, uuid TEXT, lang TEXT, designation TEXT, normative_status TEXT, designation_norm TEXT);
+-- the search route also projects recognized entities (second item class)
+CREATE TABLE entity_names(register TEXT, uuid TEXT, name TEXT, kind TEXT, identifier TEXT, country TEXT);
 `;
 
 const SEED = `

@@ -43,7 +43,7 @@ export type PocVerifiableCredential = {
   type: string[];
   issuer: string;
   issuanceDate: string;
-  credentialSubject: PocEntity;
+  credentialSubject: PocEntity & Record<string, unknown>;
   /** Absent from PoC-minted credentials; present on third-party input, where
    *  verify must refuse a silent pass (§5) rather than ignore it. */
   credentialStatus?: Record<string, unknown>;
@@ -261,15 +261,18 @@ export async function importMlDsaPrivateKey(jwk: JsonWebKey): Promise<CryptoKey>
 
 export function buildCredential(input: {
   issuer: string;
-  entity: PocEntity;
+  /** The subject; production subjects carry more fields than the PoC trio. */
+  entity: PocEntity & Record<string, unknown>;
   issuanceDate?: string;
+  /** Secondary type; the PoC default is the recognized-entity credential. */
+  types?: string[];
 }): PocVerifiableCredential {
   return {
     "@context": [
       "https://www.w3.org/ns/credentials/v2",
       "https://www.w3.org/ns/credentials/examples/v2",
     ],
-    type: ["VerifiableCredential", "RecognizedEntityCredential"],
+    type: ["VerifiableCredential", ...(input.types ?? ["RecognizedEntityCredential"])],
     issuer: input.issuer,
     issuanceDate: input.issuanceDate ?? new Date().toISOString(),
     credentialSubject: input.entity,

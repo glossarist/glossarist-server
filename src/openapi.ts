@@ -469,6 +469,13 @@ export function openapiDocument(origin: string): Record<string, unknown> {
           },
         },
       },
+      "/v1/keys": { get: { summary: "Issuer public keys (verifiable credentials)", description: "The public verification material of this deployment's credential issuer. With no issuer key configured, says so; nothing is issued.", tags: ["credentials"], responses: { "200": ok("Keys") } } },
+      "/v1/entities": { get: { summary: "Recognized entities (second item class) with attestation summary and last verification", parameters: [p("register", "query"), p("q", "query", false, "free text over name and identifier")], tags: ["credentials"], responses: ok("Entities") } },
+      "/v1/entities/{uuid}": { get: { summary: "One recognized entity with its attestations", parameters: [p("uuid", "path", true), p("register", "query", true)], tags: ["credentials"], responses: { ...ok("Entity"), "404": notFound } } },
+      "/v1/registers/{id}/credentials/entry": { post: { summary: "Issue this register's own credential for an entry (designations, status, sources, content hash, build)", description: "Admin token or the declared register owner. Signs only what the register states about its own entry — never a third party's claim.", security: [{ adminToken: [] }, { oidcBearer: [] }], parameters: [p("id", "path", true)], tags: ["credentials"], responses: { "201": ok("Attestation"), "401": problemResponse("Problem Details (unauthorized)"), "404": notFound, "409": { description: "Suite unavailable" }, "503": { description: "No issuer key configured" } } } },
+      "/v1/registers/{id}/credentials/entity": { post: { summary: "Issue the register's recognition credential for an entity (roles its published procedure configuration names)", security: [{ adminToken: [] }, { oidcBearer: [] }], parameters: [p("id", "path", true)], tags: ["credentials"], responses: { "201": ok("Attestation"), "401": problemResponse("Problem Details (unauthorized)"), "404": notFound, "503": { description: "No issuer key configured" } } } },
+      "/v1/registers/{id}/attestations": { post: { summary: "Record a third-party attestation for an item, verbatim, with its provenance", description: "The register records and displays; it never vouches — trust flows from the issuer. Body: {uuid, attestation: {credential (signed), proofSuite, validFrom?, validTo?, statusList?}, source}.", security: [{ adminToken: [] }, { oidcBearer: [] }], parameters: [p("id", "path", true)], tags: ["credentials"], responses: { "201": ok("Recorded"), "400": problemResponse("Problem Details (invalid attestation / source required)"), "401": problemResponse("Problem Details (unauthorized)"), "404": notFound } } },
+      "/v1/registers/{id}/verify": { post: { summary: "Verify every attestation on an item (read model): proof, temporal validity, honest unresolvable", description: "Body: {uuid, now?}. Never a silent pass: tampering → invalid, past validTo → stale, unreachable verification method or status list → unresolvable. Stores a verification snapshot.", parameters: [p("id", "path", true)], tags: ["credentials"], responses: { ...ok("Verification"), "400": problemResponse("Problem Details (uuid required)"), "404": notFound } } },
       "/admin/upload": {
         post: {
           summary: "Batched R2 writes through the bucket binding (site tree, aggregates)",
@@ -529,6 +536,12 @@ export function openapiDocument(origin: string): Record<string, unknown> {
           type: "http",
           scheme: "bearer",
           description: "ADMIN_TOKEN bearer — the editorial write gate: workflow PUT, sweep, proposal create + transitions, embed seeding. The OAuth role binding (#45) accepts an alternative credential at the editorial gates: an OIDC bearer token issued by OIDC_ISSUER (the identity service's ES256 JWT, verified against its JWKS) whose sub is declared in the register's x-glossarist.identities for the required role; the declared config subjects are the FERIN authorization source of truth. The admin token keeps working everywhere (backward compat), and with OIDC_ISSUER unset every gate is admin-token-only.",
+        },
+        oidcBearer: {
+          type: "http",
+          scheme: "bearer",
+          bearerFormat: "JWT",
+          description: "OIDC bearer token issued by OIDC_ISSUER whose subject is declared in the register's x-glossarist.identities for the required role (editorial and credential-issuance gates).",
         },
       },
       schemas: {

@@ -29,6 +29,10 @@ export interface Env {
   };
   ASK_ENABLED?: string;
   ASK_MODEL?: string;
+  /** #48 credentials: the issuer identifier (this service's URL) and its private
+   *  keys as a JSON secret {ed25519: JWK, mldsa?: JWK}. Unset → nothing is issued. */
+  VC_ISSUER_ID?: string;
+  VC_ISSUER_JWK?: string;
 }
 export type RouteHandler = (req: Request, env: Env, url: URL) => Promise<Response> | Response;
 export type Route = [method: string, pattern: RegExp, handler: RouteHandler];

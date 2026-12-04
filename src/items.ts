@@ -93,10 +93,47 @@ const quantity: ItemClass = {
   },
 };
 
+// #48 (design note §2): the second item class. The SHACL shape and the `re`
+// ontology module are to be vendored from concept-model through the same
+// pipeline as the gloss shapes (shaclRef stays null until then); the JSON
+// Schema below is authoritative for now. Browser list/detail pages are not
+// built yet — the surfaces point at the API read model.
+const recognizedEntity: ItemClass = {
+  id: "recognized-entity",
+  label: "Recognized entity (role holders and attested organizations, with verifiable attestations)",
+  schema: {
+    $schema: "https://json-schema.org/draft/2020-12/schema",
+    $id: "https://glossarist.org/schemas/recognized-entity-1.json",
+    title: "Recognized entity",
+    type: "object",
+    required: ["id", "name", "type"],
+    properties: {
+      id: { type: "string", description: "uuid within the register" },
+      name: { type: "string" },
+      type: { type: "string", enum: ["organization", "role-class", "person", "laboratory", "body"], description: "entity type" },
+      identifier: { type: ["string", "null"], description: "external identifier (e.g. ROR, ORCID, accreditation number) where declared" },
+      country: { type: ["string", "null"] },
+      status: { type: "string", enum: ["proposed", "recognized", "suspended", "withdrawn"], description: "register-side lifecycle through the procedure" },
+      validFrom: { type: ["string", "null"], format: "date-time" },
+      validTo: { type: ["string", "null"], format: "date-time" },
+      recognizedRoles: { type: "array", items: { type: "string" }, description: "roles the register's published procedure configuration names this entity for" },
+      attestations: { type: "array", items: { type: "object" }, description: "verifiable credentials recorded verbatim (never re-modeled); verification is a read model" },
+    },
+  },
+  shaclRef: null,
+  ontologyModule: "re",
+  browserSurfaces: { list: "/v1/entities?register={registerId}", detail: "/v1/entities/{uuid}?register={registerId}" },
+  exports: ["json"],
+  identityProjection(row) {
+    return { identifier: row.identifier, status: row.status, title: row.identifier, searchable: [] };
+  },
+};
+
 const registry = new Map<string, ItemClass>([
   [glossary.id, glossary],
   [unit.id, unit],
   [quantity.id, quantity],
+  [recognizedEntity.id, recognizedEntity],
 ]);
 
 export function registerItemClass(cls: ItemClass): void {
