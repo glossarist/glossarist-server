@@ -3,6 +3,7 @@
 import { createMcpHandler, MCP_TOOL_SCHEMAS, type Backend } from "glossarist-mcp";
 import { embedQuery } from "./semantic.js";
 import { normalizeDesignation } from "./normalize-designation.js";
+import { askEndpoint } from "./ask.js";
 import type { Env } from "./types.js";
 
 class D1Backend implements Backend {
@@ -110,6 +111,36 @@ class D1Backend implements Backend {
     ).bind(register, uuid, uuid).all();
     const coverage = await this.env.DB.prepare("SELECT value FROM meta WHERE key = 'lineage_coverage'").first() as { value: string } | null;
     return { lineage: rows.results, lineage_coverage: coverage?.value ?? "0", note: "lineage edges are the datasets' own modeled supersedes/equivalent edges; to_uuid is \"<register>:<concept id>\"" };
+  }
+
+  // #48 design note §6: resolve, never trust — the entity's attestation
+  // summary and last verification snapshot, never a verdict of our own.
+  async resolveEntity(query: string, opts?: { register?: string; limit?: number }) {
+    const q = query.replace(/[%_]/g, "");
+    const rows = await this.env.DB.prepare(
+      `SELECT e.register, e.uuid, e.name, e.kind, i.status,
+              (SELECT COUNT(*) FROM attestations a WHERE a.register = e.register AND a.uuid = e.uuid) AS attestations,
+              (SELECT s.summary FROM verification_snapshots s WHERE s.register = e.register AND s.uuid = e.uuid) AS last_verification
+         FROM entity_names e LEFT JOIN items i ON i.register = e.register AND i.uuid = e.uuid
+        WHERE e.name LIKE ? ${opts?.register ? "AND e.register = ?" : ""} ORDER BY e.register, e.name LIMIT ?`,
+    ).bind(`%${q}%`, ...(opts?.register ? [opts.register] : []), Math.min(opts?.limit ?? 10, 25)).all() as { results: { register: string; uuid: string; name: string; kind: string | null; status: string | null; attestations: number; last_verification: string | null }[] };
+    return rows.results.map((r) => ({ ...r, last_verification: r.last_verification ? JSON.parse(r.last_verification) : null }));
+  }
+
+  // Ask the register (the same /v1/ask read model); a disabled deployment
+  // answers with the honest note, never a fabricated answer.
+  async askRegister(q: string, opts?: { mode?: "search" | "answer"; lang?: string; limit?: number }) {
+    const url = new URL("https://local/v1/ask");
+    url.searchParams.set("q", q);
+    url.searchParams.set("mode", opts?.mode ?? "answer");
+    if (opts?.lang) url.searchParams.set("lang", opts.lang);
+    if (opts?.limit) url.searchParams.set("limit", String(opts.limit));
+    const res = await askEndpoint(new Request(url.toString()), this.env, url);
+    if (!res.ok) {
+      const p = (await res.json()) as { title?: string; detail?: string };
+      return { query: q, mode: opts?.mode ?? "answer", backend: "none", model: null, answer: null, citations: [], note: `${p.title ?? "ask unavailable"}${p.detail ? ` — ${p.detail}` : ""}` };
+    }
+    return (await res.json()) as Awaited<ReturnType<NonNullable<Backend["askRegister"]>>>;
   }
 
   async resolveCitation(urn: string, register?: string) {

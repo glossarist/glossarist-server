@@ -415,6 +415,56 @@
           "items"
         ]
       }
+    },
+    {
+      "name": "ask-retrieval",
+      "path": "/v1/ask?q=measurand&mode=search",
+      "expect": {
+        "status": 200,
+        "contains": [
+          "\"citations\"",
+          "\"backend\":\"rag\""
+        ]
+      }
+    },
+    {
+      "name": "issuer-keys",
+      "path": "/v1/keys",
+      "expect": {
+        "status": 200,
+        "contains": [
+          "\"key-1\"",
+          "vocab.oimlsmart.org"
+        ]
+      }
+    },
+    {
+      "name": "recognized-entities",
+      "path": "/v1/entities?register=vim-2012",
+      "expect": {
+        "status": 200,
+        "contains": [
+          "OIML/BIML",
+          "JCGM WG 2 control body",
+          "\"attestations\":"
+        ]
+      }
+    },
+    {
+      "name": "verify-entry-credential",
+      "path": "/v1/registers/viml-2022/verify",
+      "method": "POST",
+      "body": {
+        "uuid": "1.01"
+      },
+      "expect": {
+        "status": 200,
+        "contains": [
+          "\"verified\":1",
+          "eddsa-jcs-2023-poc",
+          "RegisterEntryCredential"
+        ]
+      }
     }
   ]
 }
