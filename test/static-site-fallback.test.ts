@@ -1,7 +1,8 @@
-// The serving fallback chain (issue found by the showcase pass): concept
-// deep links (dotted route segments) missed the index fallback because the
-// extension heuristic read the whole relative path. Chain: exact key →
-// key/index.html → 404.html (Pages parity, status 404).
+// The serving fallback chain: exact key → key/index.html → the mount's SPA
+// shell. A page route (no file extension) that has no static HTML is a real
+// client-rendered page and returns the shell with 200; a missing *file*
+// (extension present) returns the shell with 404 — an absent chunk is a bug,
+// not a route.
 import { describe, expect, it } from "vitest";
 import { staticSite } from "../src/site.js";
 import type { Env } from "../src/types.js";
@@ -42,10 +43,24 @@ describe("staticSite fallback chain", () => {
     expect(res.headers.get("content-type")).toBe("application/ld+json");
   });
 
-  it("serves the 404 shell with status 404 when nothing matches (Pages parity)", async () => {
+  it("serves the SPA shell with status 200 for a client-rendered page route", async () => {
+    const e = env({ [`builds/${BUILD}/site/vocab/404.html`]: SHELL });
+    const res = await get(e, "/vocab/ask");
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe(SHELL);
+  });
+
+  it("keeps status 404 for a missing file with an extension", async () => {
     const e = env({ [`builds/${BUILD}/site/vocab/404.html`]: SHELL });
     const res = await get(e, "/vocab/data/does-not-exist.json");
     expect(res.status).toBe(404);
     expect(await res.text()).toBe(SHELL);
+  });
+
+  it("uses the CIE mount's own shell for its page routes", async () => {
+    const e = env({ [`builds/${BUILD}/site/cie/404.html`]: "<html>cie shell</html>" });
+    const res = await get(e, "/cie/dataset/cie-2020");
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("<html>cie shell</html>");
   });
 });
