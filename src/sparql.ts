@@ -2,6 +2,7 @@
 // Store hydration: R2 per-register aggregates (jsonld) for the current build,
 // cached per isolate, keyed by build id. Read-only by design.
 import { QuadStore, readJsonld, readJsonldIntoStore, parseQuery, evaluate, SparqlSyntaxError, SparqlTimeoutError, SparqlCostError, serializeTurtle } from "glossarist-sparql";
+import { forEachGraphNode } from "./jsonld-stream.js";
 import type { Env } from "./types.js";
 import { problem } from "./http.js";
 
@@ -22,8 +23,15 @@ async function hydrate(env: Env): Promise<QuadStore> {
   for (const { id } of regs.results) {
     const obj = await env.ARTIFACTS.get(`builds/${build.value}/${id}/${id}.jsonld`);
     if (!obj) continue;
-    const doc = JSON.parse(await obj.text());
-    readJsonldIntoStore(doc, store);
+    // Node by node: the lossless aggregates are up to 20 MB each, and one
+    // JSON.parse of that document is a larger object graph than the whole
+    // compressed store (the old whole-document parse + the old store layout
+    // together exceeded the Worker's memory: error 1102 on every query).
+    const text = await obj.text();
+    const { streamed } = forEachGraphNode(text, (node, context) => {
+      readJsonldIntoStore({ "@context": context ?? {}, "@graph": [node] } as Parameters<typeof readJsonldIntoStore>[0], store);
+    });
+    if (!streamed) readJsonldIntoStore(JSON.parse(text), store);
   }
   cache = { buildId: fingerprint, store };
   return store;

@@ -17,6 +17,6 @@
   },
   "dependencies": {
     "glossarist-mcp": "^0.2.0",
-    "glossarist-sparql": "^0.1.4"
+    "glossarist-sparql": "^0.1.6"
   }
 }

@@ -61,6 +61,14 @@ node scripts/ingest.mjs --push --build-id <id> --data <dist/data> --site <dist> 
 Populate a new build id with every tenant first (`--no-switch` on all but the
 last run), so the switch never exposes a half-populated build.
 
+The `/cie/` mount (`site/cie/` — a small static landing, not a dataset site) is
+not produced by any ingest run; carry it from the previous build before the switch:
+
+```
+node scripts/copy-site-mount.mjs --from <previous build id> --to <new build id> \
+  --mount cie --via http://localhost:8787
+```
+
 Two seed steps that `--no-r2` intentionally skips and staging must do explicitly:
 
 1. **build_id** — R2 content is keyed by the production build, so staging's D1
