@@ -164,9 +164,11 @@ describe("credentials — recognized entities", () => {
     const body = await res.json() as { entities: { uuid: string; name: string; attestations: number; last_verification: { verified: number } | null }[] };
     expect(body.entities[0].uuid).toBe("oiml-biml");
     expect(body.entities[0].attestations).toBeGreaterThanOrEqual(1);
+    expect(body.entities[0].roles).toEqual(["registerOwner"]);
     expect(body.entities[0].last_verification?.verified).toBeGreaterThanOrEqual(1);
-    const one = await (await call("GET", "/v1/entities/oiml-biml?register=vim-2012", undefined, "")).json() as { name: string; attestations: unknown[]; lastVerification: { verified: number } };
+    const one = await (await call("GET", "/v1/entities/oiml-biml?register=vim-2012", undefined, "")).json() as { name: string; roles?: string[]; attestations: unknown[]; lastVerification: { verified: number } };
     expect(one.name).toBe("OIML/BIML");
+    expect(one.roles).toEqual(["registerOwner"]);
     expect(one.attestations.length).toBeGreaterThanOrEqual(1);
     expect(one.lastVerification.verified).toBeGreaterThanOrEqual(1);
   });
