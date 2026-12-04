@@ -161,7 +161,7 @@ describe("credentials — recognized entities", () => {
   it("lists entities with their attestation count and last verification", async () => {
     await call("POST", "/v1/registers/vim-2012/verify", { uuid: "oiml-biml" }, "");
     const res = await call("GET", "/v1/entities?register=vim-2012", undefined, "");
-    const body = await res.json() as { entities: { uuid: string; name: string; attestations: number; last_verification: { verified: number } | null }[] };
+    const body = await res.json() as { entities: { uuid: string; name: string; roles?: string[]; attestations: number; last_verification: { verified: number } | null }[] };
     expect(body.entities[0].uuid).toBe("oiml-biml");
     expect(body.entities[0].attestations).toBeGreaterThanOrEqual(1);
     expect(body.entities[0].roles).toEqual(["registerOwner"]);
