@@ -49,6 +49,10 @@ class SqliteD1 {
 const SCHEMA = `
 CREATE TABLE concepts(register TEXT, uuid TEXT, identifier TEXT, status TEXT, title_eng TEXT, PRIMARY KEY(register, uuid));
 CREATE TABLE designations(register TEXT, uuid TEXT, lang TEXT, designation TEXT, normative_status TEXT, designation_norm TEXT);
+CREATE TABLE entity_names(register TEXT, uuid TEXT, name TEXT, kind TEXT, identifier TEXT, country TEXT);
+CREATE TABLE items(register TEXT, uuid TEXT, class TEXT, identifier TEXT, status TEXT, valid_from TEXT, valid_to TEXT);
+CREATE TABLE attestations(register TEXT, uuid TEXT, id TEXT);
+CREATE TABLE verification_snapshots(register TEXT, uuid TEXT, checked_at TEXT, summary TEXT, results TEXT);
 `;
 
 // si-units and vim-2012 both hold a concept uuid "ampere" — cross-register
@@ -192,5 +196,17 @@ describe("mcp tools/call search_concepts (real SQLite)", () => {
     expect(hits[0].designation).toBe("strøm");
     const ascii = await callTool(env, "search_concepts", { q: "strom" });
     expect(JSON.parse(ascii.text)).toEqual([]);
+  });
+
+  it("tools/list exposes resolve_entity and ask_register; both answer honestly on this backend", async () => {
+    const env = makeEnv();
+    const list = await mcpEndpoint(new Request("https://local/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }) }), env);
+    const names = ((await list.json()) as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name);
+    expect(names).toEqual(expect.arrayContaining(["resolve_entity", "ask_register"]));
+    const resolved = await callTool(env, "resolve_entity", { q: "BIML" });
+    expect(resolved.text).toMatch(/no recognized entity matches|\[/);
+    const asked = await callTool(env, "ask_register", { q: "measurand" });
+    const out = JSON.parse(asked.text) as { backend: string; note?: string };
+    expect(out.backend === "none" ? out.note : out.backend).toBeTruthy(); // disabled → honest note; enabled → rag
   });
 });
