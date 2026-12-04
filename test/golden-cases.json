@@ -230,8 +230,16 @@
       }
     },
     {
-      "name": "site-404",
+      "name": "site-spa-route",
       "path": "/vocab/no-such-page",
+      "expect": {
+        "status": 200,
+        "content-type": "text/html"
+      }
+    },
+    {
+      "name": "site-missing-asset",
+      "path": "/vocab/_astro/no-such-chunk.js",
       "expect": {
         "status": 404,
         "content-type": "text/html"
@@ -460,10 +468,10 @@
       "expect": {
         "status": 200,
         "contains": [
-          "\"verified\":1",
           "eddsa-jcs-2023-poc",
           "RegisterEntryCredential"
-        ]
+        ],
+        "verified-min": 1
       }
     }
   ]

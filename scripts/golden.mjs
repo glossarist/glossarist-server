@@ -15,13 +15,18 @@ for (const c of spec.cases) {
     });
     const okStatus = res.status === c.expect.status;
     let okExtra = true;
+    // The body can only be read once; buffer it so text and JSON assertions
+    // can coexist on the same case.
+    let bodyText = null;
+    const readText = async () => (bodyText ??= await res.text());
+    const readJson = async () => JSON.parse(await readText());
     if (c.expect.contains) {
-      const text = await res.text();
+      const text = await readText();
       okExtra = c.expect.contains.every((s) => text.includes(s));
     }
     if (c.expect["content-type"]) okExtra = (res.headers.get("content-type") ?? "").includes(c.expect["content-type"]);
     if (okExtra && (c.expect["registers-min"] || c.expect["hits-min"] || c.expect.hits !== undefined)) {
-      const body = await res.json();
+      const body = await readJson();
       const n = body.registers?.length ?? body.hits?.length ?? -1;
       if (c.expect["registers-min"] !== undefined) okExtra = n >= c.expect["registers-min"];
       else if (c.expect["hits-min"] !== undefined) okExtra = n >= c.expect["hits-min"];
@@ -30,16 +35,20 @@ for (const c of spec.cases) {
     if (c.expect["json-results"]) okExtra = (res.headers.get("content-type") ?? "").includes("sparql-results+json");
     if (c.expect.problem) okExtra = (res.headers.get("content-type") ?? "").includes("problem+json");
     if (c.expect["server-info"]) {
-      const body = await res.json();
+      const body = await readJson();
       okExtra = body.result?.serverInfo?.name === c.expect["server-info"];
     }
     if (c.expect["tools-min"] !== undefined) {
-      const body = await res.json();
+      const body = await readJson();
       okExtra = (body.result?.tools?.length ?? 0) >= c.expect["tools-min"];
     }
     if (c.expect["bindings-min"] !== undefined) {
-      const body = await res.json();
+      const body = await readJson();
       okExtra = (body.results?.bindings?.length ?? 0) >= c.expect["bindings-min"];
+    }
+    if (c.expect["verified-min"] !== undefined) {
+      const body = await readJson();
+      okExtra = (body.summary?.verified ?? 0) >= c.expect["verified-min"];
     }
     if (c.expect["etag-304"]) {
       const first = await fetch(base + c.path, { headers: { accept: c.accept ?? "application/json" } });
