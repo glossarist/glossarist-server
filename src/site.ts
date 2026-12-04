@@ -92,10 +92,18 @@ export async function staticSite(req: Request, env: Env, url: URL): Promise<Resp
     if (obj) contentType = "text/html; charset=utf-8";
   }
   if (!obj) {
-    const notFound = await env.ARTIFACTS.get(`builds/${build.value}/site/vocab/404.html`);
-    if (notFound) {
-      return new Response(notFound.body, {
-        status: 404,
+    // The mount's SPA shell: real client-routed pages that have no static
+    // HTML of their own (ask, entities/:id, edition diffs) render from it.
+    // A page route (no file extension) is a real page and returns 200; a
+    // missing file with an extension stays 404 — an absent js/css is a bug,
+    // not a route.
+    const mountRoot = mapped.key.split("/").slice(0, 2).join("/"); // site/vocab | site/cie
+    const basename = mapped.key.split("/").pop() ?? "";
+    const shell = await env.ARTIFACTS.get(`builds/${build.value}/${mountRoot}/404.html`);
+    if (shell) {
+      const isPageRoute = !basename.includes(".");
+      return new Response(shell.body, {
+        status: isPageRoute ? 200 : 404,
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*" },
       });
     }
