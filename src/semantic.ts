@@ -6,7 +6,8 @@ import type { Env } from "./types.js";
 import { problem } from "./http.js";
 import { pickFormat } from "./negotiate.js";
 
-const MODEL = "@cf/baai/bge-m3";
+export const EMBED_MODEL = "@cf/baai/bge-m3";
+const MODEL = EMBED_MODEL;
 const EMBED_DIMS = 1024;
 const SEED_BATCH = 64;
 

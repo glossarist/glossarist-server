@@ -8,6 +8,7 @@ import { readFileSync, existsSync, readdirSync, statSync, mkdirSync, writeFileSy
 import { join, basename, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { normalizeDesignation } from "../src/normalize-designation.ts";
+import { extractConceptSources } from "../src/concept-sources.ts";
 
 const args = process.argv.slice(2);
 const opt = (k) => {
@@ -124,23 +125,22 @@ for (const reg of entries) {
     console.log(`  ${reg} items: ${Object.entries(classCounts).map(([k, v]) => `${k}=${v}`).join(", ")}`);
   }
 
-  // concept-level sources from browser concept files
+  // concept-level sources from browser concept files: the API's `sources`
+  // array. Both document shapes are read (src/concept-sources.ts) — the first
+  // projection only knew the v1 one, so 6,031 OIML and 1,347 CIE concepts
+  // declared authoritative sources the API never showed.
   const conceptsDir = join(dir, "concepts");
   if (existsSync(conceptsDir)) {
     for (const f of readdirSync(conceptsDir)) {
       if (!f.endsWith(".json")) continue;
       let c;
       try { c = JSON.parse(readFileSync(join(conceptsDir, f), "utf8")); } catch { continue; }
-      const uuid = c.identifier ?? f.replace(/\.json$/, "");
-      for (const loc of Object.values(c.localizations ?? c.languages ?? {})) {
-        for (const src of loc?.sources ?? []) {
-          const urn = src?.origin?.ref?.source ?? src?.origin?.ref?.id ?? null;
-          if (!urn) continue;
-          sourceRows++;
-          statements.push(
-            `INSERT OR REPLACE INTO concept_sources(register, uuid, urn, clause, kind) VALUES (${sql(reg)}, ${sql(String(uuid))}, ${sql(String(urn))}, ${sql(src?.origin?.clause ?? src?.clause ?? null)}, ${sql(src?.type ?? null)});`,
-          );
-        }
+      const uuid = c["gl:identifier"] ?? c.identifier ?? f.replace(/\.json$/, "");
+      for (const src of extractConceptSources(c)) {
+        sourceRows++;
+        statements.push(
+          `INSERT OR REPLACE INTO concept_sources(register, uuid, urn, clause, kind) VALUES (${sql(reg)}, ${sql(String(uuid))}, ${sql(src.urn)}, ${sql(src.clause)}, ${sql(src.kind)});`,
+        );
       }
     }
   }
