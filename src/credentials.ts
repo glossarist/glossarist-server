@@ -268,10 +268,27 @@ export async function listEntities(req: Request, env: Env, url: URL): Promise<Re
   const rows = await env.DB.prepare(
     `SELECT e.register, e.uuid, e.name, e.kind, e.identifier, e.country, i.status, i.valid_from, i.valid_to,
             (SELECT COUNT(*) FROM attestations a WHERE a.register = e.register AND a.uuid = e.uuid) AS attestations,
+            (SELECT a.credential FROM attestations a WHERE a.register = e.register AND a.uuid = e.uuid
+               AND json_extract(a.credential, '$.credentialSubject.recognizedRoles') IS NOT NULL
+               ORDER BY a.recorded_at DESC LIMIT 1) AS role_credential,
             (SELECT s.summary FROM verification_snapshots s WHERE s.register = e.register AND s.uuid = e.uuid) AS last_verification
        FROM entity_names e LEFT JOIN items i ON i.register = e.register AND i.uuid = e.uuid ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY e.register, e.name LIMIT 200`,
   ).bind(...binds).all() as { results: Record<string, unknown>[] };
-  return json({ entities: rows.results.map((r) => ({ ...r, last_verification: r.last_verification ? JSON.parse(String(r.last_verification)) : null })) });
+  return json({ entities: rows.results.map((r) => {
+    const { role_credential, ...rest } = r;
+    return { ...rest, roles: rolesFromCredentialJson(role_credential), last_verification: r.last_verification ? JSON.parse(String(r.last_verification)) : null };
+  }) });
+}
+
+/** The roles a recognition credential names, read from its subject. */
+function rolesFromCredentialJson(raw: unknown): string[] | undefined {
+  if (!raw) return undefined;
+  try {
+    const roles = JSON.parse(String(raw))?.credentialSubject?.recognizedRoles;
+    return Array.isArray(roles) ? roles.map(String) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** GET /v1/entities/{uuid} — one entity with its attestation summary. */
@@ -283,9 +300,11 @@ export async function getEntity(req: Request, env: Env, url: URL): Promise<Respo
   if (!row) return problem(404, "unknown_entity", "Unknown entity", `${register}/${uuid}`);
   const item = await env.DB.prepare("SELECT status, valid_from, valid_to FROM items WHERE register = ? AND uuid = ?").bind(register, uuid).first();
   const attestations = await attestationsFor(env, register, uuid);
+  const recognition = [...attestations].reverse().find((a) => Array.isArray((a.credential.credentialSubject as Record<string, unknown> | undefined)?.recognizedRoles));
   const snapshot = await env.DB.prepare("SELECT checked_at, summary FROM verification_snapshots WHERE register = ? AND uuid = ?").bind(register, uuid).first() as { checked_at: string; summary: string } | null;
   return json({
-    ...row, status: item?.status ?? null, valid_from: item?.valid_from ?? null, valid_to: item?.valid_to ?? null,
+    ...row, roles: recognition ? ((recognition.credential.credentialSubject as Record<string, unknown>).recognizedRoles as string[]).map(String) : undefined,
+    status: item?.status ?? null, valid_from: item?.valid_from ?? null, valid_to: item?.valid_to ?? null,
     attestations: attestations.map((a) => ({ id: a.id, issuer: a.credential.issuer, type: a.credential.type?.[1] ?? a.credential.type?.[0], proofSuite: a.proof_suite, validFrom: a.valid_from ?? null, validTo: a.valid_to ?? null, source: a.source_note, recordedAt: a.recorded_at })),
     lastVerification: snapshot ? { checkedAt: snapshot.checked_at, ...JSON.parse(snapshot.summary) } : null,
   });
