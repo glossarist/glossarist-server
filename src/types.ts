@@ -1,4 +1,6 @@
 export interface Env {
+  /** Workers Static Assets (wrangler `assets`), available in production. */
+  ASSETS?: { fetch(input: RequestInfo | URL): Promise<Response> };
   DB: D1Database;
   ARTIFACTS: R2Bucket;
   VERSIONS: KVNamespace;
