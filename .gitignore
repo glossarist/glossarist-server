@@ -4,3 +4,6 @@ dist/
 artifacts/
 .dev.vars
 data/ontologies/
+
+# local D1 dumps (scripts/d1-backup.mjs)
+backups/
