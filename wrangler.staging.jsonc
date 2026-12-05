@@ -22,7 +22,7 @@
   "workers_dev": true,
   "compatibility_date": "2026-11-01",
   "observability": { "enabled": true, "head_sampling_rate": 1 },
-  "assets": { "directory": "./public" },
+  "assets": { "directory": "./public", "binding": "ASSETS" },
   "d1_databases": [{ "binding": "DB", "database_name": "glossarist-staging", "database_id": "6daa2f49-d766-4f71-8222-20265ffd1683" }],
   "r2_buckets": [{ "binding": "ARTIFACTS", "bucket_name": "glossarist-artifacts" }],
   "kv_namespaces": [{ "binding": "VERSIONS", "id": "3b2f36d46cbf490f974dc6121b3428b4" }],
