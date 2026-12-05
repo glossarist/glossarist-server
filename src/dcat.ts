@@ -50,6 +50,20 @@ export async function dcatEndpoint(req: Request, env: Env): Promise<Response> {
   add(cat, iri(`${PREFIXES.dct}issued`), date((m.generated_at ?? "").slice(0, 10) || "1970-01-01", "date"));
   add(cat, iri(`${PREFIXES.foaf}homepage`), iri(`${base}/`));
 
+  // The catalog's own documentation (glossarist/docs): a harvester or a
+  // reader of the machine catalog can reach the FAIR self-assessment and the
+  // SPARQL cookbook from here.
+  const document = (url: string, title: string) => {
+    const doc = iri(url);
+    add(cat, iri(`${PREFIXES.foaf}page`), doc);
+    add(doc, iri(`${PREFIXES.rdf}type`), iri(`${PREFIXES.foaf}Document`));
+    add(doc, iri(`${PREFIXES.dct}title`), lit(title));
+    add(doc, iri(`${PREFIXES.dct}format`), literal("text/markdown"));
+    return doc;
+  };
+  document("https://github.com/glossarist/docs/blob/main/fair-self-assessment.md", "FAIR self-assessment of the register");
+  document("https://github.com/glossarist/docs/blob/main/cookbook/sparql-cookbook.md", "SPARQL cookbook for glossarist registers");
+
   const publisher = iri(`${base}/dcat#publisher`);
   add(cat, iri(`${PREFIXES.dct}publisher`), publisher);
   add(publisher, iri(`${PREFIXES.rdf}type`), iri(`${PREFIXES.foaf}Agent`));
