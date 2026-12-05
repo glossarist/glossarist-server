@@ -21,6 +21,24 @@ import { keysEndpoint, issueEntryCredential, issueEntityCredential, recordAttest
 import { normalizeDesignation } from "./normalize-designation.js";
 import { staticSite } from "./site.js";
 
+/** GET /profile — the GLOSS SKOS profile (W3C Profiles Vocabulary), served
+ *  from the site's public tree as Turtle. The file is the one published in
+ *  glossarist/docs (spec/profiles/profile.ttl), copied at build time. */
+async function profile(req: Request, env: Env, url: URL): Promise<Response> {
+  if (!env.ASSETS) return problem(503, "profile_unavailable", "The profile is served from the static assets in production");
+  const asset = await env.ASSETS.fetch(new URL("/profile.ttl", url.origin));
+  if (!asset.ok) return problem(503, "profile_unavailable", "The profile document is not available in this build");
+  return new Response(asset.body, {
+    status: 200,
+    headers: {
+      "content-type": "text/turtle; charset=utf-8",
+      vary: "accept",
+      "cache-control": "public, max-age=600",
+      "access-control-allow-origin": "*",
+    },
+  });
+}
+
 // Paths that must always answer with Problem Details JSON, never the HTML
 // site's 404 page. Everything else falls through to the R2-backed static site.
 const API_PATH = /^\/(v1|sparql|mcp|id|dcat|prov|ontologies|conformance|admin|healthz)(\/|$)|^\/(openapi\.json|llms\.txt|llms-full\.txt)$/;
@@ -250,6 +268,7 @@ export const routes: Route[] = [
   ["GET", /^\/prov$/, provEndpoint],
   ["GET", /^\/ontologies$/, ontologiesIndex],
   ["GET", /^\/conformance$/, conformanceEndpoint],
+  ["GET", /^\/profile$/, profile],
   ["GET", /^\/admin\/embed$/, adminEmbed],
   ["POST", /^\/admin\/upload$/, adminUpload],
   ["GET", /^\/ontologies\/[^/]+$/, ontologyDoc],

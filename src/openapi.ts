@@ -510,7 +510,16 @@ export function openapiDocument(origin: string): Record<string, unknown> {
       "/prov": { get: { summary: "PROV-O build provenance", responses: ok("Provenance") } },
       "/ontologies": { get: { summary: "Ontology artifact index", responses: ok("Index") } },
       "/ontologies/{id}": { get: { summary: "Ontology document (GLOSS OWL / SHACL shapes; conneg)", parameters: [p("id", "path", true)], responses: { ...ok("Document"), "404": notFound } } },
-      "/conformance": { get: { summary: "Machine-readable conformance classes (self-checked)", responses: ok("ConformanceReport") } },
+      "/profile": {
+      get: {
+        summary: "The GLOSS SKOS profile (W3C Profiles Vocabulary)",
+        responses: {
+          "200": { description: "The profile document (Turtle)", content: { "text/turtle": { schema: { type: "string" } } } },
+          "503": { description: "The profile is not available in this build" },
+        },
+      },
+    },
+    "/conformance": { get: { summary: "Machine-readable conformance classes (self-checked)", responses: ok("ConformanceReport") } },
       "/sparql": {
         get: { summary: "SPARQL 1.1 subset (read-only, cost-limited)", parameters: [p("query", "query", true, "URL-encoded SPARQL; SELECT/ASK return SPARQL-JSON, CONSTRUCT returns Turtle")], responses: { "200": { description: "Results" }, "400": { description: "Problem Details (syntax / write refusal)" } } },
         post: {

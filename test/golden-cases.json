@@ -474,6 +474,19 @@
         ],
         "verified-min": 1
       }
+    },
+    {
+      "name": "profile-turtle",
+      "path": "/profile",
+      "accept": "text/turtle",
+      "expect": {
+        "status": 200,
+        "content-type": "text/turtle",
+        "contains": [
+          "Gloss SKOS Profile",
+          "prof:"
+        ]
+      }
     }
   ]
 }
