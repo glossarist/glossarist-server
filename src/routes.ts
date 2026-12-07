@@ -20,6 +20,7 @@ import { adminUpload } from "./admin-upload.js";
 import { keysEndpoint, issueEntryCredential, issueEntityCredential, recordAttestation, verifyItem, listEntities, getEntity } from "./credentials.js";
 import { normalizeDesignation } from "./normalize-designation.js";
 import { staticSite } from "./site.js";
+import { homePage } from "./home.js";
 
 /** GET /profile — the GLOSS SKOS profile (W3C Profiles Vocabulary), served
  *  from the site's public tree as Turtle. The file is the one published in
@@ -260,6 +261,7 @@ async function iriRoute(req: Request, env: Env, url: URL): Promise<Response> {
 }
 
 export const routes: Route[] = [
+  ["GET", /^\/$/, homePage],
   ["GET", /^\/healthz$/, () => json({ ok: true })],
   ["GET", /^\/sparql$/, sparqlEndpoint],
   ["POST", /^\/sparql$/, sparqlEndpoint],

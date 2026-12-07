@@ -2,7 +2,9 @@
 // keyed by the current build id — builds/{build_id}/site/vocab/<path> — so the
 // HTML site, the data, and the API indexes share one version. The build is
 // compiled with base path /vocab, so that prefix is mounted here; the origin
-// root redirects into it. Content is immutable per build.
+// root is the platform home page (src/home.ts), with siteKeyFor keeping the
+// /vocab redirect only as a defensive fallback for non-GET methods. Content
+// is immutable per build.
 import type { Env } from "./types.js";
 import { problem } from "./http.js";
 
