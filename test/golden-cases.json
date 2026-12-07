@@ -227,7 +227,13 @@
       "path": "/",
       "expect": {
         "status": 200,
-        "content-type": "text/html"
+        "content-type": "text/html",
+        "contains": [
+          "How to use this site",
+          "/ontologies/gloss-shacl",
+          "/vocab/ask",
+          "/v1/registers"
+        ]
       }
     },
     {

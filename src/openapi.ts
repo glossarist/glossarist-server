@@ -324,6 +324,7 @@ export function openapiDocument(origin: string): Record<string, unknown> {
     },
     servers: [{ url: origin }],
     paths: {
+      "/": { get: { summary: "The vocabulary systems' front door (HTML; register catalog rendered live)", responses: { "200": { description: "The platform home page", content: { "text/html": { schema: { type: "string" } } } } } } },
       "/v1/registers": { get: { summary: "Register catalog", responses: { ...ok("Register list"), "200": { description: "ok", content: { "application/json": { schema: { type: "object", required: ["registers"], properties: { registers: { type: "array", items: { "$ref": "#/components/schemas/Register" } } } } } } } } } },
       "/v1/registers/{id}": { get: { summary: "Register manifest + build metadata", parameters: [p("id", "path", true)], responses: { ...ok("Register + meta"), "404": notFound } } },
       "/v1/registers/{id}/concepts": {
