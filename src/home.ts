@@ -86,19 +86,29 @@ function renderHome(rows: RegisterRow[], meta: Record<string, string>): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="How to use the OIML vocabularies: ${registers} registers and ${num(concepts)} concepts — browse, search, ask questions, compare editions, download data, and connect software through the API, SPARQL or MCP.">
 <title>OIML Vocabulary Systems — vocab.oimlsmart.org</title>
+<!-- The OIML SMART type stack (IBM Plex Sans, IBM Plex Mono, Fraunces), served same-origin
+     from the /vocab/ site mount; the front door and the browser share one kit. -->
+<link rel="stylesheet" href="/vocab/fonts/fonts.css">
 <style>
+  /* OIML SMART tokens, the same values the /vocab/ build applies: Brand Blue as the
+     light accent and Sky Blue as the dark one, paper and ink from the design tokens.
+     --on-accent is the text color that clears WCAG AA on the accent in each theme. */
   :root {
-    --bg: #fafaf7; --ink: #20242e; --muted: #5c6577; --line: #e2e5ea;
-    --accent: #1d4e78; --accent-soft: #e8eff5; --card: #ffffff; --chip: #f1f4f8;
+    --bg: #faf6ee; --ink: #0a1628; --muted: #5c6577; --line: #ddd2bd;
+    --accent: #004996; --accent-soft: rgba(0, 73, 150, 0.08); --on-accent: #ffffff;
+    --card: #ffffff; --chip: #f5ede0;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #16181d; --ink: #e8eaf0; --muted: #9aa3b2; --line: #2b2f38;
-      --accent: #8ab4e0; --accent-soft: #1d2836; --card: #1d2027; --chip: #23272f; }
+    :root { --bg: #0a1628; --ink: #f5efe4; --muted: #8d9bb4; --line: #1f3357;
+      --accent: #61b4ff; --accent-soft: rgba(97, 180, 255, 0.12); --on-accent: #001e41;
+      --card: #13233d; --chip: #18294a; }
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink);
-    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    font: 16px/1.6 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  code { font-family: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace; font-size: 0.92em; }
   a { color: var(--accent); }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
   header.bar { border-bottom: 1px solid var(--line); background: var(--card); }
   .bar-in { display: flex; align-items: center; gap: 20px; padding: 14px 0; flex-wrap: wrap; }
@@ -108,8 +118,8 @@ function renderHome(rows: RegisterRow[], meta: Record<string, string>): string {
   nav a { text-decoration: none; color: var(--muted); }
   nav a:hover { color: var(--ink); }
   nav a.cta { background: var(--accent); color: #fff; padding: 7px 14px; border-radius: 6px; font-weight: 600; }
-  @media (prefers-color-scheme: dark) { nav a.cta { color: #10141b; } }
-  h1, h2, h3 { font-family: ui-serif, Georgia, "Times New Roman", serif; line-height: 1.25; }
+  nav a.cta { color: var(--on-accent); }
+  h1, h2, h3 { font-family: 'Fraunces', Georgia, "Times New Roman", serif; line-height: 1.25; }
   h1 { font-size: 2.1rem; margin: 0 0 12px; }
   h2 { font-size: 1.45rem; margin: 0 0 10px; }
   h3 { font-size: 1.02rem; margin: 26px 0 8px; }
@@ -121,8 +131,7 @@ function renderHome(rows: RegisterRow[], meta: Record<string, string>): string {
   .stat span { color: var(--muted); font-size: 0.82rem; }
   .buttons { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
   .buttons a { text-decoration: none; font-weight: 600; padding: 10px 18px; border-radius: 7px; }
-  .buttons a.primary { background: var(--accent); color: #fff; }
-  @media (prefers-color-scheme: dark) { .buttons a.primary { color: #10141b; } }
+  .buttons a.primary { background: var(--accent); color: var(--on-accent); }
   .buttons a.ghost { border: 1px solid var(--line); color: var(--ink); }
   .askbox { max-width: 640px; margin-top: 22px; }
   .askbox label { display: block; font-weight: 600; margin-bottom: 8px; }
@@ -131,8 +140,7 @@ function renderHome(rows: RegisterRow[], meta: Record<string, string>): string {
     background: var(--card); color: var(--ink); font: inherit; }
   .askrow input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
   .askrow button { padding: 11px 20px; border: none; border-radius: 7px; background: var(--accent);
-    color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-  @media (prefers-color-scheme: dark) { .askrow button { color: #10141b; } }
+    color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; }
   .askhint { color: var(--muted); font-size: 0.82rem; margin: 8px 0 0; }
   section.block { padding: 34px 0 6px; }
   ul.regs { list-style: none; margin: 0; padding: 0; }
@@ -157,7 +165,7 @@ function renderHome(rows: RegisterRow[], meta: Record<string, string>): string {
   .step h3::before { counter-increment: step; content: counter(step);
     display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center;
     margin-right: 8px; border-radius: 50%; background: var(--accent-soft); color: var(--accent);
-    font-size: 0.8rem; font-weight: 700; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    font-size: 0.8rem; font-weight: 700; font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif; }
   .step p { margin: 0 0 8px; color: var(--muted); font-size: 0.92rem; }
   .step p.links { margin: 0; }
   .step a { margin-right: 12px; }
