@@ -63,6 +63,23 @@ describe("home page (origin root)", () => {
     expect(body).toContain('name="q"');
   });
 
+  it("carries the OIML SMART tokens and loads its fonts same-origin only", async () => {
+    const body = await (await get(makeEnv(SEED))).text();
+    // One font kit, shared with the /vocab/ build and served from this origin.
+    expect(body).toContain('<link rel="stylesheet" href="/vocab/fonts/fonts.css">');
+    expect(body).toContain("'IBM Plex Sans'");
+    expect(body).toContain("'Fraunces'");
+    // No font CDN and no third-party stylesheet or script of any kind.
+    expect(body).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+    expect(body).not.toMatch(/<(?:script|link)[^>]+(?:src|href)="https?:\/\//);
+    // Brand Blue is the light accent and Sky Blue the dark one; the text on the
+    // accent is a token so it clears WCAG AA in both themes.
+    expect(body).toContain("--accent: #004996");
+    expect(body).toContain("--accent: #61b4ff");
+    expect(body).toContain("color: var(--on-accent)");
+    expect(body).toContain("a:focus-visible, button:focus-visible");
+  });
+
   it("teaches usage: a how-to section with working example links", async () => {
     const body = await (await get(makeEnv(SEED))).text();
     expect(body).toContain("How to use this site");
