@@ -2,6 +2,10 @@ CREATE TABLE IF NOT EXISTS registers(id TEXT PRIMARY KEY, title TEXT, subtitle T
 CREATE TABLE IF NOT EXISTS concepts(register TEXT, uuid TEXT, identifier TEXT, status TEXT, title_eng TEXT, PRIMARY KEY(register, uuid));
 CREATE INDEX IF NOT EXISTS idx_concepts_reg ON concepts(register, identifier);
 CREATE TABLE IF NOT EXISTS designations(register TEXT, uuid TEXT, lang TEXT, designation TEXT, normative_status TEXT, designation_norm TEXT);
+-- definitions: one row per (register, uuid, lang), written by the ingest from
+-- the concept files. The semantic index embeds designation + definition, so a
+-- query matches meaning; this table is the embedding sweep's source.
+CREATE TABLE IF NOT EXISTS definitions(register TEXT, uuid TEXT, lang TEXT, definition TEXT);
 -- designation_norm (#113 item 3): the diacritic-stripped, lowercased shadow of
 -- designation (src/normalize-designation.ts), written by the ingest and
 -- backfilled by scripts/migrate-designation-norm.mjs. Search matches
@@ -24,6 +28,7 @@ CREATE INDEX IF NOT EXISTS idx_csrc ON concept_sources(register, urn);
 -- for 15,714 distinct keys). NULLable columns are keyed through COALESCE so
 -- NULL clauses cannot evade the key.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_desig_uniq ON designations(register, uuid, lang);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_def_uniq ON definitions(register, uuid, lang);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_rel_uniq ON relations(register, subject, predicate, object);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_lineage_uniq ON lineage(register, from_uuid, to_uuid, kind);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_csrc_uniq ON concept_sources(register, uuid, urn, COALESCE(clause, ''), COALESCE(kind, ''));

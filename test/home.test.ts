@@ -75,6 +75,9 @@ describe("home page (origin root)", () => {
     // Brand Blue is the light accent and Sky Blue the dark one; the text on the
     // accent is a token so it clears WCAG AA in both themes.
     expect(body).toContain("--accent: #004996");
+    // The header carries the OIML SMART icon mark in both color schemes, decorative.
+    expect(body).toMatch(/<svg class="mark mark-light" aria-hidden="true"/);
+    expect(body).toMatch(/<svg class="mark mark-dark" aria-hidden="true"/);
     expect(body).toContain("--accent: #61b4ff");
     expect(body).toContain("color: var(--on-accent)");
     expect(body).toContain("a:focus-visible, button:focus-visible");
