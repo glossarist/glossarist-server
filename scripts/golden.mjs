@@ -30,6 +30,7 @@ for (const c of spec.cases) {
       const n = body.registers?.length ?? body.hits?.length ?? -1;
       if (c.expect["registers-min"] !== undefined) okExtra = n >= c.expect["registers-min"];
       else if (c.expect["hits-min"] !== undefined) okExtra = n >= c.expect["hits-min"];
+      else if (c.expect["all-register"]) okExtra = (body.hits?.length ?? 0) > 0 && body.hits.every((h) => h.register === c.expect["all-register"]);
       else if (c.expect.hits !== undefined) okExtra = n === c.expect.hits;
     }
     if (c.expect["json-results"]) okExtra = (res.headers.get("content-type") ?? "").includes("sparql-results+json");

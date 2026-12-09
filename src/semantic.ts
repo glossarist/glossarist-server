@@ -1,17 +1,22 @@
-// Semantic search (#36): designation vectors in Vectorize, one namespace per
-// language. Embeddings via the Workers AI binding (bge-m3, multilingual,
-// 1024-dim — matches the glossarist-semantic index). Seeding is an
-// admin-token-gated chunked route so no API tokens leave the account.
+// Semantic search (#36): one vector per entry localization in Vectorize, one
+// namespace per language. The embedded text is the designation followed by the
+// entry's definition (src/definition-text.ts), so a query is matched against
+// what an entry means rather than only against its term; entries without a
+// definition fall back to the term. Embeddings via the Workers AI binding
+// (bge-m3, multilingual, 1024-dim — matches the glossarist-semantic index).
+// Seeding is an admin-token-gated chunked route so no API tokens leave the
+// account.
 import type { Env } from "./types.js";
 import { problem } from "./http.js";
 import { pickFormat } from "./negotiate.js";
+import { clipText, embeddingText } from "./definition-text.js";
 
 export const EMBED_MODEL = "@cf/baai/bge-m3";
 const MODEL = EMBED_MODEL;
 const EMBED_DIMS = 1024;
 const SEED_BATCH = 64;
 
-type DesignationRow = { register: string; uuid: string; lang: string; designation: string; identifier: string | null; rowid: number };
+type DesignationRow = { register: string; uuid: string; lang: string; designation: string; definition: string | null; identifier: string | null; rowid: number };
 
 export async function embedQuery(env: Env, q: string): Promise<number[]> {
   const res = await env.AI.run(MODEL, { text: [q] }) as { data: number[][] };
@@ -20,7 +25,7 @@ export async function embedQuery(env: Env, q: string): Promise<number[]> {
   return vec;
 }
 
-/** GET /admin/embed?token=…&cursor=0 — upserts SEED_BATCH designation vectors, returns the next cursor. */
+/** GET /admin/embed?token=…&cursor=0 — upserts SEED_BATCH entry vectors (designation + definition), returns the next cursor. */
 export async function adminEmbed(req: Request, env: Env, url: URL): Promise<Response> {
   const token = url.searchParams.get("token") ?? req.headers.get("authorization")?.replace(/^Bearer /, "");
   const expected = env.ADMIN_TOKEN;
@@ -28,8 +33,10 @@ export async function adminEmbed(req: Request, env: Env, url: URL): Promise<Resp
   const cursor = Math.max(0, Number(url.searchParams.get("cursor") ?? 0));
 
   const rows = await env.DB.prepare(
-    `SELECT d.rowid, d.register, d.uuid, d.lang, d.designation, c.identifier, c.status
-     FROM designations d LEFT JOIN concepts c ON c.register = d.register AND c.uuid = d.uuid
+    `SELECT d.rowid, d.register, d.uuid, d.lang, d.designation, def.definition, c.identifier, c.status
+     FROM designations d
+     LEFT JOIN concepts c ON c.register = d.register AND c.uuid = d.uuid
+     LEFT JOIN definitions def ON def.register = d.register AND def.uuid = d.uuid AND def.lang = d.lang
      WHERE d.designation IS NOT NULL AND d.designation != ''
      ORDER BY d.rowid LIMIT ? OFFSET ?`,
   ).bind(SEED_BATCH, cursor).all() as { results: (DesignationRow & { status: string | null })[] };
@@ -39,7 +46,7 @@ export async function adminEmbed(req: Request, env: Env, url: URL): Promise<Resp
     return new Response(JSON.stringify({ done: true, cursor }), { headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
   }
 
-  const texts = batch.map((r) => `${r.designation}. Register: ${r.register}.`);
+  const texts = batch.map((r) => clipText(embeddingText(r.designation, r.definition)));
   const res = await env.AI.run(MODEL, { text: texts }) as { data: number[][] };
   const vectors = batch.map((r, i) => ({
     id: `${r.register}:${r.uuid}:${r.lang}`,
@@ -55,7 +62,7 @@ export async function adminEmbed(req: Request, env: Env, url: URL): Promise<Resp
 
 type VectorMatch = { id: string; score: number; metadata?: Record<string, unknown> };
 
-/** GET /v1/search?semantic=true&q=…&lang=…&register=… — vector search over designations. */
+/** GET /v1/search?semantic=true&q=…&lang=…&register=… — vector search over designations and definitions. */
 export async function semanticSearch(req: Request, env: Env, url: URL): Promise<Response> {
   const q = url.searchParams.get("q")?.trim() ?? "";
   if (!q) return problem(400, "query_required", "The q query parameter is required");

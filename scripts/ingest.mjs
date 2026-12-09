@@ -9,6 +9,7 @@ import { join, basename, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { normalizeDesignation } from "../src/normalize-designation.ts";
 import { extractConceptSources } from "../src/concept-sources.ts";
+import { plainDefinition } from "../src/definition-text.ts";
 
 const args = process.argv.slice(2);
 const opt = (k) => {
@@ -62,7 +63,7 @@ const entries = readdirSync(DATA).filter((n) => {
 console.log(`registers found: ${entries.join(", ")}`);
 
 const statements = [];
-let lineageRows = 0, conceptRows = 0, designationRows = 0, sourceRows = 0;
+let lineageRows = 0, conceptRows = 0, designationRows = 0, definitionRows = 0, sourceRows = 0;
 const r2Keys = [];
 
 for (const reg of entries) {
@@ -86,9 +87,25 @@ for (const reg of entries) {
       if (!f.endsWith(".json")) continue;
       let c;
       try { c = JSON.parse(readFileSync(join(typeConceptsDir, f), "utf8")); } catch { continue; }
+      const id = String(c["gloss:identifier"] ?? f.replace(/\.json$/, ""));
       const types = Array.isArray(c["@type"]) ? c["@type"] : c["@type"] ? [c["@type"]] : [];
       const derived = types.map((t) => TYPE_TO_CLASS.get(t)).find(Boolean);
-      if (derived) classByUuid.set(String(c["gloss:identifier"] ?? f.replace(/\.json$/, "")), derived);
+      if (derived) classByUuid.set(id, derived);
+      // definitions per language: the semantic index embeds term + definition
+      // (src/definition-text.ts), and the embed sweep reads this projection.
+      const localized = c["gl:localizedConcept"];
+      const byLang = Array.isArray(localized)
+        ? Object.fromEntries(localized.map((l) => [l["gl:languageCode"], l]))
+        : (localized ?? {});
+      for (const [lang, entry] of Object.entries(byLang)) {
+        const defs = entry?.["gl:definition"];
+        const first = Array.isArray(defs) ? defs[0] : defs;
+        const content = typeof first === "string" ? first : first?.["gl:content"];
+        const text = plainDefinition(content);
+        if (!text) continue;
+        definitionRows++;
+        statements.push(`INSERT OR REPLACE INTO definitions(register, uuid, lang, definition) VALUES (${sql(reg)}, ${sql(id)}, ${sql(lang)}, ${sql(text)});`);
+      }
     }
   }
 
@@ -281,7 +298,7 @@ statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('registers', ${
 // carries 2,614 modeled edges of its own).
 statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('lineage_coverage', CAST((SELECT COUNT(*) FROM lineage) AS REAL) / MAX((SELECT COUNT(*) FROM concepts), 1));`);
 
-console.log(`rows: ${conceptRows} concepts, ${designationRows} designations, ${sourceRows} sources, ${lineageRows} lineage edges (modeled in datasets), statements: ${statements.length}`);
+console.log(`rows: ${conceptRows} concepts, ${designationRows} designations, ${definitionRows} definitions, ${sourceRows} sources, ${lineageRows} lineage edges (modeled in datasets), statements: ${statements.length}`);
 console.log(`r2 objects: ${r2Keys.length}`);
 
 if (!PUSH) { console.log("dry run complete"); process.exit(0); }
@@ -382,7 +399,26 @@ for (let i = 0; i < statements.length; i += BATCH) {
   files.push(f);
 }
 console.log(`sql batches: ${files.length}`);
-for (const f of files) wr(["d1", "execute", DB_NAME, LOCAL ? "--local" : "--remote", "-y", "--file", f], { quiet: true });
+// Each batch runs once; a transient network failure from wrangler is retried
+// (the statements are INSERT OR REPLACE, so re-execution is safe). A batch
+// that still fails aborts the run before the serving switch is written.
+const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+for (const [i, f] of files.entries()) {
+  let lastErr = null;
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    try {
+      wr(["d1", "execute", DB_NAME, LOCAL ? "--local" : "--remote", "-y", "--file", f], { quiet: true });
+      lastErr = null;
+      break;
+    } catch (e) {
+      lastErr = e;
+      console.warn(`d1 batch ${i + 1}/${files.length} failed (attempt ${attempt}/4): ${String(e?.message ?? e).split("\n")[0].slice(0, 140)}${attempt < 4 ? " — retrying" : ""}`);
+      if (attempt < 4) await sleepMs(3000 * attempt);
+    }
+  }
+  if (lastErr) throw lastErr;
+  if ((i + 1) % 20 === 0) console.log(`d1 batches: ${i + 1}/${files.length}`);
+}
 
 if (SWITCH) wr(["kv", "key", "put", "build_id", BUILD_ID, "--namespace-id", "3b2f36d46cbf490f974dc6121b3428b4", "--remote"], { quiet: false });
 rmSync(dirOut, { recursive: true, force: true });
