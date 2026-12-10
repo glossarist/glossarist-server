@@ -55,7 +55,7 @@ async function worker() {
     for (let attempt = 1; ; attempt++) {
       try {
         const body = batch.map(([key, path]) => JSON.stringify({ key, b64: readFileSync(path).toString("base64") })).join("\n");
-        const res = await fetch(`${VIA}/admin/upload?token=${encodeURIComponent(token)}`, { method: "POST", headers: { "content-type": "application/x-ndjson" }, body });
+        const res = await fetch(`${VIA}/admin/upload`, { method: "POST", headers: { "content-type": "application/x-ndjson", authorization: `Bearer ${token}` }, body });
         if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 160)}`);
         const r = await res.json();
         done += r.uploaded; bytes += r.bytes;

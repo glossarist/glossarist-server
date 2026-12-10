@@ -47,7 +47,7 @@ if (!token) {
   try { token = readFileSync(".dev.vars", "utf8").split("\n").find((l) => l.startsWith("ADMIN_TOKEN="))?.split("=")[1]?.trim().replace(/^"|"$/g, ""); } catch { /* checked below */ }
 }
 if (!token) { console.error("--upload-token or ADMIN_TOKEN in .dev.vars required"); process.exit(2); }
-const res = await fetch(`${VIA}/admin/upload?token=${encodeURIComponent(token)}`, { method: "POST", headers: { "content-type": "application/x-ndjson" }, body: lines.join("\n") });
+const res = await fetch(`${VIA}/admin/upload`, { method: "POST", headers: { "content-type": "application/x-ndjson", authorization: `Bearer ${token}` }, body: lines.join("\n") });
 if (!res.ok) { console.error(`upload failed: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`); process.exit(1); }
 console.log(`copied ${copied.length} objects ${FROM} → ${TO} under site/${MOUNT}/: ${copied.join(", ")}`);
 if (missing.length) console.log(`not present in source (skipped): ${missing.join(", ")}`);

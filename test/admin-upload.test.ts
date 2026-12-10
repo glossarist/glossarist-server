@@ -28,6 +28,35 @@ describe("admin upload (batched R2 writes)", () => {
     expect(res.status).toBe(401);
   });
 
+  it("accepts the token in the Authorization header", async () => {
+    const bucket = new MemBucket();
+    const res = await dispatch(
+      new Request("https://local/admin/upload", { method: "POST", headers: { authorization: "Bearer s3cret" }, body: line("builds/b/x.json", "{}") }),
+      makeEnv(bucket),
+      new URL("https://local/admin/upload"),
+    );
+    expect(res.status).toBe(200);
+    expect(bucket.store.size).toBe(1);
+  });
+
+  it("401 on a wrong header token; the header outranks a stale ?token=", async () => {
+    const wrong = await dispatch(
+      new Request("https://local/admin/upload", { method: "POST", headers: { authorization: "Bearer nope" }, body: line("builds/b/x.json", "{}") }),
+      makeEnv(),
+      new URL("https://local/admin/upload"),
+    );
+    expect(wrong.status).toBe(401);
+
+    const bucket = new MemBucket();
+    const mixed = await dispatch(
+      new Request("https://local/admin/upload?token=stale", { method: "POST", headers: { authorization: "Bearer s3cret" }, body: line("builds/b/x.json", "{}") }),
+      makeEnv(bucket),
+      new URL("https://local/admin/upload?token=stale"),
+    );
+    expect(mixed.status).toBe(200);
+    expect(bucket.store.size).toBe(1);
+  });
+
   it("is POST-only: GET finds no route and writes nothing", async () => {
     const bucket = new MemBucket();
     const res = await dispatch(new Request("https://local/admin/upload?token=s3cret"), makeEnv(bucket), new URL("https://local/admin/upload?token=s3cret"));
