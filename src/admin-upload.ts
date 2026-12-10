@@ -32,7 +32,9 @@ export function parseUploadBatch(text: string): { key: string; bytes: Uint8Array
 }
 
 export async function adminUpload(req: Request, env: Env, url: URL): Promise<Response> {
-  const token = url.searchParams.get("token") ?? req.headers.get("authorization")?.replace(/^Bearer /, "");
+  // The token travels in the Authorization header; `?token=` is still accepted for older callers,
+  // but a query string is recorded in request logs.
+  const token = req.headers.get("authorization")?.replace(/^Bearer /, "") ?? url.searchParams.get("token");
   if (!env.ADMIN_TOKEN || token !== env.ADMIN_TOKEN) return problem(401, "unauthorized", "Admin token required");
 
   const parsed = parseUploadBatch(await req.text());

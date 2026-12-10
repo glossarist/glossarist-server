@@ -28,7 +28,7 @@ if (!token) { console.error("no token: --token or ADMIN_TOKEN in .dev.vars"); pr
 
 let cursor = FROM;
 for (let i = 0; i < MAX; i++) {
-  const res = await fetch(`${BASE}/admin/embed?token=${encodeURIComponent(token)}&cursor=${cursor}`);
+  const res = await fetch(`${BASE}/admin/embed?cursor=${cursor}`, { headers: { authorization: `Bearer ${token}` } });
   if (res.status !== 200) { console.error(`HTTP ${res.status} at cursor ${cursor}: ${await res.text()}`); process.exit(2); }
   const body = await res.json();
   if (body.done) { console.log(`DONE at cursor ${cursor}`); process.exit(0); }

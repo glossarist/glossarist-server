@@ -25,9 +25,11 @@ export async function embedQuery(env: Env, q: string): Promise<number[]> {
   return vec;
 }
 
-/** GET /admin/embed?token=…&cursor=0 — upserts SEED_BATCH entry vectors (designation + definition), returns the next cursor. */
+/** GET /admin/embed?cursor=0 — upserts SEED_BATCH entry vectors (designation + definition), returns the next cursor.
+ *  The admin token travels in the Authorization header; `?token=` is still accepted for older callers,
+ *  but a query string is recorded in request logs. */
 export async function adminEmbed(req: Request, env: Env, url: URL): Promise<Response> {
-  const token = url.searchParams.get("token") ?? req.headers.get("authorization")?.replace(/^Bearer /, "");
+  const token = req.headers.get("authorization")?.replace(/^Bearer /, "") ?? url.searchParams.get("token");
   const expected = env.ADMIN_TOKEN;
   if (!expected || token !== expected) return problem(401, "unauthorized", "Admin token required");
   const cursor = Math.max(0, Number(url.searchParams.get("cursor") ?? 0));
