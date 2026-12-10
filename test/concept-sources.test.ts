@@ -36,3 +36,41 @@ describe("extractConceptSources", () => {
     expect(extractConceptSources({ "gl:source": [null, "x", { "gl:origin": { "gl:ref": {} } }, { "gl:origin": { "gl:ref": { "gl:source": "ok" } } }] })).toEqual([{ urn: "ok", clause: null, kind: null }]);
   });
 });
+
+describe("edition-assignment shape (gl:domain)", () => {
+  it("reads the source edition a VIM concept declares", () => {
+    const doc = {
+      "@type": "gl:Concept",
+      "gl:identifier": "1.1",
+      "gl:domain": [{ "@type": "gl:ConceptReference", "gl:conceptId": "section-1", "gl:source": "urn:oiml:pub:v:2:2012", "gl:refType": "section" }],
+    };
+    expect(extractConceptSources(doc)).toEqual([
+      { urn: "urn:oiml:pub:v:2:2012", clause: "section-1", kind: "section" },
+    ]);
+  });
+
+  it("keeps the domain assignment and an authoritative-source relation as distinct statements", () => {
+    const doc = {
+      "gl:domain": [{ "gl:source": "urn:oiml:pub:v:2:2012", "gl:conceptId": "section-1", "gl:refType": "section" }],
+      "gl:source": [{ "gl:sourceType": "authoritative", "gl:origin": { "gl:ref": { "gl:source": "urn:oiml:pub:v:2:2012" } } }],
+    };
+    const out = extractConceptSources(doc);
+    expect(out).toHaveLength(2);
+    expect(out[0]).toEqual({ urn: "urn:oiml:pub:v:2:2012", clause: "section-1", kind: "section" });
+    expect(out[1].urn).toBe("urn:oiml:pub:v:2:2012");
+  });
+
+  it("deduplicates identical domain entries", () => {
+    const doc = {
+      "gl:domain": [
+        { "gl:source": "urn:oiml:pub:v:2:2012", "gl:conceptId": "section-1", "gl:refType": "section" },
+        { "gl:source": "urn:oiml:pub:v:2:2012", "gl:conceptId": "section-1", "gl:refType": "section" },
+      ],
+    };
+    expect(extractConceptSources(doc)).toHaveLength(1);
+  });
+
+  it("keeps entries without a domain source working", () => {
+    expect(extractConceptSources({ "gl:identifier": "x" })).toEqual([]);
+  });
+});
