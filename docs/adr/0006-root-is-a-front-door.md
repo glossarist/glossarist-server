@@ -37,3 +37,11 @@
   is the substance: server-rendered live from the register catalog, no
   build coupling to any site build, counts always live. The content
   structure (how-to, registers, tools, question box) is unchanged.
+- Amendment (2026-12-11, later): the page styles from the shell's own
+  tokens. The platform-theme override block (Inter, Source Serif 4,
+  `#f0eae2`, slate) is gone: `tokens.css` now supplies the semantic
+  variables and the Plex/Fraunces type stacks in both themes, the
+  self-hosted kit at `/fonts/` is the house stack (byte-identical to the
+  vocabulary repository's `fonts/`), and the page declares only its
+  chrome literals (`--chrome`, `--h1`, `--accent-text`, `--hover-wash`),
+  mapped to the palette. "Use the site-shell style fully" is now literal.

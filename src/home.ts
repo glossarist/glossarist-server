@@ -6,12 +6,10 @@
 //
 // The page keeps the OIML SMART house shell's machinery: tokens.css from
 // @oimlsmart/site-shell (the base layer, the logo-pair swap, the focus ring,
-// the semantic variables), its header / hero / footer anatomy, and its theme
-// contract (`dark` on <html>, a persisted preference). Until the shell and
-// the smart platform converge on one token set, the values below are the
-// platform theme's (smart: Inter, Source Serif 4, cream #f0eae2, slate) —
-// declared once here, as variable overrides, so a convergence changes values
-// in one place.
+// the semantic variables, the type stacks), its header / hero / footer
+// anatomy, and its theme contract (`dark` on <html>, a persisted preference).
+// The page styles from the shell's variables; the only literals declared
+// below are the page-chrome values the token set does not cover.
 import type { Env } from "./types.js";
 
 const LANG_NAMES: Record<string, string> = {
@@ -196,31 +194,17 @@ if (stored === "dark" || ((!stored || stored === "system") && prefersDark)) {
 <link rel="stylesheet" href="/shell/tokens.css">
 <link rel="stylesheet" href="/fonts/fonts.css">
 <style>
-  /* The platform theme (smart): Inter for text, Source Serif 4 for headings,
-     cream #f0eae2 (light) / slate-900 (dark), brand ramp #004996. Declared as
-     overrides of the shell's semantic variables — a convergence of the two
-     token sets changes values here and nowhere else. */
+  /* The page styles from the shell's own tokens (tokens.css carries the
+     semantic variables and the Plex/Fraunces type stacks, in both themes).
+     Only the page-chrome literals live here, mapped to the palette. */
   :root {
-    --color-paper: #f0eae2; --color-paper-soft: #ffffff; --color-paper-raised: #ffffff; --color-paper-deep: #f8fafc;
-    --color-ink: #1e293b; --color-ink-soft: #475569; --color-ink-muted: #5b6b7f;
-    --color-rule: #e2e8f0; --color-rule-soft: #f1f5f9;
-    --color-accent: #004996; --color-accent-hover: #003a78; --color-accent-soft: rgba(0, 73, 150, 0.08);
-    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-    --font-serif: 'Source Serif 4', Georgia, serif;
-    --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-    /* Platform chrome values (the smart header/footer): the only literals the
-       token set does not cover yet. */
-    --chrome: rgba(255, 255, 255, 0.8); --chrome-border: rgba(226, 232, 240, 0.6);
-    --h1: #001e41; --accent-text: #003a78; --hover-wash: #f1f5f9;
+    --chrome: rgba(255, 255, 255, 0.8); --chrome-border: rgba(221, 210, 189, 0.6);
+    --h1: #001e41; --accent-text: #003a78; --hover-wash: rgba(0, 73, 150, 0.08);
   }
   html.dark {
     color-scheme: dark;
-    --color-paper: #0f172a; --color-paper-soft: #1e293b; --color-paper-raised: #1e293b; --color-paper-deep: #001e41;
-    --color-ink: #f1f5f9; --color-ink-soft: #cbd5e1; --color-ink-muted: #94a3b8;
-    --color-rule: #334155; --color-rule-soft: #1e293b;
-    --color-accent: #89b4ef; --color-accent-hover: #bcd3f8; --color-accent-soft: rgba(137, 180, 239, 0.12);
-    --chrome: rgba(15, 23, 42, 0.8); --chrome-border: rgba(51, 65, 85, 0.4);
-    --h1: #dde9fc; --accent-text: #89b4ef; --hover-wash: rgba(255, 255, 255, 0.05);
+    --chrome: rgba(10, 22, 40, 0.8); --chrome-border: rgba(31, 51, 87, 0.4);
+    --h1: #dde9fc; --accent-text: #89b4ef; --hover-wash: rgba(137, 180, 239, 0.12);
   }
   body { background: var(--color-paper); color: var(--color-ink); }
   .skip { position: absolute; left: -999px; top: 0.5rem; z-index: 400; background: var(--color-paper-raised);

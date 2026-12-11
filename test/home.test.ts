@@ -64,20 +64,22 @@ describe("home page (origin root)", () => {
     expect(body).toContain('name="q"');
   });
 
-  it("mounts the house shell's machinery and the platform type, same-origin only", async () => {
+  it("mounts the house shell's machinery and styles from its tokens, same-origin only", async () => {
     const body = await (await get(makeEnv(SEED))).text();
-    // The shell's stylesheet (base layer, logo-pair swap, focus ring, semantic
-    // variables) and the self-hosted kit (Inter, Source Serif 4) — no CDN.
+    // The shell's stylesheet carries the base layer, logo-pair swap, focus
+    // ring, semantic variables and the Plex/Fraunces type stacks; the kit is
+    // self-hosted. No CDN, and no platform-theme override block any more.
     expect(body).toContain('<link rel="stylesheet" href="/shell/tokens.css">');
     expect(body).toContain('<link rel="stylesheet" href="/fonts/fonts.css">');
-    expect(body).toContain("'Inter'");
-    expect(body).toContain("'Source Serif 4'");
+    expect(body).not.toContain("'Inter'");
+    expect(body).not.toContain("--color-paper: #f0eae2");
     expect(body).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
     expect(body).not.toMatch(/<(?:script|link|img)[^>]+(?:src|href)="https?:\/\//);
-    // Brand Blue is the light accent; Sky Blue the dark one — the platform
-    // values, overriding the shell's semantic variables in one place.
-    expect(body).toContain("--color-accent: #004996");
-    expect(body).toContain("--color-accent: #89b4ef");
+    // The page declares only its chrome literals, mapped to the palette.
+    expect(body).toContain("--h1: #001e41");
+    expect(body).toContain("--h1: #dde9fc");
+    expect(body).toContain("--chrome-border: rgba(221, 210, 189, 0.6)");
+    expect(body).toContain("--chrome: rgba(10, 22, 40, 0.8)");
     // The header carries the OIML globe mark and the footer the vocabulary
     // lockup, both through the shell's logo-pair classes, served from this origin.
     expect(body).toContain('<img class="logo-light mark" src="/brand/oiml-logo_globe-light.svg"');
