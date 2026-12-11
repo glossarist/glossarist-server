@@ -36,15 +36,6 @@ const SEED = `
     ('si-units', 'SI Units <test>', NULL, 126, NULL, 'si-units', '["eng","fra"]', 'https://vocab.oimlsmart.org/vocab'),
     ('cie-2020', 'CIE S 017:2020 ILV', 'mirror', 1347, '2020', 'cie', '["eng"]', 'https://www.glossarist.org');
   INSERT INTO meta(key, value) VALUES ('build_id', 'b-test-1'), ('generated_at', '2026-12-06T00:00:00Z');
-  -- The entry the front door shows. French is inserted first: the card must
-  -- still list English before French.
-  INSERT INTO concepts(register, uuid, identifier, status, title_eng) VALUES ('viml-2022', '1.01', 'legal metrology', 'valid', 'legal metrology');
-  INSERT INTO designations(register, uuid, lang, designation) VALUES
-    ('viml-2022', '1.01', 'fra', 'métrologie légale <test>'),
-    ('viml-2022', '1.01', 'eng', 'legal metrology');
-  INSERT INTO definitions(register, uuid, lang, definition) VALUES
-    ('viml-2022', '1.01', 'eng', 'practice and process of applying statutory and regulatory structure and enforcement to metrology'),
-    ('viml-2022', '1.01', 'fra', 'pratique et processus consistant à appliquer à la métrologie une structure législative et réglementaire');
 `;
 
 const get = async (env: Env, path = "/") => dispatch(new Request(`https://local${path}`, { method: "GET" }), env, new URL(`https://local${path}`));
@@ -73,52 +64,49 @@ describe("home page (origin root)", () => {
     expect(body).toContain('name="q"');
   });
 
-  it("carries the OIML SMART tokens and loads its fonts same-origin only", async () => {
+  it("mounts the house shell's machinery and the platform type, same-origin only", async () => {
     const body = await (await get(makeEnv(SEED))).text();
-    // One font kit, shared with the /vocab/ build and served from this origin.
-    expect(body).toContain('<link rel="stylesheet" href="/vocab/fonts/fonts.css">');
-    expect(body).toContain("'IBM Plex Sans'");
-    expect(body).toContain("'Fraunces'");
-    // No font CDN and no third-party stylesheet or script of any kind.
+    // The shell's stylesheet (base layer, logo-pair swap, focus ring, semantic
+    // variables) and the self-hosted kit (Inter, Source Serif 4) — no CDN.
+    expect(body).toContain('<link rel="stylesheet" href="/shell/tokens.css">');
+    expect(body).toContain('<link rel="stylesheet" href="/fonts/fonts.css">');
+    expect(body).toContain("'Inter'");
+    expect(body).toContain("'Source Serif 4'");
     expect(body).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
-    expect(body).not.toMatch(/<(?:script|link)[^>]+(?:src|href)="https?:\/\//);
-    // Brand Blue is the light accent and Sky Blue the dark one; the text on the
-    // accent is a token so it clears WCAG AA in both themes.
-    expect(body).toContain("--accent: #004996");
-    // The header carries the OIML globe mark (the brand guide's mark below 64px),
-    // and the footer the vocabulary lockup, both swapped by color scheme and
-    // served from this origin — never hotlinked.
-    expect(body).toContain('<source srcset="/brand/oiml-logo_globe-dark.svg" media="(prefers-color-scheme: dark)">');
-    expect(body).toContain('<img class="mark" src="/brand/oiml-logo_globe-light.svg" alt="" width="32" height="32">');
-    expect(body).toContain('<source srcset="/brand/oiml-logo_vocab-dark.svg" media="(prefers-color-scheme: dark)">');
-    expect(body).toContain('<img class="badge" src="/brand/oiml-logo_vocab-light.svg" alt="OIML SMART Vocabulary" width="120" height="120">');
-    expect(body).not.toMatch(/<img[^>]+src="https?:\/\//);
-    expect(body).toContain("--accent: #61b4ff");
-    expect(body).toContain("color: var(--on-accent)");
-    expect(body).toContain("a:focus-visible, button:focus-visible");
+    expect(body).not.toMatch(/<(?:script|link|img)[^>]+(?:src|href)="https?:\/\//);
+    // Brand Blue is the light accent; Sky Blue the dark one — the platform
+    // values, overriding the shell's semantic variables in one place.
+    expect(body).toContain("--color-accent: #004996");
+    expect(body).toContain("--color-accent: #89b4ef");
+    // The header carries the OIML globe mark and the footer the vocabulary
+    // lockup, both through the shell's logo-pair classes, served from this origin.
+    expect(body).toContain('<img class="logo-light mark" src="/brand/oiml-logo_globe-light.svg"');
+    expect(body).toContain('<img class="logo-dark mark" src="/brand/oiml-logo_globe-dark.svg"');
+    expect(body).toContain('<img class="logo-light foot-badge" src="/brand/oiml-logo_vocab-light.svg"');
+    expect(body).toContain('<img class="logo-dark foot-badge" src="/brand/oiml-logo_vocab-dark.svg"');
   });
 
-  it("is named for the vocabularies, with no hostname glued to the wordmark", async () => {
+  it("carries the theme contract: a persisted light/dark preference on <html>", async () => {
     const body = await (await get(makeEnv(SEED))).text();
-    expect(body).toContain("<title>OIML Vocabularies — International Vocabularies of Metrology</title>");
+    // The FOUC bootstrap and the toggle use the platform's storage key; the
+    // effective mode still rides the `dark` class on <html>.
+    expect(body).toContain("localStorage.getItem(\"oiml-smart-theme\")");
+    expect(body).toContain("data-theme-toggle");
+    expect(body).toContain("classList.add(\"dark\")");
+    // A skip link and the mobile menu, like every shell page.
+    expect(body).toContain('class="skip" href="#main"');
+    expect(body).toContain('id="mobile-menu"');
+    expect(body).toContain("data-menu-button");
+  });
+
+  it("is named for the property, the house way", async () => {
+    const body = await (await get(makeEnv(SEED))).text();
+    expect(body).toContain("<title>OIML SMART Vocabulary</title>");
     expect(body).not.toContain("Vocabulary Systems");
+    expect(body).not.toContain(">OIML Vocabularies<");
     // The masthead is the mark and the wordmark; the hostname lives in the footer.
-    expect(body).toMatch(/<a class="brand" href="\/">[\s\S]*?<span>OIML Vocabularies<\/span>\s*<\/a>/);
-    expect(body).toContain("Canonical base <code>vocab.oimlsmart.org/vocab</code>");
-  });
-
-  it("shows a real entry from the register beside the question box", async () => {
-    const body = await (await get(makeEnv(SEED))).text();
-    const card = body.slice(body.indexOf('<aside class="entry"'), body.indexOf("</aside>"));
-    expect(card).toContain("OIML V 1:2022 · 1.01");
-    expect(card).toContain('<span class="status">valid</span>');
-    expect(card).toContain("practice and process of applying statutory and regulatory structure");
-    // English is listed before French whatever the storage order; register text is escaped.
-    expect(card.indexOf('lang="en"')).toBeGreaterThan(-1);
-    expect(card.indexOf('lang="en"')).toBeLessThan(card.indexOf('lang="fr"'));
-    expect(card).toContain("métrologie légale &lt;test&gt;");
-    expect(card).not.toContain("légale <test>");
-    expect(card).toContain('href="/vocab/dataset/viml-2022/concept/1.01"');
+    expect(body).toMatch(/<a class="brand" href="\/" aria-label="OIML SMART Vocabulary — home">[\s\S]*?<span class="brand-name">OIML SMART Vocabulary<\/span><\/a>/);
+    expect(body).toContain("canonical base <code>vocab.oimlsmart.org/vocab</code>");
   });
 
   it("teaches usage: a how-to section with working example links", async () => {
@@ -152,7 +140,6 @@ describe("home page (origin root)", () => {
     expect(res.status).toBe(200);
     const body = await res.text();
     expect(body).toContain("No build has been ingested yet");
-    expect(body).not.toContain('<aside class="entry"');
     expect(body).not.toContain("undefined");
     expect(body).not.toContain("NaN");
   });

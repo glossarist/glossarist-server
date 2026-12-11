@@ -27,3 +27,13 @@
   unchanged; the golden suite pins the home content (`site-index` now
   asserts the SHACL, ask and API links by body content, not just status);
   register counts on the page are always live, never hardcoded.
+- Amendment (2026-12-11): the page mounts the house shell's machinery —
+  `tokens.css` from `@oimlsmart/site-shell` (vendored, served at `/shell/`),
+  its header / hero / footer anatomy, its theme contract (`dark` on `<html>`,
+  a persisted light/dark preference) and the platform theme's type — so
+  "no assets, no client JS" no longer holds literally: the page loads two
+  same-origin stylesheets, three brand/type assets, and carries one small
+  inline script (theme bootstrap + toggle + mobile menu). What still holds
+  is the substance: server-rendered live from the register catalog, no
+  build coupling to any site build, counts always live. The content
+  structure (how-to, registers, tools, question box) is unchanged.

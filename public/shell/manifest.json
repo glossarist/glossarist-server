@@ -1,0 +1,20 @@
+{
+ "package": "@oimlsmart/site-shell",
+ "version": "0.2.4",
+ "generated": "2026-12-11T07:28:01.424Z",
+ "note": "Vendored design layer for the origin root front door; refresh with scripts/sync-shell-styles.mjs. tokens.css is the shell's file with Tailwind-only syntax translated for a plain browser; values are untouched.",
+ "files": [
+  {
+   "file": "tokens.css",
+   "source": "src/styles/tokens.css",
+   "sourceSha256": "b6e37d11b3295a271111bfef660f98c64899b26e388fd62245e09d0988d0130b",
+   "sha256": "f339e08136405a3ab6a2b1cee88f5fa88fba04e4643d97f6dd76db6402a38a89"
+  },
+  {
+   "file": "blueprint.css",
+   "source": "src/styles/blueprint.css",
+   "sourceSha256": "f43538eb709fbaaf0e449542f96b3e0f8eef9fe1ba7017128124cf66e69811bb",
+   "sha256": "f43538eb709fbaaf0e449542f96b3e0f8eef9fe1ba7017128124cf66e69811bb"
+  }
+ ]
+}
