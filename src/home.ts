@@ -72,7 +72,7 @@ const ICON = {
   chevron: '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5"/></svg>',
 };
 
-const BRAND_MARK = `<img class="logo-light mark" src="/brand/oiml-logo_globe-light.svg" alt="" width="28" height="28"><img class="logo-dark mark" src="/brand/oiml-logo_globe-dark.svg" alt="" width="28" height="28">`;
+const BRAND_MARK = `<img class="logo-light mark" src="/brand/oiml-logo_icon-light.svg" alt="" width="32" height="32"><img class="logo-dark mark" src="/brand/oiml-logo_icon-dark.svg" alt="" width="32" height="32">`;
 
 function header(): string {
   return `<header class="site-header"><div class="head-in">
@@ -219,7 +219,7 @@ if (stored === "dark" || ((!stored || stored === "system") && prefersDark)) {
     display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
   @media (min-width: 40rem) { .head-in { padding: 0 1.5rem; } }
   .brand { display: inline-flex; align-items: center; gap: 0.5rem; flex-shrink: 0; text-decoration: none; color: var(--color-ink); min-width: 0; }
-  .brand .mark { height: 1.75rem; width: 1.75rem; object-fit: contain; flex-shrink: 0; }
+  .brand .mark { height: 2rem; width: 2rem; object-fit: contain; flex-shrink: 0; }
   .brand-name { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   html.dark .brand-name { color: rgba(255, 255, 255, 0.8); }
   .head-end { display: flex; align-items: center; gap: 0.5rem; }

@@ -82,8 +82,8 @@ describe("home page (origin root)", () => {
     expect(body).toContain("--chrome: rgba(10, 22, 40, 0.8)");
     // The header carries the OIML globe mark and the footer the vocabulary
     // lockup, both through the shell's logo-pair classes, served from this origin.
-    expect(body).toContain('<img class="logo-light mark" src="/brand/oiml-logo_globe-light.svg"');
-    expect(body).toContain('<img class="logo-dark mark" src="/brand/oiml-logo_globe-dark.svg"');
+    expect(body).toContain('<img class="logo-light mark" src="/brand/oiml-logo_icon-light.svg"');
+    expect(body).toContain('<img class="logo-dark mark" src="/brand/oiml-logo_icon-dark.svg"');
     expect(body).toContain('<img class="logo-light foot-badge" src="/brand/oiml-logo_vocab-light.svg"');
     expect(body).toContain('<img class="logo-dark foot-badge" src="/brand/oiml-logo_vocab-dark.svg"');
   });
