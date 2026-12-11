@@ -194,7 +194,7 @@ function footer(cfg: SiteConfigLike, meta: Record<string, string>, origin: strin
   const credit = cfg.features?.poweredBy;
   const creditText = credit?.message ?? credit?.title;
   const note = creditText
-    ? `<span class="foot-note">${credit.url ? `<a href="${esc(credit.url)}">${esc(creditText)}</a>` : esc(creditText)}</span>`
+    ? `<span class="foot-note">${credit?.url ? `<a href="${esc(credit.url)}">${esc(creditText)}</a>` : esc(creditText)}</span>`
     : "";
   const fineParts = [
     cfg.copyright ? esc(cfg.copyright) : null,
