@@ -1,7 +1,7 @@
 // /sparql — SPARQL 1.1 query endpoint over the roll-our-own engine.
 // Store hydration: R2 per-register aggregates (jsonld) for the current build,
 // cached per isolate, keyed by build id. Read-only by design.
-import { QuadStore, readJsonld, readJsonldIntoStore, parseQuery, evaluate, SparqlSyntaxError, SparqlTimeoutError, SparqlCostError, serializeTurtle } from "glossarist-sparql";
+import { QuadStore, readJsonld, readJsonldIntoStore, parseQuery, evaluate, SparqlSyntaxError, SparqlTimeoutError, SparqlCostError, serializeTurtle, iri } from "glossarist-sparql";
 import { forEachGraphNode } from "./jsonld-stream.js";
 import type { Env } from "./types.js";
 import { problem } from "./http.js";
@@ -15,23 +15,29 @@ async function hydrate(env: Env): Promise<QuadStore> {
   // Fingerprint = build id + register count: registers can be added to the
   // same build id after the initial ingest (tenant onboarding), and a
   // build-id-only cache would serve a store missing the new registers.
-  const regs = await env.DB.prepare("SELECT id FROM registers").all() as { results: { id: string }[] };
+  const regs = await env.DB.prepare("SELECT id, uri_base FROM registers").all() as { results: { id: string; uri_base: string | null }[] };
   const fingerprint = `${build.value}:${regs.results.length}`;
   if (cache && cache.buildId === fingerprint) return cache.store;
 
   const store = new QuadStore();
-  for (const { id } of regs.results) {
+  for (const { id, uri_base } of regs.results) {
     const obj = await env.ARTIFACTS.get(`builds/${build.value}/${id}/${id}.jsonld`);
     if (!obj) continue;
+    // Each register lands in its own named graph — the register's canonical
+    // dataset URI, the namespace prefix its entry IRIs share — so GRAPH and
+    // FROM NAMED scope to a register. Without a dataset clause the store's
+    // default view is the union of the named graphs, so unscoped queries are
+    // unchanged.
+    const graph = uri_base ? iri(`${uri_base}/dataset/${id}`) : undefined;
     // Node by node: the lossless aggregates are up to 20 MB each, and one
     // JSON.parse of that document is a larger object graph than the whole
     // compressed store (the old whole-document parse + the old store layout
     // together exceeded the Worker's memory: error 1102 on every query).
     const text = await obj.text();
     const { streamed } = forEachGraphNode(text, (node, context) => {
-      readJsonldIntoStore({ "@context": context ?? {}, "@graph": [node] } as Parameters<typeof readJsonldIntoStore>[0], store);
+      readJsonldIntoStore({ "@context": context ?? {}, "@graph": [node] } as Parameters<typeof readJsonldIntoStore>[0], store, graph);
     });
-    if (!streamed) readJsonldIntoStore(JSON.parse(text), store);
+    if (!streamed) readJsonldIntoStore(JSON.parse(text), store, graph);
   }
   cache = { buildId: fingerprint, store };
   return store;
