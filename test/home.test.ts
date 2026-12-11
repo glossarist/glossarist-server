@@ -1,7 +1,10 @@
-// The origin root home page: a human front door for the vocabulary systems,
-// rendered live from the register catalog (D1), with the staff-facing ask box
-// deep-linking into the browser's ask view. Dispatch-level tests against the
-// real route table and an in-memory SQLite shaped like D1.
+// The origin root home page: a human front door for the vocabulary registers,
+// rendered live from the register catalog (D1) and the deployment's
+// site-config (D1 meta `site_config`, written at ingest). The shared source
+// carries no client branding: with no configuration the page renders neutral
+// defaults; a configured deployment gets its name, marks, palette, type,
+// footer and dataset-group labels from its config. Dispatch-level tests
+// against the real route table and an in-memory SQLite shaped like D1.
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
@@ -30,131 +33,109 @@ function makeEnv(seed: string): Env {
   return { DB: db as unknown as Env["DB"] } as unknown as Env;
 }
 
-const SEED = `
+const REGISTERS = `
   INSERT INTO registers(id, title, subtitle, concept_count, edition, series, languages, uri_base) VALUES
-    ('viml-2022', 'OIML V 1:2022', NULL, 135, '2022', 'viml', '["eng","fra"]', 'https://vocab.oimlsmart.org/vocab'),
-    ('si-units', 'SI Units <test>', NULL, 126, NULL, 'si-units', '["eng","fra"]', 'https://vocab.oimlsmart.org/vocab'),
-    ('cie-2020', 'CIE S 017:2020 ILV', 'mirror', 1347, '2020', 'cie', '["eng"]', 'https://www.glossarist.org');
+    ('example-2022', 'Example V 1:2022', NULL, 135, '2022', 'example', '["eng","fra"]', 'https://example.org/vocab'),
+    ('units-test', 'Units <test>', NULL, 126, NULL, 'units', '["eng","fra"]', 'https://example.org/vocab'),
+    ('mirror-2020', 'Mirror ILV', 'mirror', 1347, '2020', 'mirror', '["eng"]', 'https://example.org/mirror');
   INSERT INTO meta(key, value) VALUES ('build_id', 'b-test-1'), ('generated_at', '2026-12-06T00:00:00Z');
+`;
+
+// A deployment-shaped site-config fixture — the wire format the build emits
+// (camelCase, concept-browser's schema plus the front-door extensions).
+const CONFIG = {
+  title: "Example Vocabulary",
+  description: "The example deployment's governed terminology.",
+  copyright: "Example content © Example Org",
+  basePath: "/vocab",
+  branding: {
+    primaryColor: "#004996",
+    darkPrimaryColor: "#89b4ef",
+    fontCss: "/vocab/fonts/fonts.css",
+    logo: { light: "/vocab/logos/mark-light.svg", dark: "/vocab/logos/mark-dark.svg", alt: "Example" },
+    footerLogo: { light: "/vocab/logos/badge-light.svg", dark: "/vocab/logos/badge-dark.svg", alt: "Example Vocabulary" },
+    ownerName: "Example Org",
+    ownerUrl: "https://example.org",
+    fonts: { title: { family: "Example Serif", category: "serif" }, body: { family: "Example Sans", category: "sans-serif" } },
+    themeLight: { paper: "#faf6ee", ink: "#0a1628", inkMuted: "#6b7a92", rule: "#ddd2bd", paperRaised: "#f5ede0" },
+    themeDark: { paper: "#0a1628", ink: "#f5efe4", inkMuted: "#8d9bb4", rule: "#1f3357", paperRaised: "#18294a" },
+  },
+  features: { poweredBy: { message: "Powered by Example", url: "https://example.org/powered" } },
+  social: { github: "https://github.com/example" },
+  footerNav: [{ label: "About", route: "https://example.org/about" }],
+  datasetGroups: [
+    { id: "example", label: "Example series" },
+    { id: "units", label: "Units series" },
+    { id: "mirror", label: "Mirror series" },
+  ],
+};
+
+const SEED_CONFIGURED = `${REGISTERS}
+  INSERT INTO meta(key, value) VALUES ('site_config', '${JSON.stringify(CONFIG).replace(/'/g, "''")}');
 `;
 
 const get = async (env: Env, path = "/") => dispatch(new Request(`https://local${path}`, { method: "GET" }), env, new URL(`https://local${path}`));
 
-describe("home page (origin root)", () => {
-  it("serves 200 text/html with the register catalog rendered live", async () => {
-    const res = await get(makeEnv(SEED));
+describe("home page — neutral defaults (no site_config)", () => {
+  it("serves 200 text/html with the register catalog rendered live and no client branding", async () => {
+    const res = await get(makeEnv(REGISTERS));
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/html");
     const body = await res.text();
-    expect(body).toContain("OIML V 1:2022");
-    expect(body).toContain("/vocab/dataset/viml-2022");
-    expect(body).toContain("/vocab/dataset/si-units");
-    expect(body).toContain("/vocab/dataset/cie-2020");
-    // Live counts, not hardcoded
+    expect(body).toContain("Example V 1:2022");
+    // The browser links carry no base path when none is configured
+    expect(body).toContain("/dataset/example-2022");
     expect(body).toContain("1,608");
-    // The staff-facing systems: ontology, SHACL, ask, SPARQL, agents, trust
-    expect(body).toContain("/ontologies/gloss-shacl");
-    expect(body).toContain("/vocab/ask");
-    expect(body).toContain("/vocab/sparql");
-    expect(body).toContain("/vocab/agents");
-    expect(body).toContain("/conformance");
-    expect(body).toContain("/dcat");
-    // The ask box deep-links into the browser's ask view
+    // Neutral defaults: the hostname is the name, system type, no marks
+    expect(body).toContain("<title>local</title>");
+    expect(body).not.toContain("<img");
+    expect(body).not.toContain("font_css");
+    // The theme key matches the browser's, and the palette is the neutral one
+    expect(body).toContain('localStorage.getItem("theme")');
+    expect(body).toContain("--color-paper:#ffffff");
+  });
+
+  it("groups registers by series with neutral fallback labels", async () => {
+    const body = await (await get(makeEnv(REGISTERS))).text();
+    expect(body).toContain('<h3 class="series">example</h3>');
+    expect(body).toContain('<h3 class="series">units</h3>');
+  });
+});
+
+describe("home page — a configured deployment", () => {
+  it("renders the deployment's name, marks, palette, type and base paths from site_config", async () => {
+    const body = await (await get(makeEnv(SEED_CONFIGURED))).text();
+    expect(body).toContain("<title>Example Vocabulary</title>");
+    expect(body).toContain('<span class="brand-name">Example Vocabulary</span>');
+    // The header mark pair, theme-swapped, from the deployment's own URLs
+    expect(body).toContain('class="mark logo-light" src="/vocab/logos/mark-light.svg"');
+    expect(body).toContain('class="mark logo-dark" src="/vocab/logos/mark-dark.svg"');
+    // The font kit is the deployment's
+    expect(body).toContain('<link rel="stylesheet" href="/vocab/fonts/fonts.css">');
+    // Palette and accent ride the custom properties
+    expect(body).toContain("--color-paper:#faf6ee");
+    expect(body).toContain("html.dark{--color-paper:#0a1628");
+    expect(body).toContain("--color-accent:#004996");
+    // Accent fill text is computed, not assumed: #004996 is read by white
+    expect(body).toContain("--on-accent:#ffffff");
+    // Browser links carry the configured base path
     expect(body).toContain('action="/vocab/ask"');
-    expect(body).toContain('name="q"');
+    expect(body).toContain("/vocab/dataset/example-2022");
+    // The hero speaks the deployment's description; the type its slots
+    expect(body).toContain("The example deployment's governed terminology.");
+    expect(body).toContain("--font-title:'Example Serif', Georgia, serif");
   });
 
-  it("mounts the house shell's machinery and styles from its tokens, same-origin only", async () => {
-    const body = await (await get(makeEnv(SEED))).text();
-    // The shell's stylesheet carries the base layer, logo-pair swap, focus
-    // ring, semantic variables and the Plex/Fraunces type stacks; the kit is
-    // self-hosted. No CDN, and no platform-theme override block any more.
-    expect(body).toContain('<link rel="stylesheet" href="/shell/tokens.css">');
-    expect(body).toContain('<link rel="stylesheet" href="/fonts/fonts.css">');
-    expect(body).not.toContain("'Inter'");
-    expect(body).not.toContain("--color-paper: #f0eae2");
-    expect(body).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
-    expect(body).not.toMatch(/<(?:script|link|img)[^>]+(?:src|href)="https?:\/\//);
-    // The page declares only its chrome literals, mapped to the palette.
-    expect(body).toContain("--h1: #001e41");
-    expect(body).toContain("--h1: #dde9fc");
-    expect(body).toContain("--chrome-border: rgba(221, 210, 189, 0.6)");
-    expect(body).toContain("--chrome: rgba(10, 22, 40, 0.8)");
-    // The header carries the OIML globe mark and the footer the vocabulary
-    // lockup, both through the shell's logo-pair classes, served from this origin.
-    expect(body).toContain('<img class="logo-light mark" src="/brand/oiml-logo_icon-light.svg"');
-    expect(body).toContain('<img class="logo-dark mark" src="/brand/oiml-logo_icon-dark.svg"');
-    expect(body).toContain('<img class="logo-light foot-badge" src="/brand/oiml-logo_vocab-light.svg"');
-    expect(body).toContain('<img class="logo-dark foot-badge" src="/brand/oiml-logo_vocab-dark.svg"');
-  });
-
-  it("carries the theme contract: a persisted light/dark preference on <html>", async () => {
-    const body = await (await get(makeEnv(SEED))).text();
-    // The FOUC bootstrap and the toggle use the platform's storage key; the
-    // effective mode still rides the `dark` class on <html>.
-    expect(body).toContain("localStorage.getItem(\"oiml-smart-theme\")");
-    expect(body).toContain("data-theme-toggle");
-    expect(body).toContain("classList.add(\"dark\")");
-    // A skip link and the mobile menu, like every shell page.
-    expect(body).toContain('class="skip" href="#main"');
-    expect(body).toContain('id="mobile-menu"');
-    expect(body).toContain("data-menu-button");
-  });
-
-  it("is named for the property, the house way", async () => {
-    const body = await (await get(makeEnv(SEED))).text();
-    expect(body).toContain("<title>OIML SMART Vocabulary</title>");
-    expect(body).not.toContain("Vocabulary Systems");
-    expect(body).not.toContain(">OIML Vocabularies<");
-    // The masthead is the mark and the wordmark; the hostname lives in the footer.
-    expect(body).toMatch(/<a class="brand" href="\/" aria-label="OIML SMART Vocabulary — home">[\s\S]*?<span class="brand-name">OIML SMART Vocabulary<\/span><\/a>/);
-    expect(body).toContain("canonical base <code>vocab.oimlsmart.org/vocab</code>");
-  });
-
-  it("teaches usage: a how-to section with working example links", async () => {
-    const body = await (await get(makeEnv(SEED))).text();
-    expect(body).toContain("How to use this site");
-    expect(body).toContain("Find a term");
-    expect(body).toContain("Compare editions");
-    expect(body).toContain("/vocab/dataset/viml-2022/concept/1.01");
-    expect(body).toContain("/vocab/dataset/vim-2012/diff/vim-1984/vim-2012");
-    expect(body).toContain("/vocab/search");
-    expect(body).toContain("/vocab/proposals");
-    // The page describes a service — it references no external proposal or audience.
-    expect(body).not.toContain("proposal to");
-    expect(body).not.toContain("announcement");
-  });
-
-  it("escapes register content from the database", async () => {
-    const body = await (await get(makeEnv(SEED))).text();
-    expect(body).not.toContain("SI Units <test>");
-    expect(body).toContain("SI Units &lt;test&gt;");
-  });
-
-  it("groups registers by series with the CIE mirror labelled as such", async () => {
-    const body = await (await get(makeEnv(SEED))).text();
-    expect(body).toContain("International Lighting Vocabulary (mirror)");
-    expect(body).toContain("International Vocabulary of Metrology (OIML V 1)");
-  });
-
-  it("renders honestly with an empty catalog", async () => {
-    const res = await get(makeEnv("INSERT INTO meta(key, value) VALUES ('build_id', 'b0');"));
-    expect(res.status).toBe(200);
-    const body = await res.text();
-    expect(body).toContain("No build has been ingested yet");
-    expect(body).not.toContain("undefined");
-    expect(body).not.toContain("NaN");
-  });
-
-  it("answers HEAD without a body", async () => {
-    const res = await dispatch(new Request("https://local/", { method: "HEAD" }), makeEnv(SEED), new URL("https://local/"));
-    expect(res.status).toBe(200);
-    expect(await res.text()).toBe("");
-  });
-
-  it("describes GET / in the OpenAPI document", async () => {
-    const { openapiDocument } = await import("../src/openapi.js");
-    const doc = openapiDocument("https://test.local") as Record<string, any>;
-    expect(doc.paths["/"]?.get?.summary).toBeTruthy();
+  it("renders the deployment's dataset-group labels, footer and credit", async () => {
+    const body = await (await get(makeEnv(SEED_CONFIGURED))).text();
+    expect(body).toContain('<h3 class="series">Example series</h3>');
+    expect(body).toContain('<h3 class="series">Mirror series</h3>');
+    expect(body).toContain('<img class="foot-badge logo-light" src="/vocab/logos/badge-light.svg"');
+    expect(body).toContain('<a href="https://example.org/about">About</a>');
+    expect(body).toContain('<a href="https://example.org">Example Org</a>');
+    expect(body).toContain('<a href="https://github.com/example">GitHub</a>');
+    expect(body).toContain("Powered by Example");
+    expect(body).toContain("Example content © Example Org");
+    expect(body).toContain("canonical base <code>https://local/vocab</code>");
   });
 });

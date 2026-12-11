@@ -45,3 +45,19 @@
   vocabulary repository's `fonts/`), and the page declares only its
   chrome literals (`--chrome`, `--h1`, `--accent-text`, `--hover-wash`),
   mapped to the palette. "Use the site-shell style fully" is now literal.
+- Amendment (2026-12-11, config-driven): the front door renders from the
+  deployment's site-config (D1 meta `site_config`, written at ingest from
+  the build's `site-config.json`) with strictly neutral defaults. The
+  shared source carries no client branding: the OIML marks, font kit,
+  shell tokens, house name, footer links, copyright and the
+  `oiml-smart-theme` storage key are gone from the repository; the
+  deployment supplies title, description, logo and footer-logo pairs,
+  accent colors, font slots and kit, surface palette, footer navigation,
+  owner/social links, vendor credit, copyright, base path and
+  dataset-group labels through the same channels `concept-browser`
+  accepts (plus `branding.font_css`, `branding.theme_light`,
+  `branding.theme_dark`). The theme storage key is `theme`, matching the
+  browser. Accent-fill text color is computed from measured contrast, not
+  assumed. Unconfigured deployments render the request hostname as the
+  name over a grayscale palette. ADR rationale unchanged: live rendering,
+  no site-build coupling.
