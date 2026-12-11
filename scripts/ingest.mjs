@@ -5,7 +5,7 @@
 //        [--local] [--class <id>] [--enable-class <id>]
 // Without --push: dry run (counts only). R2/D1 writes go through wrangler.
 import { readFileSync, existsSync, readdirSync, statSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
-import { join, basename, resolve } from "node:path";
+import { join, basename, resolve, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
 import { normalizeDesignation } from "../src/normalize-designation.ts";
 import { extractConceptSources } from "../src/concept-sources.ts";
@@ -292,6 +292,21 @@ if (SITE) {
 }
 statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('generated_at', ${sql(new Date().toISOString())});`);
 statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('registers', ${sql(JSON.stringify(entries))});`);
+// The deployment's site-config rides the build (public/site-config.json next to
+// dist/data). The root front door renders from it — its brand, palette, type,
+// footer and dataset-group labels are deployment data, never server source.
+const siteConfigPath = resolve(dirname(DATA), "site-config.json");
+if (existsSync(siteConfigPath)) {
+  try {
+    JSON.parse(readFileSync(siteConfigPath, "utf8")); // validity gate before it reaches D1
+    statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('site_config', ${sql(readFileSync(siteConfigPath, "utf8"))});`);
+    console.log(`site config: ${siteConfigPath} → meta.site_config`);
+  } catch (e) {
+    console.error(`site config INVALID, skipping: ${e.message}`);
+  }
+} else {
+  console.log("site config: none next to the data dir — the front door renders neutral defaults");
+}
 // lineage coverage: the ratio over EVERYTHING in the database, evaluated at
 // write time — a per-run ratio (this run's edges / this run's concepts) went
 // stale the moment a second tenant was ingested (vim-only run: 0.08 while cie
