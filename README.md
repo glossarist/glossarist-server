@@ -9,6 +9,22 @@ The dynamic server of the Glossarist suite — Cloudflare Workers deployment ser
 
 Plan: `GLOSSARIST-SERVER-PLAN.md` (workspace). First tenant: OIML vocabularies (oimlsmart/vocab).
 
+## The origin root (front door)
+
+`/` renders a deployment-branded front page from the register catalog and the
+deployment's **site-config** (D1 meta `site_config`, written at ingest from the
+build's `site-config.json` — the same file concept-browser accepts). The shared
+source carries no client branding: unconfigured deployments get neutral defaults
+(the request hostname as the name, system type, a grayscale palette, no marks).
+The consumed keys are documented at the top of `src/home.ts`; see ADR 0006.
+
+Loading a client's datasets is one command: build the client site, then
+`node scripts/ingest.mjs --data <client>/dist/data --build-id <id> --push
+--r2-via <worker-url>` — it uploads the site tree and register aggregates to
+R2, populates D1 (including the site-config for the front door), and flips the
+KV serving switch last. Per-client Cloudflare configuration is a wrangler
+config (bindings) plus secrets; the staging topology below shows the pattern.
+
 ## Staging environment
 
 A second worker, `glossarist-server-staging`, deployed from the same source via
