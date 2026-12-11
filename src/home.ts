@@ -47,7 +47,7 @@ interface SiteConfigLike {
     fonts?: { title?: FontSlotLike; heading?: FontSlotLike; body?: FontSlotLike; mono?: FontSlotLike };
     themeLight?: ThemeVars; themeDark?: ThemeVars;
   };
-  features?: { poweredBy?: { message?: string; url?: string } };
+  features?: { poweredBy?: { message?: string; title?: string; url?: string } };
   social?: { github?: string };
   footerNav?: { label?: string; route?: string }[];
   datasetGroups?: { id?: string; label?: string; kind?: string }[];
@@ -189,8 +189,9 @@ function footer(cfg: SiteConfigLike, meta: Record<string, string>, origin: strin
   if (b.ownerName && b.ownerUrl) links.push(`<a href="${esc(b.ownerUrl)}">${esc(b.ownerName)}</a>`);
   if (cfg.social?.github) links.push(`<a href="${esc(cfg.social.github)}">GitHub</a>`);
   const credit = cfg.features?.poweredBy;
-  const note = credit?.message
-    ? `<span class="foot-note">${credit.url ? `<a href="${esc(credit.url)}">${esc(credit.message)}</a>` : esc(credit.message)}</span>`
+  const creditText = credit?.message ?? credit?.title;
+  const note = creditText
+    ? `<span class="foot-note">${credit.url ? `<a href="${esc(credit.url)}">${esc(creditText)}</a>` : esc(creditText)}</span>`
     : "";
   const fineParts = [
     cfg.copyright ? esc(cfg.copyright) : null,
