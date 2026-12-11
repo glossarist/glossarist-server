@@ -12,6 +12,7 @@
 //   branding.footer_logo {light, dark, alt}   — footer badge pair
 //   branding.primary_color, dark_primary_color — accent (dark theme too)
 //   branding.fonts {title, heading, body, mono} — {family, category}
+//   branding.base_path                      — the mount segment the browser is served under
 //   branding.font_css                        — the deployment's font kit stylesheet
 //   branding.owner_name, owner_url           — footer owner link
 //   branding.theme_light / theme_dark        — {paper, paper_soft, paper_raised,
@@ -44,6 +45,8 @@ interface SiteConfigLike {
     primaryColor?: string; darkPrimaryColor?: string;
     logo?: LogoConfigLike; footerLogo?: LogoConfigLike;
     ownerName?: string; ownerUrl?: string; fontCss?: string;
+    /** The mount segment the browser is served under (front-door extension). */
+    basePath?: string;
     fonts?: { title?: FontSlotLike; heading?: FontSlotLike; body?: FontSlotLike; mono?: FontSlotLike };
     themeLight?: ThemeVars; themeDark?: ThemeVars;
   };
@@ -265,7 +268,7 @@ html.dark{${vars(D)}--color-accent:${accentDark};--on-accent:${onAccent(accentDa
 
 function renderHome(rows: RegisterRow[], meta: Record<string, string>, origin: string, hostname: string): string {
   const cfg = parseConfig(meta);
-  const base = (cfg.basePath ?? "").replace(/\/+$/, "");
+  const base = (cfg.branding?.basePath ?? cfg.basePath ?? "").replace(/\/+$/, "");
   const registers = rows.length;
   const concepts = rows.reduce((n, r) => n + (r.concept_count ?? 0), 0);
   const name = cfg.title || hostname;
