@@ -295,8 +295,10 @@ statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('registers', ${
 // The deployment's site-config rides the build (public/site-config.json next to
 // dist/data). The root front door renders from it — its brand, palette, type,
 // footer and dataset-group labels are deployment data, never server source.
+// Only the deployment's own run writes it: tenant carries run with
+// --no-switch and must not overwrite the front door's configuration.
 const siteConfigPath = resolve(dirname(DATA), "site-config.json");
-if (existsSync(siteConfigPath)) {
+if (!NO_SWITCH && existsSync(siteConfigPath)) {
   try {
     JSON.parse(readFileSync(siteConfigPath, "utf8")); // validity gate before it reaches D1
     statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('site_config', ${sql(readFileSync(siteConfigPath, "utf8"))});`);
@@ -305,7 +307,9 @@ if (existsSync(siteConfigPath)) {
     console.error(`site config INVALID, skipping: ${e.message}`);
   }
 } else {
-  console.log("site config: none next to the data dir — the front door renders neutral defaults");
+  console.log(NO_SWITCH
+    ? "site config: not written (--no-switch tenant carry keeps the deployment's configuration)"
+    : "site config: none next to the data dir — the front door renders neutral defaults");
 }
 // lineage coverage: the ratio over EVERYTHING in the database, evaluated at
 // write time — a per-run ratio (this run's edges / this run's concepts) went
