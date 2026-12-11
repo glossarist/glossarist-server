@@ -1,4 +1,4 @@
-// The origin root: a human front door for the vocabulary systems, rendered
+// The origin root: a human front door for the vocabulary registers, rendered
 // live from the register catalog. The browser build is compiled under
 // /vocab/, and the root also hosts the machine surfaces (/v1, /sparql, /mcp,
 // /ontologies, /dcat, …) — so the front door is this page, not a redirect
@@ -8,6 +8,8 @@ import type { Env } from "./types.js";
 const LANG_NAMES: Record<string, string> = {
   eng: "English", fra: "French", deu: "German", spa: "Spanish", pol: "Polish",
 };
+// BCP 47 spellings of the registers' language codes, for lang attributes.
+const LANG_TAGS: Record<string, string> = { eng: "en", fra: "fr", deu: "de", spa: "es", pol: "pl" };
 
 const SERIES_ORDER = ["viml", "vim", "oiml-complete", "si-quantities", "si-units", "si-reference", "cie"];
 const SERIES_LABEL: Record<string, string> = {
@@ -20,10 +22,18 @@ const SERIES_LABEL: Record<string, string> = {
   cie: "CIE S 017 — International Lighting Vocabulary (mirror)",
 };
 
+// The entry the front door shows beside the question box: the current
+// edition's first concept. Which entry to show is an editorial choice; its
+// text is always read from the register.
+const HERO_REGISTER = "viml-2022";
+const HERO_UUID = "1.01";
+
 interface RegisterRow {
   id: string; title: string | null; subtitle: string | null;
   concept_count: number | null; edition: string | null; series: string | null; languages: string | null;
 }
+
+interface EntryRow { lang: string; designation: string; status: string | null; definition: string | null }
 
 function esc(v: unknown): string {
   return String(v ?? "")
@@ -62,7 +72,23 @@ const CARD = (title: string, body: string, links: [string, string][], note?: str
     ${note ? `<p class="note">${note}</p>` : ""}
   </article>`;
 
-function renderHome(rows: RegisterRow[], meta: Record<string, string>): string {
+function entryCard(entry: EntryRow[], registerTitle: string | null): string {
+  const shown = entry.filter((e) => e.designation).slice(0, 4);
+  if (shown.length === 0) return "";
+  const status = shown.map((e) => e.status).find(Boolean) ?? "unknown";
+  const blocks = shown.map((e) => {
+    const tag = LANG_TAGS[e.lang] ?? e.lang;
+    const def = e.definition ? `<p class="entry-def" lang="${esc(tag)}">${esc(e.definition)}</p>` : "";
+    return `<div class="entry-lang"><p class="entry-term" lang="${esc(tag)}">${esc(e.designation)}</p>${def}</div>`;
+  }).join("");
+  return `<aside class="entry" aria-label="An entry from the register">
+    <p class="entry-meta"><span>${esc(registerTitle ?? HERO_REGISTER)} · ${esc(HERO_UUID)}</span><span class="status">${esc(status)}</span></p>
+    ${blocks}
+    <a class="entry-link" href="/vocab/dataset/${esc(HERO_REGISTER)}/concept/${esc(HERO_UUID)}">Open this entry</a>
+  </aside>`;
+}
+
+function renderHome(rows: RegisterRow[], meta: Record<string, string>, entry: EntryRow[]): string {
   const registers = rows.length;
   const concepts = rows.reduce((n, r) => n + (r.concept_count ?? 0), 0);
   const langs = new Set<string>();
@@ -76,7 +102,7 @@ function renderHome(rows: RegisterRow[], meta: Record<string, string>): string {
   ];
   const groups = seriesKeys.map((s) => {
     const label = SERIES_LABEL[s] ?? (s || "Other registers");
-    return `<h3>${esc(label)}</h3><ul class="regs">${rows.filter((r) => (r.series ?? "") === s).map(registerRow).join("")}</ul>`;
+    return `<h3 class="series">${esc(label)}</h3><ul class="regs">${rows.filter((r) => (r.series ?? "") === s).map(registerRow).join("")}</ul>`;
   }).join("");
 
   return `<!doctype html>
@@ -85,138 +111,178 @@ function renderHome(rows: RegisterRow[], meta: Record<string, string>): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="How to use the OIML vocabularies: ${registers} registers and ${num(concepts)} concepts — browse, search, ask questions, compare editions, download data, and connect software through the API, SPARQL or MCP.">
-<title>OIML Vocabulary Systems — vocab.oimlsmart.org</title>
+<title>OIML Vocabularies — International Vocabularies of Metrology</title>
 <!-- The OIML SMART type stack (IBM Plex Sans, IBM Plex Mono, Fraunces), served same-origin
      from the /vocab/ site mount; the front door and the browser share one kit. -->
 <link rel="stylesheet" href="/vocab/fonts/fonts.css">
 <style>
-  /* OIML SMART tokens, the same values the /vocab/ build applies: Brand Blue as the
-     light accent and Sky Blue as the dark one, paper and ink from the design tokens.
+  /* The /vocab/ browser's own surfaces and inks, so the front door and the browser
+     read as one site: Brand Blue as the light accent and Sky Blue as the dark one.
      --on-accent is the text color that clears WCAG AA on the accent in each theme. */
   :root {
-    --bg: #faf6ee; --ink: #0a1628; --muted: #5c6577; --line: #ddd2bd;
-    --accent: #004996; --accent-soft: rgba(0, 73, 150, 0.08); --on-accent: #ffffff;
-    --card: #ffffff; --chip: #f5ede0;
+    --surface: #faf9f6; --raised: #ffffff; --ink: #1a1b2e; --ink-soft: #484a6e; --muted: #5c6880;
+    --rule: #dddde6; --accent: #004996; --accent-hover: #003a78;
+    --accent-soft: rgba(0, 73, 150, 0.08); --on-accent: #ffffff;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #0a1628; --ink: #f5efe4; --muted: #8d9bb4; --line: #1f3357;
-      --accent: #61b4ff; --accent-soft: rgba(97, 180, 255, 0.12); --on-accent: #001e41;
-      --card: #13233d; --chip: #18294a; }
+    :root {
+      --surface: #0f1020; --raised: #1e1f34; --ink: #dddde6; --ink-soft: #b8b9cc; --muted: #8d9bb4;
+      --rule: #2c2e4a; --accent: #61b4ff; --accent-hover: #8dcbff;
+      --accent-soft: rgba(97, 180, 255, 0.14); --on-accent: #001e41;
+    }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink);
-    font: 16px/1.6 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--surface); color: var(--ink);
+    font: 400 16px/1.6 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
   code { font-family: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace; font-size: 0.92em; }
+  h1, h2 { font-family: 'Fraunces', Georgia, "Times New Roman", serif; font-weight: 400; }
+  h1 { font-size: 44px; line-height: 1.1; letter-spacing: -1.1px; margin: 0 0 10px; }
+  h2 { font-size: 28px; line-height: 1.2; letter-spacing: -0.4px; margin: 0 0 16px; }
+  h3 { font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 16px; font-weight: 600; line-height: 1.35; margin: 0 0 6px; }
   a { color: var(--accent); }
-  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
-  header.bar { border-bottom: 1px solid var(--line); background: var(--card); }
-  .bar-in { display: flex; align-items: center; gap: 20px; padding: 14px 0; flex-wrap: wrap; }
-  .brand { font-weight: 700; text-decoration: none; color: var(--ink); display: flex; align-items: center; gap: 10px; }
-  .brand .mark { height: 30px; width: auto; display: block; flex-shrink: 0; }
-  .brand .mark-dark { display: none; }
-  @media (prefers-color-scheme: dark) { .brand .mark-light { display: none; } .brand .mark-dark { display: block; } }
-  .brand small { color: var(--muted); font-weight: 400; }
-  nav { margin-left: auto; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
-  nav a { text-decoration: none; color: var(--muted); }
-  nav a:hover { color: var(--ink); }
-  nav a.cta { background: var(--accent); color: #fff; padding: 7px 14px; border-radius: 6px; font-weight: 600; }
-  nav a.cta { color: var(--on-accent); }
-  h1, h2, h3 { font-family: 'Fraunces', Georgia, "Times New Roman", serif; line-height: 1.25; }
-  h1 { font-size: 2.1rem; margin: 0 0 12px; }
-  h2 { font-size: 1.45rem; margin: 0 0 10px; }
-  h3 { font-size: 1.02rem; margin: 26px 0 8px; }
-  .hero { padding: 56px 0 8px; }
-  .hero p.lead { font-size: 1.08rem; color: var(--muted); max-width: 46em; margin: 0 0 20px; }
-  .stats { display: flex; gap: 12px; flex-wrap: wrap; margin: 18px 0 10px; }
-  .stat { background: var(--chip); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; }
-  .stat b { display: block; font-size: 1.25rem; }
-  .stat span { color: var(--muted); font-size: 0.82rem; }
-  .buttons { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
-  .buttons a { text-decoration: none; font-weight: 600; padding: 10px 18px; border-radius: 7px; }
-  .buttons a.primary { background: var(--accent); color: var(--on-accent); }
-  .buttons a.ghost { border: 1px solid var(--line); color: var(--ink); }
-  .askbox { max-width: 640px; margin-top: 22px; }
-  .askbox label { display: block; font-weight: 600; margin-bottom: 8px; }
+  a, button { transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease; }
+  @media (prefers-reduced-motion: reduce) { a, button { transition: none; } }
+  a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  .skip { position: absolute; left: -999px; top: 8px; z-index: 10; background: var(--raised); color: var(--accent); padding: 8px 14px; border-radius: 6px; }
+  .skip:focus { left: 8px; }
+
+  header.bar { border-bottom: 1px solid var(--rule); background: var(--raised); }
+  .bar-in { display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 16px 0; flex-wrap: wrap; }
+  .brand { display: inline-flex; align-items: center; gap: 16px; text-decoration: none; color: var(--ink); font-size: 16px; line-height: 1.2; }
+  .brand .mark { display: block; width: 32px; height: 32px; }
+  nav { margin-left: auto; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; font-size: 15px; }
+  nav a { text-decoration: none; color: var(--ink-soft); }
+  nav a:hover { color: var(--accent); }
+  nav a.cta { background: var(--accent); color: var(--on-accent); padding: 8px 14px; border-radius: 6px; font-weight: 600; }
+  nav a.cta:hover { background: var(--accent-hover); color: var(--on-accent); }
+
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 56px; align-items: start; padding: 56px 0 24px; }
+  .hero-main { min-width: 0; }
+  .tagline { font-family: 'Fraunces', Georgia, "Times New Roman", serif; font-size: 22px; line-height: 1.3; letter-spacing: -0.2px; color: var(--ink-soft); margin: 0 0 16px; }
+  .lead { font-size: 17px; line-height: 1.6; color: var(--muted); max-width: 40em; margin: 0 0 24px; }
+  .askbox { max-width: 620px; margin: 0; }
+  .askbox label { display: block; font-weight: 600; font-size: 15px; margin-bottom: 8px; }
   .askrow { display: flex; gap: 8px; }
-  .askrow input { flex: 1; padding: 11px 14px; border: 1px solid var(--line); border-radius: 7px;
-    background: var(--card); color: var(--ink); font: inherit; }
-  .askrow input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
-  .askrow button { padding: 11px 20px; border: none; border-radius: 7px; background: var(--accent);
+  .askrow input { flex: 1 1 180px; min-width: 0; padding: 11px 14px; border: 1px solid var(--rule); border-radius: 6px;
+    background: var(--raised); color: var(--ink); font: inherit; }
+  .askrow button { padding: 11px 20px; border: none; border-radius: 6px; background: var(--accent);
     color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; }
-  .askhint { color: var(--muted); font-size: 0.82rem; margin: 8px 0 0; }
-  section.block { padding: 34px 0 6px; }
-  ul.regs { list-style: none; margin: 0; padding: 0; }
-  ul.regs li { border-bottom: 1px solid var(--line); padding: 10px 2px; display: flex; gap: 8px 18px; flex-wrap: wrap; align-items: baseline; }
-  ul.regs li > a { font-weight: 600; text-decoration: none; }
-  ul.regs li > a:hover { text-decoration: underline; }
-  ul.regs .meta { color: var(--muted); font-size: 0.88rem; }
-  ul.regs .sub { color: var(--muted); font-size: 0.88rem; }
-  ul.regs .dlrow { margin-left: auto; font-size: 0.8rem; white-space: nowrap; }
-  ul.regs a.dl { margin-left: 8px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
-  .card h3 { margin: 0 0 6px; font-family: inherit; font-size: 1rem; }
-  .card p { margin: 0 0 8px; color: var(--muted); font-size: 0.92rem; }
-  .card p.links { margin: 0; }
-  .card a { margin-right: 12px; font-size: 0.9rem; }
-  .card .note { font-size: 0.82rem; }
-  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px;
-    counter-reset: step; }
-  .step { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px 14px; position: relative; }
-  .step h3 { margin: 0 0 6px; font-size: 1rem; font-family: inherit; }
-  .step h3::before { counter-increment: step; content: counter(step);
-    display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center;
-    margin-right: 8px; border-radius: 50%; background: var(--accent-soft); color: var(--accent);
-    font-size: 0.8rem; font-weight: 700; font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif; }
-  .step p { margin: 0 0 8px; color: var(--muted); font-size: 0.92rem; }
+  .askrow button:hover { background: var(--accent-hover); }
+  .askhint { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
+  .buttons { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+  .buttons a { text-decoration: none; font-weight: 600; font-size: 15px; padding: 10px 16px; border-radius: 6px; }
+  .buttons a.primary { background: var(--accent); color: var(--on-accent); }
+  .buttons a.primary:hover { background: var(--accent-hover); }
+  .buttons a.ghost { border: 1px solid var(--rule); background: var(--raised); color: var(--ink); }
+  .buttons a.ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .facts { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 20px 0 0; padding: 0;
+    color: var(--muted); font-size: 14.5px; }
+  .facts b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .entry { background: var(--raised); border: 1px solid var(--rule); border-radius: 8px; padding: 22px 24px 18px; min-width: 0; }
+  .entry-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 16px;
+    color: var(--muted); font: 500 12.5px/1.4 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace; }
+  .status { font: 600 12px/1 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif; color: var(--accent);
+    background: var(--accent-soft); border-radius: 999px; padding: 5px 10px; }
+  .entry-lang + .entry-lang { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--rule); }
+  .entry-term { font-family: 'Fraunces', Georgia, "Times New Roman", serif; font-size: 24px; line-height: 1.2; letter-spacing: -0.3px;
+    margin: 0 0 6px; overflow-wrap: anywhere; }
+  .entry-def { margin: 0 0 12px; font-size: 15px; line-height: 1.55; color: var(--muted); }
+  .entry-link { display: inline-block; margin-top: 2px; font-size: 14px; font-weight: 600; text-decoration: none; }
+  .entry-link:hover { text-decoration: underline; }
+
+  section.block { padding: 32px 0 8px; }
+  .howto { display: grid; grid-template-columns: repeat(auto-fit, minmax(232px, 1fr)); gap: 14px; }
+  .step { background: var(--raised); border: 1px solid var(--rule); border-radius: 8px; padding: 16px 18px 14px; min-width: 0; }
+  .step p { margin: 0 0 10px; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
   .step p.links { margin: 0; }
-  .step a { margin-right: 12px; }
-  footer { border-top: 1px solid var(--line); margin-top: 44px; padding: 26px 0 44px; color: var(--muted); font-size: 0.88rem; }
-  footer p { margin: 6px 0; }
+  .step a { margin-right: 12px; font-size: 14px; font-weight: 600; }
+  h3.series { margin: 22px 0 4px; }
+  ul.regs { list-style: none; margin: 0; padding: 0; }
+  ul.regs li { display: flex; gap: 6px 16px; flex-wrap: wrap; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+  ul.regs li > a { font-weight: 600; text-decoration: none; color: var(--ink); }
+  ul.regs li > a:hover { color: var(--accent); text-decoration: underline; }
+  ul.regs .meta { color: var(--muted); font-size: 14px; }
+  ul.regs .sub { color: var(--muted); font-size: 14px; }
+  ul.regs .dlrow { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+  ul.regs a.dl { font: 500 12px/1 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase;
+    color: var(--ink-soft); border: 1px solid var(--rule); border-radius: 4px; padding: 5px 7px; text-decoration: none; }
+  ul.regs a.dl:hover { color: var(--accent); border-color: var(--accent); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+  .card { background: var(--raised); border: 1px solid var(--rule); border-radius: 8px; padding: 16px 18px; min-width: 0; }
+  .card p { margin: 0 0 8px; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
+  .card p.links { margin: 0; }
+  .card a { margin-right: 12px; font-size: 14px; font-weight: 600; }
+  .card .note { font-size: 13.5px; }
+
+  footer { border-top: 1px solid var(--rule); margin-top: 48px; padding: 40px 0 56px; color: var(--muted); font-size: 14px; }
+  .foot-in { display: flex; gap: 48px; align-items: flex-start; flex-wrap: wrap; }
+  .foot-in .badge { display: block; width: 120px; height: 120px; flex-shrink: 0; }
+  .foot-in .foot-text { min-width: 0; flex: 1 1 320px; }
+  footer p { margin: 0 0 8px; }
+
+  @media (max-width: 979px) {
+    .hero { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 40px; }
+  }
+  @media (max-width: 639px) {
+    .wrap { padding: 0 18px; }
+    h1 { font-size: 34px; letter-spacing: -0.8px; }
+    h2 { font-size: 24px; }
+    nav { gap: 14px; }
+    .askrow { flex-wrap: wrap; }
+    .askrow button { flex: 1 1 100%; }
+  }
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <header class="bar"><div class="wrap bar-in">
-  <a class="brand" href="/">${MARK_LIGHT}${MARK_DARK}<span>OIML Vocabulary Systems <small>vocab.oimlsmart.org</small></span></a>
-  <nav>
+  <a class="brand" href="/">
+    <picture><source srcset="/brand/oiml-logo_globe-dark.svg" media="(prefers-color-scheme: dark)"><img class="mark" src="/brand/oiml-logo_globe-light.svg" alt="" width="32" height="32"></picture>
+    <span>OIML Vocabularies</span>
+  </a>
+  <nav aria-label="Page sections">
     <a href="#start">How to use</a>
     <a href="#registers">Registers</a>
     <a href="#tools">Tools</a>
-    <a href="https://www.oimlsmart.org/vocab/">Docs ↗</a>
+    <a href="https://www.oimlsmart.org/vocab/">Documentation ↗</a>
     <a class="cta" href="/vocab/">Open the browser</a>
   </nav>
 </div></header>
-<main class="wrap">
+<main id="main" class="wrap">
   <div class="hero">
-    <h1>The OIML vocabularies, as data</h1>
-    <p class="lead">Welcome. This is where OIML's vocabularies live: the VIML and VIM edition lineage, the
-    OIML Complete Vocabulary, SI quantities and units, and the CIE International Lighting Vocabulary.
-    Every concept has its own page, a stable IRI and downloadable data — and everything here can be
-    used by a person in a browser or by software through the API.</p>
-    <div class="stats">
-      <div class="stat"><b>${num(registers)}</b><span>registers</span></div>
-      <div class="stat"><b>${num(concepts)}</b><span>concepts</span></div>
-      <div class="stat"><b>${langs.size}</b><span>languages</span></div>
-      <div class="stat"><b>SHACL</b><span>validated releases</span></div>
-    </div>
-    <div class="buttons">
-      <a class="primary" href="/vocab/">Browse the vocabularies</a>
-      <a class="ghost" href="/vocab/search">Search concepts</a>
-    </div>
-    <form class="askbox" action="/vocab/ask" method="get">
-      <label for="q">Ask the vocabularies a question</label>
-      <div class="askrow">
-        <input id="q" name="q" type="search" placeholder="e.g. What is the difference between accuracy and precision?" autocomplete="off">
-        <button type="submit">Ask</button>
+    <div class="hero-main">
+      <h1>OIML Vocabularies</h1>
+      <p class="tagline">International Vocabularies of Metrology</p>
+      <p class="lead">The VIML and VIM edition lineage, the OIML Complete Vocabulary, the SI quantities and units,
+      and the CIE International Lighting Vocabulary — every concept with its own page, a stable identifier and
+      downloadable data, for use in a browser or from software.</p>
+      <form class="askbox" action="/vocab/ask" method="get">
+        <label for="q">Ask a question</label>
+        <div class="askrow">
+          <input id="q" name="q" type="search" placeholder="e.g. What is the difference between accuracy and precision?" autocomplete="off">
+          <button type="submit">Ask</button>
+        </div>
+        <p class="askhint">Answers are composed from the registers themselves and cite the concepts they used.</p>
+      </form>
+      <div class="buttons">
+        <a class="primary" href="/vocab/">Browse the vocabularies</a>
+        <a class="ghost" href="/vocab/search">Search concepts</a>
       </div>
-      <p class="askhint">Answers come from the registers themselves, with citations back to the concepts.</p>
-    </form>
+      <ul class="facts">
+        <li><b>${num(registers)}</b> registers</li>
+        <li><b>${num(concepts)}</b> concepts</li>
+        <li><b>${langs.size}</b> languages</li>
+      </ul>
+    </div>
+    ${entryCard(entry, rows.find((r) => r.id === HERO_REGISTER)?.title ?? null)}
   </div>
 
   <section class="block" id="start">
     <h2>How to use this site</h2>
-    <div class="steps">
+    <div class="howto">
       <div class="step"><h3>Find a term</h3>
         <p>Open Search and type a term in any of the site's languages — English, French, German,
         Polish, Spanish. Each result shows its register, its status and its definition.</p>
@@ -256,7 +322,7 @@ function renderHome(rows: RegisterRow[], meta: Record<string, string>): string {
   <section class="block" id="tools">
     <h2>Tools and services</h2>
     <div class="grid">
-      ${CARD("Browse", "The person-readable site: search, concept pages, edition lineage, diffs and groups across all registers.", [["/vocab/", "vocab.oimlsmart.org/vocab"], ["/vocab/learn", "Learn the model"]])}
+      ${CARD("Browse", "The person-readable site: search, concept pages, edition lineage, diffs and groups across all registers.", [["/vocab/", "Open the browser"], ["/vocab/learn", "Learn the model"]])}
       ${CARD("Ontology", "GLOSS — the shared upper vocabulary behind every register, published as OWL with a human viewer.", [["/vocab/ontology", "Ontology viewer"], ["/ontologies/gloss", "GLOSS OWL"]])}
       ${CARD("SHACL shapes", "The machine-checkable contract for releases: the published shapes every build is validated against.", [["/ontologies/gloss-shacl", "gloss-shacl (RDF)"]], "Validated in the build; failures block release.")}
       ${CARD("REST API", "Register catalogs, concepts, search and bulk exports, described by an OpenAPI 3.1 document.", [["/v1/registers", "/v1/registers"], ["/openapi.json", "openapi.json"]])}
@@ -269,30 +335,42 @@ function renderHome(rows: RegisterRow[], meta: Record<string, string>): string {
     </div>
   </section>
 </main>
-<footer><div class="wrap">
-  <p>Build ${esc(meta.build_id ?? "unknown")}${meta.generated_at ? `, generated ${esc(meta.generated_at)}` : ""} — site, data and API are one immutable build.</p>
-  <p>Vocabulary content © OIML/BIML; VIM/VIML vocabulary text © JCGM/BIPM/ISO as applicable; CIE content © CIE. Software: MIT.</p>
-  <p>Canonical base <code>vocab.oimlsmart.org/vocab</code> · docs at <a href="https://www.oimlsmart.org/vocab/">www.oimlsmart.org/vocab</a> · source at <a href="https://github.com/glossarist/glossarist-server">github.com/glossarist/glossarist-server</a></p>
+<footer><div class="wrap foot-in">
+  <picture><source srcset="/brand/oiml-logo_vocab-dark.svg" media="(prefers-color-scheme: dark)"><img class="badge" src="/brand/oiml-logo_vocab-light.svg" alt="OIML SMART Vocabulary" width="120" height="120"></picture>
+  <div class="foot-text">
+    <p>Build ${esc(meta.build_id ?? "unknown")}${meta.generated_at ? `, generated ${esc(meta.generated_at)}` : ""} — site, data and API are one immutable build.</p>
+    <p>Vocabulary content © OIML/BIML; VIM/VIML vocabulary text © JCGM/BIPM/ISO as applicable; CIE content © CIE. Software: MIT.</p>
+    <p>Canonical base <code>vocab.oimlsmart.org/vocab</code> · docs at <a href="https://www.oimlsmart.org/vocab/">www.oimlsmart.org/vocab</a> · source at <a href="https://github.com/glossarist/glossarist-server">github.com/glossarist/glossarist-server</a></p>
+  </div>
 </div></footer>
 </body>
 </html>`;
 }
 
-// The OIML SMART icon mark (designer artwork from oimlsmart/branding, current
-// generation), inlined so the front door needs no extra asset route. The pair
-// follows the color scheme; both are decorative beside the text brand.
-const MARK_LIGHT = `<svg class="mark mark-light" aria-hidden="true" focusable="false" id="uuid-cca49120-0576-4658-a032-0fd4bec21d2f" xmlns="http://www.w3.org/2000/svg" width="450" height="450" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 450 450"><defs><clipPath id="uuid-b1c5887f-5a1c-42e4-8092-8bb242c65afb"><path d="m56.41,55.11v334.94h334.94V55.11H56.41Zm293.54,225.67H94.44v-105.89h255.51v105.89Z" style="fill:none; stroke-width:0px;"/></clipPath><clipPath id="uuid-050de89d-865f-4001-ba75-de164d5fc7f4"><circle cx="221.41" cy="224.95" r="165" style="fill:none; stroke-width:0px;"/></clipPath></defs><g style="clip-path:url(#uuid-b1c5887f-5a1c-42e4-8092-8bb242c65afb);"><path d="m221.41,63.95c12.65,0,25.44,16.62,35.1,45.59,10.26,30.77,15.9,71.75,15.9,115.41s-5.65,84.64-15.9,115.41c-9.66,28.97-22.45,45.59-35.1,45.59s-25.44-16.62-35.1-45.59c-10.26-30.77-15.9-71.75-15.9-115.41s5.65-84.64,15.9-115.41c9.66-28.97,22.45-45.59,35.1-45.59m0-4c-30.38,0-55,73.87-55,165s24.62,165,55,165,55-73.87,55-165-24.62-165-55-165h0Z" style="fill:#004996; stroke-width:0px;"/><path d="m221.41,63.95c58.45,0,106,72.22,106,161s-47.55,161-106,161-106-72.22-106-161S162.97,63.95,221.41,63.95m0-4c-60.75,0-110,73.87-110,165s49.25,165,110,165,110-73.87,110-165-49.25-165-110-165h0Z" style="fill:#004996; stroke-width:0px;"/><path d="m221.41,63.95c43,0,83.44,16.75,113.84,47.16,30.41,30.41,47.16,70.84,47.16,113.84s-16.75,83.44-47.16,113.84c-30.41,30.41-70.84,47.16-113.84,47.16s-83.44-16.75-113.84-47.16c-30.41-30.41-47.16-70.84-47.16-113.84s16.75-83.44,47.16-113.84c30.41-30.41,70.84-47.16,113.84-47.16m0-4c-91.13,0-165,73.87-165,165s73.87,165,165,165,165-73.87,165-165S312.54,59.95,221.41,59.95h0Z" style="fill:#004996; stroke-width:0px;"/><line x1="221.41" y1="60.2" x2="221.41" y2="389.95" style="fill:none; stroke:#004996; stroke-linejoin:round; stroke-width:4px;"/><g style="clip-path:url(#uuid-050de89d-865f-4001-ba75-de164d5fc7f4);"><path d="m221.41,8.18c25.62,0,49.64,5.62,67.65,15.82,17.29,9.79,26.81,22.56,26.81,35.96s-9.52,26.16-26.81,35.96c-18,10.2-42.03,15.82-67.65,15.82s-49.64-5.62-67.65-15.82c-17.29-9.79-26.81-22.56-26.81-35.96s9.52-26.16,26.81-35.96c18-10.2,42.03-15.82,67.65-15.82m0-4c-54.38,0-98.45,24.97-98.45,55.77s44.08,55.77,98.45,55.77,98.45-24.97,98.45-55.77S275.79,4.18,221.41,4.18h0Z" style="fill:#004996; stroke-width:0px;"/><path d="m221.41,338.18c25.62,0,49.64,5.62,67.65,15.82,17.29,9.79,26.81,22.56,26.81,35.96s-9.52,26.16-26.81,35.96c-18,10.2-42.03,15.82-67.65,15.82s-49.64-5.62-67.65-15.82c-17.29-9.79-26.81-22.56-26.81-35.96s9.52-26.16,26.81-35.96c18-10.2,42.03-15.82,67.65-15.82m0-4c-54.38,0-98.45,24.97-98.45,55.77s44.08,55.77,98.45,55.77,98.45-24.97,98.45-55.77-44.08-55.77-98.45-55.77h0Z" style="fill:#004996; stroke-width:0px;"/></g></g><path d="m31.86,226.01c0-23.1,20.3-46.48,43.68-46.48s43.54,23.38,43.54,46.48c0,25.62-15.82,51.24-43.54,51.24s-43.68-25.62-43.68-51.24Zm66.64-14.84c0-5.04-.7-9.8-2.1-14-2.8-8.54-8.54-14.14-20.86-14.14s-18.48,5.6-21,14.14c-1.26,4.2-2.1,8.96-2.1,14v30.52c0,5.46.28,10.78,1.54,15.68,2.52,9.66,8.4,16.38,21.56,16.38s19.04-6.72,21.56-16.38c1.26-4.9,1.4-10.22,1.4-15.68v-30.52Z" style="stroke-width:0px;"/><path d="m175.75,271.65h13.86v3.5h-45.64v-3.5h13.86v-86.52h-13.86v-3.5h45.64v3.5h-13.86v86.52Z" style="stroke-width:0px;"/><path d="m308.19,271.65h13.86v3.5h-45.64v-3.5h13.86v-84.14h-.42l-28,87.64h-4.76l-27.86-87.64h-.28v84.14h13.58v3.5h-31.92v-3.5h13.86v-86.52h-13.86v-3.5h36.12l19.6,63.98,20.3-63.98h35.42v3.5h-13.86v86.52Z" style="stroke-width:0px;"/><path d="m340.67,275.15v-3.5h13.86v-86.52h-13.86v-3.5h46.34v3.5h-14.56v86.52h18.34c17.78,0,24.08-11.9,24.64-28h4.34l-1.4,31.5h-77.7Z" style="stroke-width:0px;"/></svg>`;
-const MARK_DARK = `<svg class="mark mark-dark" aria-hidden="true" focusable="false" id="uuid-1243716e-f60e-438f-8e4c-cff84c469625" xmlns="http://www.w3.org/2000/svg" width="450" height="450" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 450 450"><defs><clipPath id="uuid-e5d28b8c-97e8-4616-bd1d-09f89e51c472"><path d="m56.41,57.48v334.94h334.94V57.48H56.41Zm293.54,225.67H94.44v-105.89h255.51v105.89Z" style="fill:none; stroke-width:0px;"/></clipPath><clipPath id="uuid-6f29de70-1b40-42f0-ad85-0e957cb7fe92"><circle cx="221.41" cy="227.32" r="165" style="fill:none; stroke-width:0px;"/></clipPath></defs><g style="clip-path:url(#uuid-e5d28b8c-97e8-4616-bd1d-09f89e51c472);"><path d="m221.41,66.32c12.65,0,25.44,16.62,35.1,45.59,10.26,30.77,15.9,71.75,15.9,115.41s-5.65,84.64-15.9,115.41c-9.66,28.97-22.45,45.59-35.1,45.59s-25.44-16.62-35.1-45.59c-10.26-30.77-15.9-71.75-15.9-115.41s5.65-84.64,15.9-115.41c9.66-28.97,22.45-45.59,35.1-45.59m0-4c-30.38,0-55,73.87-55,165s24.62,165,55,165,55-73.87,55-165-24.62-165-55-165h0Z" style="fill:#61b4ff; stroke-width:0px;"/><path d="m221.41,66.32c58.45,0,106,72.22,106,161s-47.55,161-106,161-106-72.22-106-161,47.55-161,106-161m0-4c-60.75,0-110,73.87-110,165s49.25,165,110,165,110-73.87,110-165-49.25-165-110-165h0Z" style="fill:#61b4ff; stroke-width:0px;"/><path d="m221.41,66.32c43,0,83.44,16.75,113.84,47.16,30.41,30.41,47.16,70.84,47.16,113.84s-16.75,83.44-47.16,113.84-70.84,47.16-113.84,47.16-83.44-16.75-113.84-47.16c-30.41-30.41-47.16-70.84-47.16-113.84s16.75-83.44,47.16-113.84c30.41-30.41,70.84-47.16,113.84-47.16m0-4c-91.13,0-165,73.87-165,165s73.87,165,165,165,165-73.87,165-165S312.54,62.32,221.41,62.32h0Z" style="fill:#61b4ff; stroke-width:0px;"/><line x1="221.41" y1="62.57" x2="221.41" y2="392.32" style="fill:none; stroke:#61b4ff; stroke-linejoin:round; stroke-width:4px;"/><g style="clip-path:url(#uuid-6f29de70-1b40-42f0-ad85-0e957cb7fe92);"><path d="m221.41,10.55c25.62,0,49.64,5.62,67.65,15.82,17.29,9.79,26.81,22.56,26.81,35.96s-9.52,26.16-26.81,35.96c-18,10.2-42.03,15.82-67.65,15.82s-49.64-5.62-67.65-15.82c-17.29-9.79-26.81-22.56-26.81-35.96s9.52-26.16,26.81-35.96c18-10.2,42.03-15.82,67.65-15.82m0-4c-54.38,0-98.45,24.97-98.45,55.77s44.08,55.77,98.45,55.77,98.45-24.97,98.45-55.77S275.79,6.55,221.41,6.55h0Z" style="fill:#61b4ff; stroke-width:0px;"/><path d="m221.41,340.55c25.62,0,49.64,5.62,67.65,15.82,17.29,9.79,26.81,22.56,26.81,35.96s-9.52,26.16-26.81,35.96c-18,10.2-42.03,15.82-67.65,15.82s-49.64-5.62-67.65-15.82c-17.29-9.79-26.81-22.56-26.81-35.96s9.52-26.16,26.81-35.96c18-10.2,42.03-15.82,67.65-15.82m0-4c-54.38,0-98.45,24.97-98.45,55.77s44.08,55.77,98.45,55.77,98.45-24.97,98.45-55.77-44.08-55.77-98.45-55.77h0Z" style="fill:#61b4ff; stroke-width:0px;"/></g></g><path d="m31.86,228.38c0-23.1,20.3-46.48,43.68-46.48s43.54,23.38,43.54,46.48c0,25.62-15.82,51.24-43.54,51.24s-43.68-25.62-43.68-51.24Zm66.64-14.84c0-5.04-.7-9.8-2.1-14-2.8-8.54-8.54-14.14-20.86-14.14s-18.48,5.6-21,14.14c-1.26,4.2-2.1,8.96-2.1,14v30.52c0,5.46.28,10.78,1.54,15.68,2.52,9.66,8.4,16.38,21.56,16.38s19.04-6.72,21.56-16.38c1.26-4.9,1.4-10.22,1.4-15.68v-30.52Z" style="fill:#fff; stroke-width:0px;"/><path d="m175.75,274.02h13.86v3.5h-45.64v-3.5h13.86v-86.52h-13.86v-3.5h45.64v3.5h-13.86v86.52Z" style="fill:#fff; stroke-width:0px;"/><path d="m308.19,274.02h13.86v3.5h-45.64v-3.5h13.86v-84.14h-.42l-28,87.64h-4.76l-27.86-87.64h-.28v84.14h13.58v3.5h-31.92v-3.5h13.86v-86.52h-13.86v-3.5h36.12l19.6,63.98,20.3-63.98h35.42v3.5h-13.86v86.52Z" style="fill:#fff; stroke-width:0px;"/><path d="m340.67,277.52v-3.5h13.86v-86.52h-13.86v-3.5h46.34v3.5h-14.56v86.52h18.34c17.78,0,24.08-11.9,24.64-28h4.34l-1.4,31.5h-77.7Z" style="fill:#fff; stroke-width:0px;"/></svg>`;
-
 export async function homePage(req: Request, env: Env): Promise<Response> {
-  const rows = (await env.DB.prepare(
-    "SELECT id, title, subtitle, concept_count, edition, series, languages FROM registers ORDER BY series, edition",
-  ).all()).results as unknown as RegisterRow[];
-  const metaRows = (await env.DB.prepare(
-    "SELECT key, value FROM meta WHERE key IN ('build_id','generated_at')",
-  ).all()).results as unknown as { key: string; value: string }[];
+  const [catalog, metaRows, entry] = await Promise.all([
+    env.DB.prepare(
+      "SELECT id, title, subtitle, concept_count, edition, series, languages FROM registers ORDER BY series, edition",
+    ).all() as Promise<{ results: unknown }>,
+    env.DB.prepare(
+      "SELECT key, value FROM meta WHERE key IN ('build_id','generated_at')",
+    ).all() as Promise<{ results: unknown }>,
+    env.DB.prepare(
+      `SELECT d.lang, d.designation, c.status, def.definition
+       FROM designations d
+       LEFT JOIN definitions def ON def.register = d.register AND def.uuid = d.uuid AND def.lang = d.lang
+       LEFT JOIN concepts c ON c.register = d.register AND c.uuid = d.uuid
+       WHERE d.register = ? AND d.uuid = ? AND d.designation IS NOT NULL AND d.designation != ''
+       ORDER BY CASE d.lang WHEN 'eng' THEN 0 WHEN 'fra' THEN 1 ELSE 2 END, d.lang
+       LIMIT 4`,
+    ).bind(HERO_REGISTER, HERO_UUID).all() as Promise<{ results: unknown }>,
+  ]);
 
-  const html = renderHome(rows, Object.fromEntries(metaRows.map((r) => [r.key, r.value])));
+  const html = renderHome(
+    catalog.results as RegisterRow[],
+    Object.fromEntries(((metaRows.results as { key: string; value: string }[]) ?? []).map((r) => [r.key, r.value])),
+    (entry.results as EntryRow[]) ?? [],
+  );
   return new Response(req.method === "HEAD" ? null : html, {
     status: 200,
     headers: {
