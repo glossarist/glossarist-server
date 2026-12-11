@@ -47,8 +47,8 @@ const CONFIG = {
   title: "Example Vocabulary",
   description: "The example deployment's governed terminology.",
   copyright: "Example content © Example Org",
-  basePath: "/vocab",
   branding: {
+    basePath: "/vocab",
     primaryColor: "#004996",
     darkPrimaryColor: "#89b4ef",
     fontCss: "/vocab/fonts/fonts.css",
