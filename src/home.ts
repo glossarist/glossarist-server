@@ -260,7 +260,7 @@ if (stored === "dark" || ((!stored || stored === "system") && prefersDark)) {
   .page { max-width: 48rem; margin: 0 auto; padding: 2.5rem 1.5rem; }
   @media (min-width: 64rem) { .page { padding: 3.5rem 1.5rem; } }
   .hero { margin-bottom: 2.5rem; }
-  .hero h1 { font-family: var(--font-serif); font-weight: 700; font-size: 1.875rem; line-height: 1.15;
+  .hero h1 { font-family: var(--font-serif); font-weight: 600; font-size: 1.875rem; line-height: 1.15;
     letter-spacing: -0.025em; color: var(--h1); margin: 0; }
   @media (min-width: 64rem) { .hero h1 { font-size: 2.25rem; } }
   .hero .lede { margin: 0.75rem 0 0; font-size: 1rem; line-height: 1.6; color: var(--color-ink-muted); max-width: 42rem; }
