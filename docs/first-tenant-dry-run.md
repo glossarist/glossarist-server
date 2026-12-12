@@ -83,3 +83,9 @@ feature (multi-language search, per-section workflows, exports at scale).
 - Any contact with IEC or any standards body (owner-gated, separately).
 - Any WfP namespace creation or account change.
 - IEV data licensing questions (IEC copyright — entirely the owner's lane).
+
+---
+
+Superseded for operational purposes by `docs/deploy-new-client.md` (the
+provisioner + runbook). This document remains as the dry-run record of the
+first tenant onboarding exercise.
