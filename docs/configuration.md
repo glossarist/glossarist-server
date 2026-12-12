@@ -82,3 +82,10 @@ hostname as the name, system type, a grayscale palette, no marks.
 The switching run refuses to flip the KV `build_id` until the new build
 carries everything the currently served build carries for every declared
 mount and the ontologies — it names what is missing and switches nothing.
+
+## 5. Verification tooling
+
+- `scripts/golden.mjs <origin>` — the API-level golden suite.
+- `scripts/smoke.mjs <origin>/<mount>` — the real-browser smoke; it follows
+  the deployment's feature flags and exercises every enabled surface plus
+  the 390px viewport.
