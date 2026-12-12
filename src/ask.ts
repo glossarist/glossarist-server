@@ -38,10 +38,28 @@ function chunksOf(res: unknown): RawChunk[] {
 const citationsOf = (chunks: RawChunk[]) =>
   chunks.map((c) => ({ score: typeof c.score === "number" ? Number(c.score.toFixed(4)) : null, source: c.item?.key ?? null, excerpt: typeof c.text === "string" ? c.text.slice(0, 400) : null }));
 
-const SYSTEM_PROMPT =
-  "You answer questions about the OIML terminology registers (VIM, VIML, OIML recommendations, SI units and quantities, CIE lighting vocabulary). " +
-  "Answer ONLY from the register entries given below. Cite the entries you use by their bracketed reference, e.g. [vim-2012 1.1]. " +
-  "If the entries do not answer the question, say plainly that the register has no entry for it — never guess. Keep the answer to at most three sentences.";
+/**
+ * The system prompt, derived from the deployment (its site-config title and
+ * dataset-group labels) — no client or register names in source. The scope
+ * statement is the deployment's own: answer only from the retrieved entries,
+ * cite them, and refuse what they do not answer.
+ */
+async function systemPrompt(env: Env): Promise<string> {
+  let title = "the terminology registers";
+  let scope = "";
+  try {
+    const row = await env.DB.prepare("SELECT value FROM meta WHERE key = 'site_config'").first() as { value: string } | null;
+    const cfg = row?.value ? JSON.parse(row.value) as { title?: string; datasetGroups?: { label?: string }[] } : {};
+    title = cfg.title || title;
+    const labels = (cfg.datasetGroups ?? []).map((g) => g.label).filter(Boolean);
+    if (labels.length) scope = ` These registers cover: ${labels.join("; ")}.`;
+  } catch { /* the neutral prompt below still scopes the model correctly */ }
+  return (
+    `You answer questions about ${title}.` + scope +
+    " Answer ONLY from the register entries given below. Cite the entries you use by their bracketed reference — [register clause], e.g. [example-register 1.1]. " +
+    "If the entries do not answer the question, say plainly that the registers have no entry for it — never guess. Keep the answer to at most three sentences."
+  );
+}
 
 function definitionsOf(doc: Record<string, unknown>, lang: string | null): string[] {
   const locs = (doc["gl:localizedConcept"] ?? {}) as Record<string, Record<string, unknown>>;
@@ -101,7 +119,7 @@ export async function askEndpoint(req: Request, env: Env, url: URL): Promise<Res
         return json({ query: q, mode, backend: "ai-search", citations: citationsOf(chunksOf(res)) });
       }
       const chat = (await env.ASK_SEARCH.chatCompletions({
-        messages: [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: q }],
+        messages: [{ role: "system", content: await systemPrompt(env) }, { role: "user", content: q }],
         ...(env.ASK_MODEL ? { model: env.ASK_MODEL } : {}),
         ai_search_options: { retrieval: { max_num_results: limit } },
       })) as { choices?: { message?: { content?: string } }[]; chunks?: RawChunk[] };
@@ -150,7 +168,7 @@ export async function askEndpoint(req: Request, env: Env, url: URL): Promise<Res
     const model = env.ASK_MODEL || GENERATION_MODEL;
     const generated = (await env.AI.run(model, {
       messages: [
-        { role: "system", content: SYSTEM_PROMPT },
+        { role: "system", content: await systemPrompt(env) },
         { role: "user", content: `${q}\n\nRegister entries:\n${context}` },
       ],
       max_tokens: 300,

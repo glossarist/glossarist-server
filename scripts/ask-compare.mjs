@@ -18,7 +18,8 @@ const opt = (k) => {
   const i = args.indexOf(`--${k}`);
   return i >= 0 ? args[i + 1] : undefined;
 };
-const ORIGIN = (opt("origin") ?? "https://vocab.oimlsmart.org").replace(/\/$/, "");
+const ORIGIN = (opt("origin") ?? "").replace(/\/$/, "");
+if (!ORIGIN) { console.error("--origin <worker url> is required"); process.exit(2); }
 const ARM = opt("arm") ?? "semantic";
 if (!["semantic", "ask"].includes(ARM)) { console.error("--arm must be semantic or ask"); process.exit(1); }
 

@@ -18,7 +18,8 @@ const opt = (k) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 
 const PUSH = args.includes("--push");
 const ENABLE = args.includes("--enable");
 const ISSUE = args.includes("--issue");
-const VIA = (opt("via") ?? "https://vocab.oimlsmart.org").replace(/\/$/, "");
+const VIA = (opt("via") ?? "").replace(/\/$/, "");
+if (!VIA) { console.error("--via <worker url> is required"); process.exit(2); }
 const ONLY = opt("register") ? opt("register").split(",") : null;
 const DB = opt("db") ?? "glossarist";
 const ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID;
