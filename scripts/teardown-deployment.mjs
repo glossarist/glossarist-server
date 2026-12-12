@@ -86,7 +86,7 @@ if (bucket) {
     try {
       emptyBucketViaCf(bucket);
     } catch (e) {
-      console.error(`  --empty-r2 requires the Cloudflare CLI (\`cf\`) authenticated for account ${ACCOUNT}: ${String(e?.message ?? e).split("\n")[0]}`);
+      console.error(`  --empty-r2 requires the Cloudflare CLI (\`cf\`) authenticated for your Cloudflare account: ${String(e?.message ?? e).split("\n")[0]}`);
       process.exit(1);
     }
   }
