@@ -4,7 +4,7 @@
 // itself: home renders, mobile fits, and each enabled showcase surface —
 // ask, sparql, entities, agents, conformance — works against the live API.
 //
-//   node scripts/smoke.mjs https://vocab.oimlsmart.org/vocab
+//   node scripts/smoke.mjs https://vocab.example.org/vocab
 //
 // Playwright: set PLAYWRIGHT_MODULE, or install playwright locally.
 import { existsSync, readFileSync } from "node:fs";

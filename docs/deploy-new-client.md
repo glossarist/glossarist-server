@@ -14,7 +14,6 @@ site-config — nothing deployment-specific exists in the server source.
   then replace `datasets/<id>/concepts/*.yaml` with the register's concepts
   and `npm install && npx concept-browser build` (produces `dist/`,
   `dist/data/`, `dist/site-config.json`).
-- The GLOSS ontology artifacts (`concept-model` `dist/gloss*.ttl|jsonld`).
 
 ## 1. Provision
 
@@ -43,20 +42,23 @@ npx wrangler deploy -c wrangler.acme.jsonc
 The origin root renders the client's brand from the client's site-config —
 the server source carries no deployment values.
 
-## 3. Load the datasets
+## 3. Load the datasets — one command
 
 ```sh
-node scripts/ingest.mjs --data <client>/dist/data --site <client>/dist \
-     --ontologies <concept-model dist> --build-id <yyyymmdd>-v1 --push \
-     --db acme-glossarist --config wrangler.acme.jsonc --r2-via https://vocab.acme.org
+ADMIN_TOKEN=<the secret you set> node scripts/ingest.mjs \
+     --site <client>/dist --push \
+     --config wrangler.acme.jsonc --r2-via https://vocab.acme.org
 ```
 
-One command: uploads the register aggregates, the site tree and the
-ontologies to R2 under the build id, populates D1 (including the site-config
-for the front door), and writes the KV `build_id` switch **last**. Before the
-switch, a parity gate compares the new build against the currently served
-one — every declared mount and the ontologies must be present, or the run
-refuses to flip and names what is missing (fix and re-run; nothing switched).
+One command: `--site <client>/dist` implies the data dir, the bundled GLOSS
+ontologies upload automatically (override with `--ontologies <dir>`, skip
+with `--no-ontologies`), and the build id derives from the date unless
+`--build-id` is passed. It uploads the register aggregates, the site tree and
+the ontologies to R2 under the build id, populates D1 (including the
+site-config for the front door), and writes the KV `build_id` switch **last**.
+Before the switch, a parity gate compares the new build against the currently
+served one — every declared mount and the ontologies must be present, or the
+run refuses to flip and names what is missing (fix and re-run; nothing switched).
 
 Multi-mount deployments: carry the other tenants first with `--no-switch`
 (their own `--data` and `--mount`), then run the switching run last. Tenant
@@ -67,32 +69,38 @@ A D1-only refresh (data changed, site unchanged): add `--no-r2`.
 ## 4. Verify — never claim done without the gates
 
 ```sh
-node scripts/verify-deployment.mjs https://vocab.acme.org --mount vocab
+node scripts/verify-deployment.mjs https://vocab.acme.org --config wrangler.acme.jsonc
 ```
 
 One command runs the API golden suite and the real-browser smoke (the
 latter follows the deployment's feature flags and checks the 390px viewport;
 it needs one devDependency plus one browser download:
-`npm i -D playwright && npx playwright install chromium`). The suites can
+`npm i -D playwright && npx playwright install chromium`). The golden suite
+defaults to `--suite core` — the deployment-agnostic contract, including
+search/MCP checks discovered from the deployment's own registers. `--suite
+full` adds the reference deployment's tenant-specific cases. The suites can
 also be run individually: `scripts/golden.mjs` and `scripts/smoke.mjs`.
 
-The smoke follows the deployment's own feature flags (read from the served
-`site-config.json`) and exercises every enabled surface plus the 390px
-viewport; Playwright comes from `PLAYWRIGHT_MODULE` or a local install. A
-deploy is done when both suites pass on the custom domain.
+A deploy is done when both suites pass on the custom domain.
 
-## 5. Tear down
+## 5. Optional: semantic search and Ask embeddings
 
 ```sh
-node scripts/teardown-deployment.mjs --config wrangler.acme.jsonc --yes
+ADMIN_TOKEN=<token> node scripts/embed-walk.mjs --base https://vocab.acme.org
 ```
 
-Deletes the worker, the D1 database, the R2 bucket, the KV namespace and the
-Vectorize index the config names; refuses the shared environment configs.
-Empty the bucket first if builds remain (wrangler deletes objects one key at
-a time; the dashboard or the S3 API can empty it in one step).
+## 6. Tear down
 
-## 6. Rollback
+```sh
+node scripts/teardown-deployment.mjs --config wrangler.acme.jsonc --yes --empty-r2
+```
+
+Deletes the worker, the D1 database, the R2 bucket (emptied first when
+`--empty-r2` is passed, via the `cf` CLI's paginated list + bulk-delete), the
+KV namespace and the Vectorize index the config names; refuses the shared
+environment configs.
+
+## 7. Rollback
 
 ```sh
 npx wrangler kv key put build_id <previous-build-id> --namespace-id <kv id> --remote
@@ -100,3 +108,11 @@ npx wrangler rollback -c wrangler.acme.jsonc          # worker code, if needed
 ```
 
 Builds are immutable per id; the switch is one KV value.
+
+## CI/CD
+
+Copy `docs/examples/deploy-register.yml` into the dataset repository: on
+every push to main it builds the concept-browser site, ingests it, refreshes
+embeddings, and verifies the live deployment (golden + smoke). Required
+secrets: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `ADMIN_TOKEN`;
+required variables: `REGISTER_ORIGIN`, `WRANGLER_CONFIG`.

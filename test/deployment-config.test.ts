@@ -26,6 +26,7 @@ describe("parseWranglerConfig", () => {
     const dep = parseWranglerConfig(WRANGLER);
     expect(dep.mounts).toEqual(["vocab", "cie"]);
     expect(dep.browserMount).toBe("vocab");
+    expect(dep.canonicalOrigin).toBe("https://vocab.example.org");
     expect(dep.db).toBe("example-glossarist");
     expect(dep.kvNamespace).toBe("kv-namespace-id");
     expect(dep.bucket).toBe("example-artifacts");
@@ -46,12 +47,13 @@ describe("parseWranglerConfig", () => {
 
   it("returns an empty manifest for a config without vars or bindings", () => {
     const dep = parseWranglerConfig("{}");
-    expect(dep).toEqual({ mounts: [], browserMount: "", db: null, kvNamespace: null, bucket: null });
+    expect(dep).toEqual({ mounts: [], browserMount: "", canonicalOrigin: null, db: null, kvNamespace: null, bucket: null });
   });
 
   it("does not let a URL's double slash be eaten as a comment", () => {
     const dep = parseWranglerConfig('{"vars":{"CANONICAL_ORIGIN":"https://vocab.example.org"}}');
     expect(dep.mounts).toEqual([]);
+    expect(dep.canonicalOrigin).toBe("https://vocab.example.org");
   });
 });
 

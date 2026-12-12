@@ -27,10 +27,10 @@ class SqliteD1 {
   }
 }
 
-function makeEnv(seed: string): Env {
+function makeEnv(seed: string, extra: Partial<Env> = {}): Env {
   const db = new SqliteD1();
   db.db.exec(seed);
-  return { DB: db as unknown as Env["DB"] } as unknown as Env;
+  return { DB: db as unknown as Env["DB"], ...extra } as unknown as Env;
 }
 
 const REGISTERS = `
@@ -83,7 +83,8 @@ describe("home page — neutral defaults (no site_config)", () => {
     expect(res.headers.get("content-type")).toContain("text/html");
     const body = await res.text();
     expect(body).toContain("Example V 1:2022");
-    // The browser links carry no base path when none is configured
+    // The browser links carry no base path when none is configured and no
+    // browser mount is declared
     expect(body).toContain("/dataset/example-2022");
     expect(body).toContain("1,608");
     // Neutral defaults: the hostname is the name, system type, no marks
@@ -99,6 +100,22 @@ describe("home page — neutral defaults (no site_config)", () => {
     const body = await (await get(makeEnv(REGISTERS))).text();
     expect(body).toContain('<h3 class="series">example</h3>');
     expect(body).toContain('<h3 class="series">units</h3>');
+  });
+
+  it("falls back to the deployment's browser mount when site_config omits basePath", async () => {
+    const body = await (await get(makeEnv(REGISTERS, { SITE_MOUNTS: "glossary" }))).text();
+    expect(body).toContain('href="/glossary/"');
+    expect(body).toContain('action="/glossary/ask"');
+    expect(body).toContain('/glossary/dataset/example-2022');
+  });
+
+  it("reads top-level basePath directly from site_config without branding.basePath", async () => {
+    const minimal = `${REGISTERS}
+      INSERT INTO meta(key, value) VALUES ('site_config', '${JSON.stringify({ title: "Minimal", basePath: "/terms/" }).replace(/'/g, "''")}');
+    `;
+    const body = await (await get(makeEnv(minimal, { SITE_MOUNTS: "vocab" }))).text();
+    expect(body).toContain('href="/terms/"');
+    expect(body).toContain('/terms/dataset/example-2022');
   });
 });
 

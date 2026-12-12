@@ -20,6 +20,7 @@ export function parseWranglerConfig(text) {
   return {
     mounts,
     browserMount: String(vars.BROWSER_MOUNT ?? "").trim() || mounts[0] || "",
+    canonicalOrigin: String(vars.CANONICAL_ORIGIN ?? "").trim().replace(/\/+$/, "") || null,
     db: cfg.d1_databases?.[0]?.database_name ?? null,
     kvNamespace: cfg.kv_namespaces?.[0]?.id ?? null,
     bucket: cfg.r2_buckets?.[0]?.bucket_name ?? null,

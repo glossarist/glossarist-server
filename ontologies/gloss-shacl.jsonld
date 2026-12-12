@@ -1,0 +1,5157 @@
+[
+  {
+    "@id": "https://www.glossarist.org/ontologies/RelatedConceptShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b141"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b142"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b143"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/RelatedConcept"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b141",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/relationshipType"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b142",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptRef"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/relationshipRef"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b143",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/relationshipContent"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/LocalityShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b123"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b124"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b125"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Locality"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b123",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/localityType"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b124",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/referenceFrom"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b125",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/referenceTo"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/CitationRefShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b131"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b132"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b133"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/CitationRef"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b131",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/citationRefSource"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b132",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/citationRefId"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b133",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/citationRefVersion"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/ConceptSystemTypeShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b154"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptSystemType"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b154",
+    "http://www.w3.org/ns/shacl#hasValue": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/conceptSystemType"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#inScheme"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/SectionShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b229"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b230"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b231"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b232"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b233"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Section"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b229",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/sectionId"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b230",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Section"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasParentSection"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b231",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/sectionOrdering"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#valuesFrom": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/orderingmethod"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b232",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Section"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasChildSection"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b233",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/sectionName"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/CustomLocalityShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b139"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b140"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/CustomLocality"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b139",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/customLocalityName"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b140",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/customLocalityValue"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/ConceptRefShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b134"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b135"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b136"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b137"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b138"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptRef"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b134",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/conceptRefSource"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b135",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/conceptRefId"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b136",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/conceptRefText"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b137",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#boolean"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ellipsis"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b138",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#boolean"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/external"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/DesignationRelationshipShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b61"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b62"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b63"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/DesignationRelationship"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b61",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/designationRelationshipType"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b62",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/designationRelationshipContent"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b63",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/relationshipTarget"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/NonConceptEntityShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/NonVerbalEntity"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b194"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b195"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/NonConceptEntity"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b194",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/role"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b195",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#anyURI"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/urn"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/FormulaShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b103"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b104"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b105"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Formula"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b103",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/expression"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b104",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/latexForm"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b105",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "http://purl.org/dc/terms/description"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/ConceptCollectionShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Collection"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b34"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b35"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptCollection"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b34",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#member"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b35",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "http://purl.org/dc/terms/title"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/ExpressionShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b51"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b52"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b53"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b54"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Expression"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b51",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/fieldOfApplication"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b52",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/GrammarInfo"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasGrammarInfo"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b53",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/prefix"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b54",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/usageInfo"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/PartitiveMemberShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b164"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/PartitiveMember"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b164",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptRef"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ref"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/ReferenceShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#or": [
+      {
+        "@list": [
+          {
+            "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b117"
+          },
+          {
+            "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b119"
+          }
+        ]
+      }
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b109"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b110"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b111"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b112"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b113"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b114"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b115"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b116"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Reference"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b109",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/source"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b110",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/refId"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b111",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/refVersion"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b112",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#anyURI"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/refLink"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b113",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/refType"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b114",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#anyURI"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/urn"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b115",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/term"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b116",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Locality"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasLocality"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b117",
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b118"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b118",
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/source"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b119",
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b120"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b120",
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/refId"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/AbbreviationShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b55"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b56"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b57"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Abbreviation"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b55",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#boolean"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/isAcronym"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b56",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#boolean"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/isInitialism"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b57",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#boolean"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/isTruncation"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/ConceptSystemMemberShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b160"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b161"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b162"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b163"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptSystemMember"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b160",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptRef"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ref"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b161",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/presence"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#valuesFrom": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/partitivePresence"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b162",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/count"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#valuesFrom": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/partitiveCount"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b163",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#boolean"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/isDelimiting"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/GrammarInfoShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b200"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b201"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b202"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b203"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b204"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b205"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b206"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b207"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b208"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/GrammarInfo"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b200",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/gender"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#valuesFrom": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/gender"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b201",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/number"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#valuesFrom": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/number"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b202",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/partOfSpeech"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b203",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#boolean"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/isAdjective"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b204",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#boolean"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/isAdverb"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b205",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#boolean"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/isNoun"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b206",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#boolean"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/isParticiple"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b207",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#boolean"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/isPreposition"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b208",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#boolean"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/isVerb"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/ConceptShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b1"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b2"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b3"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b4"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b5"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b6"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b7"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b8"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b9"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b10"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b11"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Concept"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b1",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/identifier"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b2",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#anyURI"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/uri"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b3",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasStatus"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#valuesFrom": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/status"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b4",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptDate"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasDate"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b5",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Reference"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasDomain"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b6",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/GenericRelation"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasGenericRelation"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b7",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/LocalizedConcept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasLocalization"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b8",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/PartitiveRelation"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasPartitiveRelation"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b9",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/RelatedConcept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasRelatedConcept"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b10",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptSource"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasSource"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b11",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/tag"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/SuffixShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Suffix"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/ConceptDateShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b82"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b83"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b84"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptDate"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b82",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#dateTime"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/dateValue"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b83",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/dateType"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#valuesFrom": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/datetype"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b84",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/eventDescription"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/ConceptSystemShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b144"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b150"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b151"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b152"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b153"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptSystem"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b144",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#in": [
+      {
+        "@list": [
+          {
+            "@id": "https://www.glossarist.org/ontologies/conceptSystemType/generic"
+          },
+          {
+            "@id": "https://www.glossarist.org/ontologies/conceptSystemType/partitive"
+          },
+          {
+            "@id": "https://www.glossarist.org/ontologies/conceptSystemType/sequential"
+          },
+          {
+            "@id": "https://www.glossarist.org/ontologies/conceptSystemType/associative"
+          },
+          {
+            "@id": "https://www.glossarist.org/ontologies/conceptSystemType/mixed"
+          }
+        ]
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasSystemType"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b150",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptRef"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasMember"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b151",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/AbstractHyperedge"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasHyperedge"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b152",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptRef"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasRootConcept"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b153",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptRef"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasSystemMember"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/TableShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b100"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b101"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b102"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Table"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b100",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/content"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b101",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/caption"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b102",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "http://purl.org/dc/terms/title"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/NonVerbalEntityShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b190"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b191"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b192"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b193"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/NonVerbalEntity"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b190",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptSource"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasSource"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b191",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/caption"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b192",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/altText"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b193",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/description"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/FigureShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b96"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b97"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b98"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b99"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Figure"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b96",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#anyURI"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/image"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b97",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/caption"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b98",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "http://purl.org/dc/terms/description"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b99",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Figure"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasSubfigure"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/DatasetRegisterShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b209"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b210"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b211"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b212"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b213"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b217"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b218"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b219"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b220"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b221"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b222"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b223"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b224"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b225"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b226"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b227"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b228"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/DatasetRegister"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b209",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/datasetId"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b210",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#anyURI"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/datasetUrn"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b211",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/datasetRef"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b212",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#integer"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/datasetYear"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b213",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#in": [
+      {
+        "@list": [
+          {
+            "@value": "current"
+          },
+          {
+            "@value": "superseded"
+          },
+          {
+            "@value": "retired"
+          }
+        ]
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/datasetStatus"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b217",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/supersedesDataset"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b218",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/owner"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b219",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#anyURI"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/sourceRepo"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b220",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasDefaultOrdering"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#valuesFrom": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/orderingmethod"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b221",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#anyURI"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/logo"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b222",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/aboutPath"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b223",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/datasetDescription"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b224",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/datasetLanguage"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b225",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/datasetRefAlias"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b226",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#anyURI"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/datasetUrnAlias"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b227",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Section"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasSection"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b228",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/languageOrder"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/PartitiveRelationShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b155"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b156"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b157"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b158"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b159"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/PartitiveRelation"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b155",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptRef"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/comprehensive"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b156",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptSystemMember"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 2
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasMember"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b157",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/completeness"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#valuesFrom": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/completeness"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b158",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/criterion"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b159",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/PartitiveMember"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasPartitive"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/StandaloneRelationFileShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b177"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b180"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b181"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/AbstractNaryRelation"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b177",
+    "http://www.w3.org/ns/shacl#in": [
+      {
+        "@list": [
+          {
+            "@value": "partitive_relation"
+          },
+          {
+            "@value": "generic_relation"
+          }
+        ]
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/relationFileType"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b180",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptRef"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/comprehensive"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b181",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptSystemMember"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 2
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasMember"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/GenericMemberShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b170"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b171"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/GenericMember"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b170",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptRef"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ref"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b171",
+    "http://www.w3.org/2000/01/rdf-schema#comment": [
+      {
+        "@language": "en",
+        "@value": "ISO 704:2022 §5.5.4.2.1 delimiting characteristic. Recommended but not required; some datasets only carry the criterion on the rake, not the characteristic on each species."
+      }
+    ],
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/characteristic"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#severity": [
+      {
+        "@id": "http://www.w3.org/ns/shacl#Info"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/ConceptSourceShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b75"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b76"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b77"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b78"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b79"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b80"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#sparql": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b81"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptSource"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b75",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/sourceId"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b76",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/sourceType"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#valuesFrom": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/srctype"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b77",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/sourceStatus"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#valuesFrom": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/srcstatus"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b78",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Citation"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/sourceOrigin"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b79",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/modification"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b80",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Citation"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/sourcedFrom"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b81",
+    "http://www.w3.org/ns/shacl#message": [
+      {
+        "@language": "en",
+        "@value": "sourced_from is only allowed on sources of type lineage"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#select": [
+      {
+        "@value": "\n      PREFIX gloss: <https://www.glossarist.org/ontologies/>\n      PREFIX srctype: <https://www.glossarist.org/ontologies/srctype/>\n      SELECT $this\n      WHERE {\n        $this gloss:sourcedFrom ?target .\n        FILTER NOT EXISTS {\n          $this gloss:sourceType srctype:lineage .\n        }\n      }\n    "
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/PrefixShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Prefix"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/DesignationShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2008/05/skos-xl#Label"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b36"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b37"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b38"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b39"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b40"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b41"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b42"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b43"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b44"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b45"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b46"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b47"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b48"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b49"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b50"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Designation"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b36",
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "http://www.w3.org/2008/05/skos-xl#literalForm"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b37",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/normativeStatus"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#valuesFrom": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/norm"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b38",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasTermType"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#valuesFrom": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/termtype"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b39",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/language"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b40",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/script"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b41",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/conversionSystem"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b42",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#boolean"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/isInternational"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b43",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#boolean"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/isAbsent"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b44",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/register"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b45",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Designation"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/abbreviatedFormFor"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b46",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/geographicalArea"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b47",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/DesignationRelationship"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasDesignationRelationship"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b48",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Pronunciation"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasPronunciation"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b49",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptSource"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasSource"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b50",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Designation"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/shortFormFor"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/GraphicalSymbolShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b59"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b60"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/GraphicalSymbol"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b59",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#anyURI"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/image"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b60",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/text"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/SymbolShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Symbol"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/PartitiveRelationOwnershipShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#message": [
+      {
+        "@language": "en",
+        "@value": "partitive_relation is carried by a concept that is not its comprehensive — confirm the cross-reference is intentional."
+      }
+    ],
+    "http://www.w3.org/ns/shacl#severity": [
+      {
+        "@id": "http://www.w3.org/ns/shacl#Warning"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#sparql": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b186"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/PartitiveRelation"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b186",
+    "@type": [
+      "http://www.w3.org/ns/shacl#SPARQLConstraint"
+    ],
+    "http://www.w3.org/ns/shacl#prefixes": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b187"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#select": [
+      {
+        "@value": "\n      SELECT $this ?carryingConcept ?compRef\n      WHERE {\n        ?carryingConcept gloss:hasPartitiveRelation $this .\n        $this gloss:comprehensive ?compRef .\n        OPTIONAL { ?compRef gloss:conceptRefId ?literalId . }\n        BIND(COALESCE(?literalId, STRAFTER(STR(?compRef), CONCAT(STR(?carryingConcept), \"/\"))) AS ?compKey)\n        FILTER (BOUND(?compKey) && !STRENDS(STR(?carryingConcept), CONCAT(\"/\", ?compKey)))\n      }\n    "
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b187",
+    "http://www.w3.org/ns/shacl#declare": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b188"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b189"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b188",
+    "http://www.w3.org/ns/shacl#namespace": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#anyURI",
+        "@value": "https://www.glossarist.org/ontologies/"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#prefix": [
+      {
+        "@value": "gloss"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b189",
+    "http://www.w3.org/ns/shacl#namespace": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#anyURI",
+        "@value": "http://www.w3.org/2001/XMLSchema#"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#prefix": [
+      {
+        "@value": "xsd"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/GenericRelationShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b165"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b166"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b167"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b168"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b169"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/GenericRelation"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b165",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptRef"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/comprehensive"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b166",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptSystemMember"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 2
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasMember"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b167",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/completeness"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#valuesFrom": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/completeness"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b168",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/criterion"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b169",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/GenericMember"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasGeneric"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/CitationShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b126"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b127"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b128"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b129"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b130"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Citation"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b126",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/CitationRef"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasCitationRef"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b127",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Locality"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasCitationLocality"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b128",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#anyURI"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/citationLink"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b129",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/citationOriginal"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b130",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/CustomLocality"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasCustomLocality"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/DetailedDefinitionShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b72"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b73"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b74"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/DetailedDefinition"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b72",
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "http://www.w3.org/1999/02/22-rdf-syntax-ns#value"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b73",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/DetailedDefinition"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasScopedExample"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b74",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptSource"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasSource"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/ExternalConceptCoherenceShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#severity": [
+      {
+        "@id": "http://www.w3.org/ns/shacl#Warning"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#sparql": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b183"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetSubjectsOf": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasStatus"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b183",
+    "@type": [
+      "http://www.w3.org/ns/shacl#SPARQLConstraint"
+    ],
+    "http://www.w3.org/ns/shacl#message": [
+      {
+        "@language": "en",
+        "@value": "An external concept should not have a definition — that contradicts status: external."
+      }
+    ],
+    "http://www.w3.org/ns/shacl#prefixes": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b184"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#select": [
+      {
+        "@value": "\n      SELECT $this ?definition\n      WHERE {\n        $this gloss:hasStatus <https://www.glossarist.org/ontologies/status/external> .\n        $this gloss:hasDefinition ?definition .\n      }\n    "
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b184",
+    "http://www.w3.org/ns/shacl#declare": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b185"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b185",
+    "http://www.w3.org/ns/shacl#namespace": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#anyURI",
+        "@value": "https://www.glossarist.org/ontologies/"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#prefix": [
+      {
+        "@value": "gloss"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/PronunciationShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b64"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b65"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b66"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b67"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b68"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b69"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b70"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b71"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Pronunciation"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b64",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/pronunciationContent"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b65",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/pronunciationLanguage"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b66",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/pronunciationScript"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b67",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/pronunciationCountry"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b68",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/pronunciationSystem"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b69",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/conversionSystem"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b70",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/language"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b71",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/script"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/FigureImageShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b196"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b197"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b198"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b199"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/FigureImage"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b196",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/FigureImage"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasSubfigure"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b197",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/format"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b198",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/role"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b199",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/src"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/LocalizedConceptShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b12"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b13"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b14"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b15"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b16"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b17"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b18"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b19"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b20"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b21"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b24"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b25"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b26"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b27"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b28"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b29"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b30"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b31"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b32"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b33"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/LocalizedConcept"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b12",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/isLocalizationOf"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b13",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/language"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b14",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasEntryStatus"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#valuesFrom": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/entstatus"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b15",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/classification"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b16",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#anyURI"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/domain"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b17",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/script"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b18",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/conversionSystem"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b19",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/release"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b20",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#integer"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/lineageSimilarity"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b21",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#in": [
+      {
+        "@list": [
+          {
+            "@value": "editorial"
+          },
+          {
+            "@value": "substantive"
+          }
+        ]
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/reviewType"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b24",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/DetailedDefinition"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasNote"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b25",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/DetailedDefinition"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasAnnotation"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b26",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptDate"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasDate"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b27",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/DetailedDefinition"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasDefinition"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b28",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Designation"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasDesignation"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b29",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/DetailedDefinition"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasExample"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b30",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/NonVerbalRepresentation"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasNonVerbalRep"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b31",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/Reference"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasReference"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b32",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/RelatedConcept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasRelatedConcept"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b33",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptSource"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasSource"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/LetterSymbolShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b58"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/LetterSymbol"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b58",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/text"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/NonVerbalRepresentationShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b85"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b89"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b90"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b91"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b92"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b93"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b94"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b95"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/NonVerbalRepresentation"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b85",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#in": [
+      {
+        "@list": [
+          {
+            "@value": "image"
+          },
+          {
+            "@value": "table"
+          },
+          {
+            "@value": "formula"
+          }
+        ]
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/representationType"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b89",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#anyURI"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/representationRef"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b90",
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "http://www.w3.org/2008/05/skos-xl#prefLabel"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b91",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#anyURI"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/image"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b92",
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "http://purl.org/dc/terms/description"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b93",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/ns/prov#Entity"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "http://www.w3.org/ns/prov#wasDerivedFrom"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b94",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptSource"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasSource"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b95",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/representationText"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/ImageShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b106"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b107"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b108"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "http://xmlns.com/foaf/0.1/Image"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b106",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#minCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "http://purl.org/dc/terms/format"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b107",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#string"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "http://purl.org/dc/terms/language"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b108",
+    "http://www.w3.org/ns/shacl#datatype": [
+      {
+        "@id": "http://www.w3.org/2001/XMLSchema#integer"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "http://www.w3.org/ns/dcat#byteSize"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/DetailedDefinitionTypeShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#property": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b182"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/DetailedDefinition"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b182",
+    "http://www.w3.org/ns/shacl#class": [
+      {
+        "@id": "http://www.w3.org/2004/02/skos/core#Concept"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#maxCount": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#integer",
+        "@value": 1
+      }
+    ],
+    "http://www.w3.org/ns/shacl#path": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/hasDefinitionType"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#valuesFrom": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/taxonomies/definition-type"
+      }
+    ]
+  },
+  {
+    "@id": "https://www.glossarist.org/ontologies/ConceptSystemMemberVacuousComboShape",
+    "@type": [
+      "http://www.w3.org/ns/shacl#NodeShape"
+    ],
+    "http://www.w3.org/ns/shacl#sparql": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b172"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#targetClass": [
+      {
+        "@id": "https://www.glossarist.org/ontologies/ConceptSystemMember"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b172",
+    "@type": [
+      "http://www.w3.org/ns/shacl#SPARQLConstraint"
+    ],
+    "http://www.w3.org/ns/shacl#message": [
+      {
+        "@language": "en",
+        "@value": "presence=optional + count=at_least_one is vacuous — use (optional, multiple) instead."
+      }
+    ],
+    "http://www.w3.org/ns/shacl#prefixes": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b173"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#select": [
+      {
+        "@value": "\n      SELECT $this\n      WHERE {\n        $this gloss:presence <https://www.glossarist.org/ontologies/partitivePresence/optional> .\n        $this gloss:count <https://www.glossarist.org/ontologies/partitiveCount/at_least_one> .\n      }\n    "
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b173",
+    "http://www.w3.org/ns/shacl#declare": [
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b174"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b175"
+      },
+      {
+        "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b176"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b174",
+    "http://www.w3.org/ns/shacl#namespace": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#anyURI",
+        "@value": "https://www.glossarist.org/ontologies/"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#prefix": [
+      {
+        "@value": "gloss"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b175",
+    "http://www.w3.org/ns/shacl#namespace": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#anyURI",
+        "@value": "https://www.glossarist.org/ontologies/partitivePresence/"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#prefix": [
+      {
+        "@value": "partitivePresence"
+      }
+    ]
+  },
+  {
+    "@id": "_:n2aa31b430b8e4b58ae30f1996abe7bf5b176",
+    "http://www.w3.org/ns/shacl#namespace": [
+      {
+        "@type": "http://www.w3.org/2001/XMLSchema#anyURI",
+        "@value": "https://www.glossarist.org/ontologies/partitiveCount/"
+      }
+    ],
+    "http://www.w3.org/ns/shacl#prefix": [
+      {
+        "@value": "partitiveCount"
+      }
+    ]
+  }
+]
