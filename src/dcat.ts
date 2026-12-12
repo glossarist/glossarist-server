@@ -8,8 +8,6 @@ import type { Env } from "./types.js";
 import { problem } from "./http.js";
 import { rdfResponse, PREFIXES } from "./linked-data.js";
 
-const RIGHTS =
-  "© OIML/BIML. Vocabulary content © OIML/BIML; VIM/VIML vocabulary text © JCGM/BIPM/ISO as applicable.";
 const EXPORT_FORMATS: { slug: string; media: string }[] = [
   { slug: "jsonld", media: "application/ld+json" },
   { slug: "turtle", media: "text/turtle" },
@@ -22,19 +20,27 @@ type RegRow = {
 };
 
 // Dataset/service IRIs must be STABLE for federation harvesters: they are
-// minted against the canonical origin even when the document is served from
-// a fallback host. Links the reader follows stay same-origin where possible.
-const CANONICAL_ORIGIN = "https://vocab.oimlsmart.org";
+// minted against the deployment's canonical origin (wrangler var
+// CANONICAL_ORIGIN) even when the document is served from a fallback host.
+// Title, publisher and rights come from the deployment's site-config (D1
+// meta `site_config`) — never from source.
+import { stableOrigin } from "./deployment.js";
 
 export async function dcatEndpoint(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
-  const base = url.origin === CANONICAL_ORIGIN ? url.origin : CANONICAL_ORIGIN;
+  const base = stableOrigin(env, url);
   const regs = await env.DB.prepare(
     "SELECT id, title, subtitle, uri_base, languages, concept_count, edition FROM registers ORDER BY series, edition",
   ).all();
-  const meta = await env.DB.prepare("SELECT key, value FROM meta WHERE key IN ('build_id', 'generated_at')").all();
+  const meta = await env.DB.prepare("SELECT key, value FROM meta WHERE key IN ('build_id', 'generated_at', 'site_config')").all();
   const m = Object.fromEntries((meta.results as { key: string; value: string }[]).map((r) => [r.key, r.value]));
   if (!m.build_id) return problem(503, "not_ingested", "No build ingested yet");
+  let cfg: { title?: string; copyright?: string; branding?: { ownerName?: string; ownerUrl?: string } } = {};
+  try { cfg = JSON.parse(m.site_config || "{}"); } catch { /* neutral defaults below */ }
+  const serviceTitle = cfg.title ?? "Vocabulary registers";
+  const rights = cfg.copyright ?? "© the register owners.";
+  const ownerName = cfg.branding?.ownerName;
+  const ownerUrl = cfg.branding?.ownerUrl;
 
   const quads: Quad[] = [];
   const add = (s: Term, p: Term, o: Term) => quads.push({ s, p, o });
@@ -44,9 +50,9 @@ export async function dcatEndpoint(req: Request, env: Env): Promise<Response> {
   const datasetIri = (id: string) => iri(`${base}/dcat#dataset/${id}`);
 
   add(cat, iri(`${PREFIXES.rdf}type`), iri(`${PREFIXES.dcat}Catalog`));
-  add(cat, iri(`${PREFIXES.dct}title`), lit("OIML Vocabulary — machine catalog"));
+  add(cat, iri(`${PREFIXES.dct}title`), lit(`${serviceTitle} — machine catalog`));
   add(cat, iri(`${PREFIXES.dct}description`), lit("DCAT catalog of the Glossarist vocabulary service: registers, editions, distributions, and query services."));
-  add(cat, iri(`${PREFIXES.dct}rights`), lit(RIGHTS));
+  add(cat, iri(`${PREFIXES.dct}rights`), lit(rights));
   add(cat, iri(`${PREFIXES.dct}issued`), date((m.generated_at ?? "").slice(0, 10) || "1970-01-01", "date"));
   add(cat, iri(`${PREFIXES.foaf}homepage`), iri(`${base}/`));
 
@@ -64,11 +70,13 @@ export async function dcatEndpoint(req: Request, env: Env): Promise<Response> {
   document("https://github.com/glossarist/docs/blob/main/fair-self-assessment.md", "FAIR self-assessment of the register");
   document("https://github.com/glossarist/docs/blob/main/cookbook/sparql-cookbook.md", "SPARQL cookbook for glossarist registers");
 
-  const publisher = iri(`${base}/dcat#publisher`);
-  add(cat, iri(`${PREFIXES.dct}publisher`), publisher);
-  add(publisher, iri(`${PREFIXES.rdf}type`), iri(`${PREFIXES.foaf}Agent`));
-  add(publisher, iri(`${PREFIXES.foaf}name`), lit("OIML — International Organization of Legal Metrology (BIML)"));
-  add(publisher, iri(`${PREFIXES.foaf}homepage`), iri("https://www.oiml.org"));
+  if (ownerName) {
+    const publisher = iri(`${base}/dcat#publisher`);
+    add(cat, iri(`${PREFIXES.dct}publisher`), publisher);
+    add(publisher, iri(`${PREFIXES.rdf}type`), iri(`${PREFIXES.foaf}Agent`));
+    add(publisher, iri(`${PREFIXES.foaf}name`), lit(ownerName));
+    if (ownerUrl) add(publisher, iri(`${PREFIXES.foaf}homepage`), iri(ownerUrl));
+  }
 
   const datasetIris: Term[] = [];
   for (const r of regs.results as unknown as RegRow[]) {
@@ -78,7 +86,7 @@ export async function dcatEndpoint(req: Request, env: Env): Promise<Response> {
     add(ds, iri(`${PREFIXES.rdf}type`), iri(`${PREFIXES.dcat}Dataset`));
     add(ds, iri(`${PREFIXES.dct}title`), lit(r.title));
     if (r.subtitle) add(ds, iri(`${PREFIXES.dct}description`), lit(r.subtitle));
-    add(ds, iri(`${PREFIXES.dct}rights`), lit(RIGHTS));
+    add(ds, iri(`${PREFIXES.dct}rights`), lit(rights));
     if (r.edition) add(ds, iri(`${PREFIXES.dct}issued`), date(r.edition, "gYear"));
     for (const lang of JSON.parse(r.languages || "[]") as string[]) {
       add(ds, iri(`${PREFIXES.dct}language`), iri(`http://id.loc.gov/vocabulary/iso639-2/${lang}`));
@@ -91,7 +99,7 @@ export async function dcatEndpoint(req: Request, env: Env): Promise<Response> {
       add(dist, iri(`${PREFIXES.dct}title`), lit(`${r.title} — ${f.slug} export`));
       add(dist, iri(`${PREFIXES.dct}format`), iri(`https://www.iana.org/assignments/media-types/${f.media}`));
       add(dist, iri(`${PREFIXES.dcat}accessURL`), iri(`${base}/v1/registers/${r.id}/exports/${f.slug}`));
-      add(dist, iri(`${PREFIXES.dct}rights`), lit(RIGHTS));
+      add(dist, iri(`${PREFIXES.dct}rights`), lit(rights));
     }
   }
 

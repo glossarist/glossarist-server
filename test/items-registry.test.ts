@@ -24,12 +24,14 @@ describe("item-class registry (#46 slice 1)", () => {
   });
 
   it("exposes the catalog with the honest gating note and no item data", () => {
-    const catalog = itemClassCatalog();
+    const catalog = itemClassCatalog({ BROWSER_MOUNT: "vocab", SITE_MOUNTS: "vocab" } as never);
     expect(catalog.length).toBeGreaterThanOrEqual(2);
     for (const entry of catalog) {
       expect(entry).toHaveProperty("id");
       expect(entry).toHaveProperty("exports");
       expect(String((entry as { note: string }).note)).toMatch(/flag-gated/);
+      const surfaces = (entry as { browserSurfaces?: { list?: string } }).browserSurfaces;
+      if (surfaces?.list) expect(surfaces.list).not.toContain("{mount}");
     }
   });
 

@@ -8,18 +8,24 @@ const CORS = {
   "access-control-allow-headers": "Accept, Authorization",
 };
 
+function rightsLine(m: Record<string, string>): string {
+  let copyright = "";
+  try { copyright = JSON.parse(m.site_config || "{}").copyright || ""; } catch { /* neutral */ }
+  return `> Rights: vocabulary text © their registries${copyright ? ` — ${copyright}` : ""}.`;
+}
+
 export async function llmsFullTxt(_req: Request, env: Env): Promise<Response> {
   const regs = await env.DB.prepare(
     "SELECT id, title, edition, series, languages, concept_count, uri_base FROM registers ORDER BY series, edition",
   ).all();
-  const meta = await env.DB.prepare("SELECT key, value FROM meta WHERE key IN ('build_id', 'generated_at', 'lineage_coverage', 'shacl_pass')").all();
+  const meta = await env.DB.prepare("SELECT key, value FROM meta WHERE key IN ('build_id', 'generated_at', 'lineage_coverage', 'shacl_pass', 'site_config')").all();
   const m = Object.fromEntries((meta.results as { key: string; value: string }[]).map((r) => [r.key, r.value]));
 
   const lines: string[] = [
     "# Glossarist Vocabulary Service — full index",
     "",
     "> Machine-readable terminology registers (ISO 10241-1-style concept entries, SKOS-compatible JSON-LD).",
-    "> Rights: vocabulary text © their registries (VIM/VIML text © JCGM/BIPM/ISO; OIML vocabulary © OIML/BIML).",
+    rightsLine(m),
     "",
     "## How to consume",
     "- Concept identifiers: GET /id/{register}/concept/{uuid} — content-negotiated (JSON-LD default; Accept: text/turtle for Turtle).",

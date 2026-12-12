@@ -10,7 +10,7 @@ export async function itemClassesEndpoint(_req: Request, env: Env): Promise<Resp
   const { results } = await env.DB.prepare("SELECT id, enabled FROM item_classes").all<{ id: string; enabled: number }>();
   const enabled = new Set((results ?? []).filter((r) => r.enabled).map((r) => r.id));
   return json({
-    classes: itemClassCatalog().map((c) => ({ ...c, enabled: enabled.has(String(c.id)) })),
+    classes: itemClassCatalog(env).map((c) => ({ ...c, enabled: enabled.has(String(c.id)) })),
     note: "the registry contract is public; the item data plane is per-class flag-gated",
   });
 }

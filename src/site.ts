@@ -1,12 +1,13 @@
 // Static site serving (issue #25): the concept-browser build streams from R2
-// keyed by the current build id — builds/{build_id}/site/vocab/<path> — so the
-// HTML site, the data, and the API indexes share one version. The build is
-// compiled with base path /vocab, so that prefix is mounted here; the origin
-// root is the platform home page (src/home.ts), with siteKeyFor keeping the
-// /vocab redirect only as a defensive fallback for non-GET methods. Content
-// is immutable per build.
+// keyed by the current build id — builds/{build_id}/site/<mount>/<path> — so
+// the HTML site, the data, and the API indexes share one version. Each mount
+// is declared in the deployment's wrangler vars (SITE_MOUNTS; the primary one
+// is BROWSER_MOUNT); the origin root is the platform home page (src/home.ts),
+// with the first mount's redirect kept only as a defensive fallback for
+// non-GET methods. Content is immutable per build.
 import type { Env } from "./types.js";
 import { problem } from "./http.js";
+import { deployment, sitePrefix } from "./deployment.js";
 
 const CONTENT_TYPES: Record<string, string> = {
   html: "text/html; charset=utf-8",
@@ -37,29 +38,26 @@ const CONTENT_TYPES: Record<string, string> = {
 
 export type SiteKey = { key: string; contentType: string; immutable: boolean } | { redirect: string } | null;
 
-// Mounted site trees under the current build: mount segment → R2 prefix.
-// Each tenant's static build is compiled with its mount as the base path.
-export const SITE_MOUNTS: Record<string, string> = {
-  vocab: "site/vocab",
-  cie: "site/cie",
-};
-
 /**
  * Map a request path to an R2 object key under the current build's site tree.
- * Returns a redirect for the origin root and unprefixed mounts,
- * null for traversal attempts and anything outside every mount.
+ * The mounts come from the deployment's SITE_MOUNTS var. Returns a redirect
+ * for the origin root and unprefixed mounts, null for traversal attempts and
+ * anything outside every mount.
  */
-export function siteKeyFor(pathname: string): SiteKey {
+export function siteKeyFor(pathname: string, env: Env): SiteKey {
   let path: string;
   try {
     path = decodeURIComponent(pathname);
   } catch {
     return null;
   }
-  if (path === "/" || path === "") return { redirect: "/vocab/" };
+  const { mounts } = deployment(env);
+  if (path === "/" || path === "") {
+    return mounts.length ? { redirect: `/${mounts[0]}/` } : null;
+  }
   const seg = path.slice(1).split("/", 1)[0];
-  const prefix = SITE_MOUNTS[seg];
-  if (!prefix) return null;
+  if (!mounts.includes(seg)) return null;
+  const prefix = sitePrefix(seg);
   if (path === `/${seg}`) return { redirect: `/${seg}/` };
   if (path.includes("..") || path.includes("\0")) return null;
 
@@ -74,7 +72,7 @@ export function siteKeyFor(pathname: string): SiteKey {
 }
 
 export async function staticSite(req: Request, env: Env, url: URL): Promise<Response> {
-  const mapped = siteKeyFor(url.pathname);
+  const mapped = siteKeyFor(url.pathname, env);
   if (mapped === null) return problem(404, "not_found", "No such route");
   if ("redirect" in mapped) {
     return new Response(null, { status: 308, headers: { location: mapped.redirect, "access-control-allow-origin": "*" } });

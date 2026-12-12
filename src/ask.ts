@@ -16,6 +16,7 @@
 // one generation per request.
 import { json, problem } from "./http.js";
 import { EMBED_MODEL, embedQuery } from "./semantic.js";
+import { deployment, sitePrefix } from "./deployment.js";
 import type { Env } from "./types.js";
 
 type RawChunk = { id?: string; type?: string; score?: number; text?: string; item?: { key?: string } };
@@ -53,11 +54,12 @@ function definitionsOf(doc: Record<string, unknown>, lang: string | null): strin
   return [];
 }
 
-/** The published concept document: the vocab site tree in R2, else the tenant's static host. */
+/** The published concept document: the browser mount's site tree in R2, else the tenant's static host. */
 async function conceptDoc(env: Env, register: string, uuid: string, buildId: string | null): Promise<Record<string, unknown> | null> {
   try {
-    if (buildId) {
-      const obj = await env.ARTIFACTS.get(`builds/${buildId}/site/vocab/data/${register}/concepts/${encodeURIComponent(uuid)}.json`);
+    const mount = deployment(env).browserMount;
+    if (buildId && mount) {
+      const obj = await env.ARTIFACTS.get(`builds/${buildId}/${sitePrefix(mount)}/data/${register}/concepts/${encodeURIComponent(uuid)}.json`);
       if (obj) return JSON.parse(await obj.text()) as Record<string, unknown>;
     }
     const reg = await env.DB.prepare("SELECT uri_base FROM registers WHERE id = ?").bind(register).first() as { uri_base: string | null } | null;

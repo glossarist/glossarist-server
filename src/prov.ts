@@ -10,7 +10,7 @@ export async function provEndpoint(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
   const base = url.origin;
   const meta = await env.DB.prepare(
-    "SELECT key, value FROM meta WHERE key IN ('build_id', 'generated_at', 'lineage_coverage')",
+    "SELECT key, value FROM meta WHERE key IN ('build_id', 'generated_at', 'lineage_coverage', 'site_config')",
   ).all();
   const m = Object.fromEntries((meta.results as { key: string; value: string }[]).map((r) => [r.key, r.value]));
   if (!m.build_id) return problem(503, "not_ingested", "No build ingested yet");
@@ -26,7 +26,9 @@ export async function provEndpoint(req: Request, env: Env): Promise<Response> {
   if (m.generated_at) add(activity, iri(`${PREFIXES.prov}startedAtTime`), dt(m.generated_at));
   add(activity, iri(`${PREFIXES.prov}used`), entity);
   add(activity, iri(`${PREFIXES.prov}wasAttributedTo`), agent);
-  add(activity, iri(`${PREFIXES.dct}title`), literal("Ingest of the OIML vocabulary build into R2 + D1", { lang: "eng" }));
+    let serviceTitle = "vocabulary";
+  try { serviceTitle = JSON.parse(m.site_config || "{}").title || serviceTitle; } catch { /* neutral default */ }
+  add(activity, iri(`${PREFIXES.dct}title`), literal(`Ingest of the ${serviceTitle} build into R2 + D1`, { lang: "eng" }));
 
   add(entity, iri(`${PREFIXES.rdf}type`), iri(`${PREFIXES.prov}Entity`));
   add(entity, iri(`${PREFIXES.dct}identifier`), literal(m.build_id));
