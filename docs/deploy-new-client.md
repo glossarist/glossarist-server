@@ -8,8 +8,11 @@ site-config — nothing deployment-specific exists in the server source.
 
 - A Cloudflare account id and an authenticated wrangler (`npx wrangler login`).
 - This repository checked out; Node 24+.
-- The client's dataset repository (Glossarist v3 YAML) that builds with
-  `concept-browser generate` + `concept-browser build` (produces `dist/`,
+- The client's dataset project. From zero, one command scaffolds a working
+  one (a valid register and a sample concept included):
+  `npx @glossarist/concept-browser init --id <id> --title "<title>" <dir>`;
+  then replace `datasets/<id>/concepts/*.yaml` with the register's concepts
+  and `npm install && npx concept-browser build` (produces `dist/`,
   `dist/data/`, `dist/site-config.json`).
 - The GLOSS ontology artifacts (`concept-model` `dist/gloss*.ttl|jsonld`).
 
