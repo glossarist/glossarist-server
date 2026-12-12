@@ -64,12 +64,14 @@ A D1-only refresh (data changed, site unchanged): add `--no-r2`.
 ## 4. Verify — never claim done without the gates
 
 ```sh
-node scripts/golden.mjs https://vocab.acme.org        # the golden suite
-node scripts/ingest.mjs ... # (already run) — the switch report
+node scripts/golden.mjs https://vocab.acme.org        # the API golden suite
+node scripts/smoke.mjs  https://vocab.acme.org/vocab  # the real-browser smoke
 ```
 
-plus the real-browser showcase smoke and the brand audit against the served
-site. A deploy is done when the suites pass on the custom domain.
+The smoke follows the deployment's own feature flags (read from the served
+`site-config.json`) and exercises every enabled surface plus the 390px
+viewport; Playwright comes from `PLAYWRIGHT_MODULE` or a local install. A
+deploy is done when both suites pass on the custom domain.
 
 ## 5. Rollback
 

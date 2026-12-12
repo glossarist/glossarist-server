@@ -9,6 +9,7 @@ import { readFileSync, existsSync, readdirSync, statSync, mkdirSync, writeFileSy
 import { join, basename, resolve, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
 import { normalizeDesignation } from "../src/normalize-designation.ts";
+import { parseWranglerConfig, parityGate } from "./lib/deployment-config.mjs";
 import { extractConceptSources } from "../src/concept-sources.ts";
 import { plainDefinition } from "../src/definition-text.ts";
 
@@ -27,19 +28,7 @@ function readDeploymentConfig() {
   const path = resolve(opt("config") ?? "wrangler.jsonc");
   if (!existsSync(path)) return {};
   try {
-    const jsonc = readFileSync(path, "utf8")
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .split("\n").filter((l) => !l.trim().startsWith("//")).join("\n")
-      .replace(/,\s*([}\]])/g, "$1");
-    const cfg = JSON.parse(jsonc);
-    const vars = cfg.vars ?? {};
-    const mounts = String(vars.SITE_MOUNTS ?? "").split(",").map((x) => x.trim()).filter(Boolean);
-    return {
-      mounts,
-      browserMount: String(vars.BROWSER_MOUNT ?? "").trim() || mounts[0] || "",
-      db: cfg.d1_databases?.[0]?.database ?? null,
-      kvNamespace: cfg.kv_namespaces?.[0]?.namespace_id ?? null,
-    };
+    return parseWranglerConfig(readFileSync(path, "utf8"));
   } catch (e) {
     console.error(`deployment config ${path} unreadable: ${e.message}`);
     process.exit(2);
@@ -490,16 +479,7 @@ if (SWITCH) {
     try { execFileSync("npx", ["wrangler", "r2", "object", "get", `glossarist-artifacts/${key}`, "--remote", "--pipe"], { stdio: ["ignore", "ignore", "ignore"], env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: ACCOUNT } }); return true; }
     catch { return false; }
   };
-  const missing = [];
-  if (OLD_BUILD_ID) {
-    for (const m of DEP.mounts) {
-      if (r2has(`builds/${OLD_BUILD_ID}/site/${m}/index.html`) && !r2has(`builds/${BUILD_ID}/site/${m}/index.html`)) missing.push(`site/${m}/index.html`);
-    }
-    if (r2has(`builds/${OLD_BUILD_ID}/ontologies/gloss.ttl`) && !r2has(`builds/${BUILD_ID}/ontologies/gloss.ttl`)) missing.push("ontologies/gloss.ttl");
-  }
-  for (const m of DEP.mounts) {
-    if (!r2has(`builds/${BUILD_ID}/site/${m}/index.html`)) missing.push(`NEW build lacks site/${m}/index.html`);
-  }
+  const missing = parityGate({ oldBuildId: OLD_BUILD_ID, newBuildId: BUILD_ID, mounts: DEP.mounts, r2has });
   if (missing.length) {
     console.error(`REFUSING TO SWITCH — the new build is missing (relative to ${OLD_BUILD_ID ?? "the declared mounts"}):\n  ${missing.join("\n  ")}`);
     console.error("The build is uploaded; fix the run (e.g. add --ontologies or carry the missing mount) and re-run — nothing was switched.");
