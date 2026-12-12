@@ -9,6 +9,24 @@ The dynamic server of the Glossarist suite — Cloudflare Workers deployment ser
 
 Plan: `GLOSSARIST-SERVER-PLAN.md` (workspace). First tenant: OIML vocabularies (oimlsmart/vocab).
 
+## Deploying a client
+
+A deployment is configuration, never source: one wrangler config per client
+(bindings + the manifest vars `SITE_MOUNTS` / `BROWSER_MOUNT` /
+`CANONICAL_ORIGIN`) and the client's own site-config for everything the
+front door and the machine surfaces render about it.
+
+- Provision (D1 + schema, R2, KV, Vectorize with the register metadata
+  index, the wrangler config, the secrets checklist):
+  `node scripts/new-deployment.mjs --name <worker> --mounts <segments> ...`
+- Load the datasets and switch:
+  `node scripts/ingest.mjs --data <client>/dist/data --site <client>/dist --ontologies <dir> --build-id <id> --push --config <config> --r2-via <worker>` —
+  the switch refuses to flip until every declared mount and the ontologies
+  are present in the new build.
+- Operator flow: `docs/deploy-new-client.md`.
+- Configuration reference (manifest vars, secrets, the site-config channels,
+  ingest flags): `docs/configuration.md`.
+
 ## The origin root (front door)
 
 `/` renders a deployment-branded front page from the register catalog and the
