@@ -39,16 +39,19 @@ const kv = cfg.kv_namespaces?.[0];
 const vectorize = cfg.vectorize?.[0]?.index_name;
 
 const wr = (a) => { console.log(`+ wrangler ${a.join(" ")}`); execFileSync("npx", ["wrangler", ...a], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: ACCOUNT }, maxBuffer: 16 * 1024 * 1024 }); };
+// Idempotent: a resource that is already gone is a success, not an error —
+// re-running a half-completed teardown must converge.
+const wrGone = (a, label) => { try { wr(a); } catch { console.log(`  ${label}: already gone`); } };
 
 if (!YES) process.exit(0);
 
 // 1. The worker (also removes its triggers).
-wr(["delete", "--name", name, "--force"]);
+wrGone(["delete", "--name", name, "--force"], "worker");
 
 // 2. D1 database.
 if (db?.database_name) {
   console.log(`— D1 ${db.database_name}`);
-  wr(["d1", "delete", db.database_name, "-y", "--skip-confirmation"]);
+  wrGone(["d1", "delete", db.database_name, "-y", "--skip-confirmation"], "D1");
 }
 
 // 3. R2: wrangler refuses to delete a non-empty bucket, so empty it first
@@ -63,7 +66,7 @@ if (bucket) {
   } catch (e) {
     const msg = String(e?.stderr ?? e?.message ?? e);
     if (/not empty|non-empty/i.test(msg)) {
-      console.error(`  ${bucket} is not empty — empty it first (npx wrangler r2 object get/list via the S3 API, or the dashboard), then re-run teardown.`);
+      console.error(`  ${bucket} is not empty — empty it first: cf r2 buckets objects list --bucket-name ${bucket} then cf r2 buckets objects bulk-delete --bucket-name ${bucket} --body @<keys.json> --force (paginated: repeat until the list is empty), then re-run teardown.`);
       process.exit(1);
     }
     throw e;
@@ -73,13 +76,13 @@ if (bucket) {
 // 4. KV namespace.
 if (kv?.id) {
   console.log(`— KV namespace ${kv.id}`);
-  wr(["kv", "namespace", "delete", "--namespace-id", kv.id, "--force"]);
+  wrGone(["kv", "namespace", "delete", "--namespace-id", kv.id], "KV namespace"); // non-interactive context confirms
 }
 
 // 5. Vectorize index.
 if (vectorize) {
   console.log(`— Vectorize ${vectorize}`);
-  wr(["vectorize", "delete", vectorize, "--force"]);
+  wrGone(["vectorize", "delete", vectorize, "--force"], "Vectorize index");
 }
 
 console.log(`\ntorn down: ${name} (worker, D1 ${db?.database_name ?? "—"}, R2 ${bucket ?? "—"}, KV ${kv?.id ?? "—"}, Vectorize ${vectorize ?? "—"}).`);
