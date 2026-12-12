@@ -89,3 +89,5 @@ mount and the ontologies — it names what is missing and switches nothing.
 - `scripts/smoke.mjs <origin>/<mount>` — the real-browser smoke; it follows
   the deployment's feature flags and exercises every enabled surface plus
   the 390px viewport.
+- `scripts/verify-deployment.mjs <origin> [--mount <segment>]` — the golden
+  suite and the smoke in one command; the single verification entry point.

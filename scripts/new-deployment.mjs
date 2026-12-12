@@ -7,7 +7,7 @@
 //
 //   node scripts/new-deployment.mjs --name acme-vocab --mounts vocab \
 //        --canonical-origin https://vocab.acme.org [--route vocab.acme.org] \
-//        [--db acme-glossarist] [--config wrangler.acme.jsonc] [--dry-run]
+//        [--db acme-glossarist] [--config wrangler.acme.jsonc] [--deploy] [--dry-run]
 //
 // Requires: wrangler authenticated, CLOUDFLARE_ACCOUNT_ID set. Resources
 // that already exist are reused only when their ids are passed explicitly;
@@ -102,6 +102,10 @@ if (DRY) {
 } else {
   writeFileSync(CONFIG_OUT, jsonc + "\n");
   console.log(`\n— wrote ${CONFIG_OUT}`);
+  if (args.includes("--deploy")) {
+    console.log("\n— deploying the worker (secrets added later need one more deploy)");
+    wr(["deploy", "-c", CONFIG_OUT]);
+  }
 }
 
 // 6. The operator's checklist.
@@ -116,7 +120,7 @@ Next steps (values are yours to set — secrets are never scripted):
        npx wrangler secret put OIDC_ISSUER -c ${CONFIG_OUT}      # editorial OIDC role binding
        npx wrangler secret put VC_ISSUER_ID -c ${CONFIG_OUT}     # credential issuer id
        npx wrangler secret put VC_ISSUER_JWK -c ${CONFIG_OUT}    # {ed25519: JWK, mldsa?: JWK}
-  2. Deploy:      npx wrangler deploy -c ${CONFIG_OUT}
+  2. Deploy:      npx wrangler deploy -c ${CONFIG_OUT}   (already done with --deploy; re-run after secrets)
   3. Load data:   build the client site, then
        node scripts/ingest.mjs --data <client>/dist/data --site <client>/dist \\
             --ontologies <concept-model dist> --build-id <date>-v1 --push \\
