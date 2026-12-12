@@ -42,35 +42,66 @@ const wr = (a, opts = {}) => {
   return execFileSync("npx", ["wrangler", ...a], { encoding: "utf8", stdio: opts.quiet ? ["ignore", "pipe", "ignore"] : "inherit", env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: ACCOUNT }, maxBuffer: 16 * 1024 * 1024 });
 };
 
-// 1. D1 + schema.
+// 1. D1 + schema. wrangler's create output varies by version; on failure
+//    (typically "already exists"), look the id up by name.
 console.log(`\n— D1 database ${DB}`);
-const d1Out = wr(["d1", "create", DB, "--json"], { quiet: true });
 let dbId = null;
-try { dbId = JSON.parse(d1Out.slice(d1Out.indexOf("{"))).uuid; } catch { /* printed above on failure */ }
-if (!DRY && !dbId) { console.error("d1 create did not return an id"); process.exit(1); }
+try {
+  const d1Out = wr(["d1", "create", DB], { quiet: true });
+  dbId = (d1Out.match(/"database_id":\s*"([0-9a-f-]{36})"/) ?? [])[1]
+      ?? (d1Out.match(/database_id:\s*([0-9a-f-]{36})/) ?? [])[1] ?? null;
+} catch { /* exists, or the create failed — resolved below */ }
+if (!dbId) {
+  try {
+    const list = wr(["d1", "list", "--json"], { quiet: true });
+    dbId = (JSON.parse(list.slice(list.indexOf("["))).find((d) => d.name === DB) ?? {}).uuid ?? null;
+  } catch { /* printed below */ }
+}
+if (!DRY && !dbId) { console.error(`could not resolve the D1 id for ${DB}`); process.exit(1); }
 if (!DRY) wr(["d1", "execute", DB, "--remote", "-y", "--file", "schema.sql"]);
 
-// 2. R2 bucket.
+// 2. R2 bucket (an existing bucket of the same name is fine — builds are
+//    keyed by build id under the deployment's own prefix).
 console.log(`\n— R2 bucket ${BUCKET}`);
-if (!DRY) wr(["r2", "bucket", "create", BUCKET]);
+if (!DRY) {
+  try { wr(["r2", "bucket", "create", BUCKET]); }
+  catch {
+    // A create failure may mean it already exists and is ours: probe it.
+    try { wr(["r2", "bucket", "info", BUCKET], { quiet: true }); console.log("  already exists (owned)"); }
+    catch { throw new Error(`could not create or resolve the R2 bucket ${BUCKET}`); }
+  }
+}
 
 // 3. KV namespace (the serving switch).
 console.log("\n— KV namespace VERSIONS (the serving switch)");
-const kvOut = wr(["kv", "namespace", "create", "VERSIONS", "--json"], { quiet: true });
+const kvTitle = `${NAME}-versions`;
 let kvId = null;
-try { kvId = JSON.parse(kvOut.slice(kvOut.indexOf("{"))).id; } catch { /* printed above */ }
-if (!DRY && !kvId) { console.error("kv namespace create did not return an id"); process.exit(1); }
+try {
+  const kvOut = wr(["kv", "namespace", "create", kvTitle], { quiet: true });
+  kvId = (kvOut.match(/"id":\s*"([0-9a-f]{32})"/) ?? [])[1]
+      ?? (kvOut.match(/id:\s*([0-9a-f]{32})/) ?? [])[1] ?? null;
+} catch { /* exists, or the create failed — resolved by title below */ }
+if (!kvId) {
+  try {
+    const list = wr(["kv", "namespace", "list"], { quiet: true });
+    kvId = (JSON.parse(list).find((n) => n.title === kvTitle) ?? {}).id ?? null;
+  } catch { /* printed below */ }
+}
+if (!DRY && !kvId) { console.error(`could not resolve the KV namespace id for title ${kvTitle}`); process.exit(1); }
 
-// 4. Vectorize index — the semantic search index, WITH the register metadata
-//    index (a plain index makes ?register= silently match nothing; the
-//    2026-12-09 lesson).
-console.log("\n— Vectorize index glossarist-semantic (1024 dims, cosine, register metadata index)");
+// 4. Vectorize index — PER DEPLOYMENT (never a shared name: two deployments
+//    on one account must not share a semantic index), WITH the register
+//    metadata index (a plain index makes ?register= silently match nothing;
+//    the 2026-12-09 lesson).
+const VECTOR_INDEX = opt("vectorize") ?? `${NAME}-semantic`;
+console.log(`\n— Vectorize index ${VECTOR_INDEX} (1024 dims, cosine, register metadata index)`);
 if (!DRY) {
   try {
-    wr(["vectorize", "create", "glossarist-semantic", "--dimensions", "1024", "--metric", "cosine",
-        "--metadata-index-type", "string", "--metadata-index", "register"]);
+    try { wr(["vectorize", "create", VECTOR_INDEX, "--dimensions", "1024", "--metric", "cosine"]); }
+    catch { console.log("  index already exists"); }
+    wr(["vectorize", "create-metadata-index", VECTOR_INDEX, "--property-name", "register", "--property-type", "string"]);
   } catch {
-    console.error("  vectorize create rejected the metadata flags — create it in the dashboard WITH a string metadata index on `register`, then pass --vectorize <name> on future runs.");
+    console.error(`  the vectorize commands failed — create ${VECTOR_INDEX} in the dashboard WITH a string metadata index on \`register\` (the ?register= filter silently matches nothing without it).`);
   }
 }
 
@@ -89,7 +120,7 @@ const cfg = {
   durable_objects: { bindings: [{ name: "REVIEW_QUEUE", class_name: "ReviewQueueDurableObject" }] },
   migrations: [{ tag: "v1", new_sqlite_classes: ["ReviewQueueDurableObject"] }],
   ai: { binding: "AI" },
-  vectorize: [{ binding: "VECTORIZE", index_name: "glossarist-semantic" }],
+  vectorize: [{ binding: "VECTORIZE", index_name: VECTOR_INDEX }],
   vars: {
     SITE_MOUNTS: MOUNTS.join(","),
     ...(BROWSER_MOUNT ? { BROWSER_MOUNT } : {}),

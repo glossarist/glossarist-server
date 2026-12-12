@@ -10,7 +10,7 @@ site-config — nothing deployment-specific exists in the server source.
 - This repository checked out; Node 24+.
 - The client's dataset project. From zero, one command scaffolds a working
   one (a valid register and a sample concept included):
-  `npx @glossarist/concept-browser init --id <id> --title "<title>" <dir>`;
+  `npx @glossarist/concept-browser init --id <id> --title "<title>" --base-path /vocab <dir>`;
   then replace `datasets/<id>/concepts/*.yaml` with the register's concepts
   and `npm install && npx concept-browser build` (produces `dist/`,
   `dist/data/`, `dist/site-config.json`).
@@ -81,7 +81,18 @@ The smoke follows the deployment's own feature flags (read from the served
 viewport; Playwright comes from `PLAYWRIGHT_MODULE` or a local install. A
 deploy is done when both suites pass on the custom domain.
 
-## 5. Rollback
+## 5. Tear down
+
+```sh
+node scripts/teardown-deployment.mjs --config wrangler.acme.jsonc --yes
+```
+
+Deletes the worker, the D1 database, the R2 bucket, the KV namespace and the
+Vectorize index the config names; refuses the shared environment configs.
+Empty the bucket first if builds remain (wrangler deletes objects one key at
+a time; the dashboard or the S3 API can empty it in one step).
+
+## 6. Rollback
 
 ```sh
 npx wrangler kv key put build_id <previous-build-id> --namespace-id <kv id> --remote

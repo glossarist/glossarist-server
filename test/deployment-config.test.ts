@@ -17,6 +17,7 @@ const WRANGLER = `{
   },
   "d1_databases": [{ "binding": "DB", "database_name": "example-glossarist", "database_id": "aaaa-bbbb" }],
   "kv_namespaces": [{ "binding": "VERSIONS", "id": "kv-namespace-id" }],
+  "r2_buckets": [{ "binding": "ARTIFACTS", "bucket_name": "example-artifacts" }],
   "routes": [{ "pattern": "vocab.example.org", "custom_domain": true }],
 }`;
 
@@ -27,6 +28,7 @@ describe("parseWranglerConfig", () => {
     expect(dep.browserMount).toBe("vocab");
     expect(dep.db).toBe("example-glossarist");
     expect(dep.kvNamespace).toBe("kv-namespace-id");
+    expect(dep.bucket).toBe("example-artifacts");
   });
 
   it("reads the field names of the wrangler schema — database_name and id", () => {
@@ -44,7 +46,7 @@ describe("parseWranglerConfig", () => {
 
   it("returns an empty manifest for a config without vars or bindings", () => {
     const dep = parseWranglerConfig("{}");
-    expect(dep).toEqual({ mounts: [], browserMount: "", db: null, kvNamespace: null });
+    expect(dep).toEqual({ mounts: [], browserMount: "", db: null, kvNamespace: null, bucket: null });
   });
 
   it("does not let a URL's double slash be eaten as a comment", () => {
