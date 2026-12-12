@@ -38,6 +38,10 @@ const CONTENT_TYPES: Record<string, string> = {
 
 export type SiteKey = { key: string; contentType: string; immutable: boolean } | { redirect: string } | null;
 
+/** Extensions that mark a request as a FILE: anything else with a dot in the
+ *  final segment is a page route (concept ids like "1.1"). */
+const KNOWN_FILE_EXTENSIONS = new Set(Object.keys(CONTENT_TYPES));
+
 /**
  * Map a request path to an R2 object key under the current build's site tree.
  * The mounts come from the deployment's SITE_MOUNTS var. Returns a redirect
@@ -99,9 +103,13 @@ export async function staticSite(req: Request, env: Env, url: URL): Promise<Resp
     // not a route.
     const mountRoot = mapped.key.split("/").slice(0, 2).join("/"); // site/vocab | site/cie
     const basename = mapped.key.split("/").pop() ?? "";
+    const ext = basename.includes(".") ? (basename.split(".").pop() ?? "").toLowerCase() : "";
     const shell = await env.ARTIFACTS.get(`builds/${build.value}/${mountRoot}/404.html`);
     if (shell) {
-      const isPageRoute = !basename.includes(".");
+      // A page route is a path whose final segment does not carry a KNOWN
+      // file extension: concept ids like "1.1" and "r21-2007-46" are routes
+      // (their dots are not extensions), while "app.abc123.js" is a file.
+      const isPageRoute = !KNOWN_FILE_EXTENSIONS.has(ext);
       return new Response(shell.body, {
         status: isPageRoute ? 200 : 404,
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*" },

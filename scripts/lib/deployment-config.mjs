@@ -7,7 +7,7 @@
  * Parse a wrangler config's text (JSONC: line and block comments, trailing
  * commas) into the deployment manifest the ingest needs.
  * Field names follow the wrangler schema: d1_databases[].database_name,
- * kv_namespaces[].id.
+ * kv_namespaces[].id, r2_buckets[].bucket_name.
  */
 export function parseWranglerConfig(text) {
   const jsonc = text
@@ -22,6 +22,7 @@ export function parseWranglerConfig(text) {
     browserMount: String(vars.BROWSER_MOUNT ?? "").trim() || mounts[0] || "",
     db: cfg.d1_databases?.[0]?.database_name ?? null,
     kvNamespace: cfg.kv_namespaces?.[0]?.id ?? null,
+    bucket: cfg.r2_buckets?.[0]?.bucket_name ?? null,
   };
 }
 

@@ -362,8 +362,8 @@ const R2_CONCURRENCY = Number(process.env.R2_CONCURRENCY ?? 12);
 const WRANGLER_BIN = resolve("node_modules/.bin/wrangler");
 const wranglerArgs = (key, path) =>
   existsSync(WRANGLER_BIN)
-    ? [WRANGLER_BIN, ["r2", "object", "put", `glossarist-artifacts/${key}`, "--file", path, "--remote"]]
-    : ["npx", ["wrangler", "r2", "object", "put", `glossarist-artifacts/${key}`, "--file", path, "--remote"]];
+    ? [WRANGLER_BIN, ["r2", "object", "put", `${DEP.bucket}/${key}`, "--file", path, "--remote"]]
+    : ["npx", ["wrangler", "r2", "object", "put", `${DEP.bucket}/${key}`, "--file", path, "--remote"]];
 const putOnce = ([bin, args]) => new Promise((res, rej) => {
   execFile(bin, args, { env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: ACCOUNT }, stdio: "ignore", shell: process.platform === "win32" }, (err) => (err ? rej(err) : res()));
 });
@@ -476,7 +476,7 @@ if (SWITCH) {
   // build carries for the declared mounts and the ontologies — the switch
   // 404s exactly what is missing (the 2026-12-11 /ontologies lesson).
   const r2has = (key) => {
-    try { execFileSync("npx", ["wrangler", "r2", "object", "get", `glossarist-artifacts/${key}`, "--remote", "--pipe"], { stdio: ["ignore", "ignore", "ignore"], env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: ACCOUNT } }); return true; }
+    try { execFileSync("npx", ["wrangler", "r2", "object", "get", `${DEP.bucket}/${key}`, "--remote", "--pipe"], { stdio: ["ignore", "ignore", "ignore"], env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: ACCOUNT } }); return true; }
     catch { return false; }
   };
   const missing = parityGate({ oldBuildId: OLD_BUILD_ID, newBuildId: BUILD_ID, mounts: DEP.mounts, r2has });

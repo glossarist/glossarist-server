@@ -4,6 +4,7 @@ export interface DeploymentManifest {
   browserMount: string;
   db: string | null;
   kvNamespace: string | null;
+  bucket: string | null;
 }
 export function parseWranglerConfig(text: string): DeploymentManifest;
 export function parityGate(args: {

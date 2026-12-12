@@ -25,6 +25,19 @@ function get(env: Env, path: string): Promise<Response> {
 }
 
 describe("staticSite fallback chain", () => {
+  it("serves the SPA shell with 200 for a dotted concept id — the dot is not a file extension", async () => {
+    const e = env({ [`builds/${BUILD}/site/vocab/404.html`]: SHELL });
+    const res = await get(e, "/vocab/dataset/proof-vocab/concept/1.1");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");
+  });
+
+  it("keeps status 404 for a missing file with a real extension", async () => {
+    const e = env({ [`builds/${BUILD}/site/vocab/404.html`]: SHELL });
+    const res = await get(e, "/vocab/assets/app.abc123.js");
+    expect(res.status).toBe(404);
+  });
+
   it("serves a concept deep link via its directory index.html (dotted segment)", async () => {
     const e = env({ [`builds/${BUILD}/site/vocab/dataset/vim-2012/concept/1.1/index.html`]: HTML });
     const res = await get(e, "/vocab/dataset/vim-2012/concept/1.1");

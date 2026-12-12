@@ -14,7 +14,7 @@ Single-mount deployments need no edits to anything shown here.
 ## 1. The client: a dataset project that builds
 
 ```sh
-npx @glossarist/concept-browser init --id my-vocab --title "My Vocabulary" my-vocab
+npx @glossarist/concept-browser init --id my-vocab --title "My Vocabulary" --base-path /vocab my-vocab
 cd my-vocab && npm install && npx concept-browser build && cd ..
 ```
 
@@ -78,6 +78,10 @@ devDependency plus one browser download
 
 ## Operate
 
+- **Tear a deployment down** (the worker, D1, R2, KV, Vectorize — read from
+  the config; refuses the shared environment configs):
+  `node scripts/teardown-deployment.mjs --config wrangler.my-vocab.jsonc --yes`
+  (empty the R2 bucket first if builds remain).
 - **Rollback**: `npx wrangler kv key put build_id <previous-id> --namespace-id <id> --remote`; worker code: `npx wrangler rollback -c <config>`.
 - **Content refresh** (data changed, site unchanged): the same ingest with `--no-r2`.
 - **A new client-browser version**: rebuild the client, then the same switching ingest.

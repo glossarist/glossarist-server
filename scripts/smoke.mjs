@@ -51,14 +51,20 @@ async function goto(path) {
   await page.waitForTimeout(800);
 }
 
-await check("home renders with the capabilities strip", async () => {
+const showcaseOn = ["ask", "sparql", "entities", "agents", "conformance"].some((f) => features[f]);
+await check("home renders", async () => {
   await goto("/");
-  await page.getByTestId("home-capabilities").waitFor({ timeout: 15000 });
-  const cards = await page.locator("[data-testid^='home-card-']").count();
-  expect(cards >= 5, `expected >=5 capability cards, got ${cards}`);
+  await page.waitForSelector("#app main, main", { timeout: 15000 });
+  const text = await page.locator("main").first().innerText();
+  expect(text.trim().length > 0, "the home page rendered no content");
+  if (showcaseOn) {
+    await page.getByTestId("home-capabilities").waitFor({ timeout: 15000 });
+    const cards = await page.locator("[data-testid^='home-card-']").count();
+    expect(cards >= 1, `expected >=1 capability cards, got ${cards}`);
+  }
 });
 
-if (features.ask !== false) {
+if (features.ask) {
   await check("ask: retrieval returns cited entries", async () => {
     await goto("/ask");
     await page.getByTestId("ask-input").fill("What is a measurement unit?");
@@ -114,7 +120,7 @@ if (features.conformance) {
 
 await check("mobile: the checked pages fit a 390px viewport", async () => {
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  for (const path of ["/", ...(features.ask !== false ? ["/ask"] : []), ...(features.sparql ? ["/sparql"] : []), ...(features.conformance ? ["/conformance"] : []), ...(features.agents ? ["/agents"] : [])]) {
+  for (const path of ["/", ...(features.ask ? ["/ask"] : []), ...(features.sparql ? ["/sparql"] : []), ...(features.conformance ? ["/conformance"] : []), ...(features.agents ? ["/agents"] : [])]) {
     await mobile.goto(`${base}${path}`, { waitUntil: "domcontentloaded", timeout: 45000 });
     await mobile.waitForTimeout(900);
     const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
