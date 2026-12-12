@@ -7,7 +7,8 @@ import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const base = process.argv[2] ?? "https://vocab.oimlsmart.org";
+const base = process.argv[2] ?? "";
+if (!base) { console.error("usage: dcat-harvest-check.mjs <origin>"); process.exit(2); }
 let pass = 0, fail = 0;
 const check = (name, ok, detail = "") => { ok ? pass++ : fail++; console.log(`${ok ? "PASS" : "FAIL"} ${name}${detail ? ` — ${detail}` : ""}`); };
 
@@ -26,7 +27,7 @@ const expand = (v) => (typeof v === "string" && v.includes(":") && !v.startsWith
 const nodes = doc["@graph"] ?? [];
 const datasets = nodes.filter((n) => JSON.stringify(n["@type"] ?? "").includes("Dataset"));
 check("dcat:Datasets present", datasets.length > 0, `${datasets.length} datasets`);
-const stable = datasets.every((d) => String(d["@id"]).startsWith("https://vocab.oimlsmart.org/"));
+const stable = datasets.every((d) => String(d["@id"]).startsWith(`${base}/`));
 check("dataset IRIs stable (canonical origin regardless of serving host)", stable, datasets.slice(0, 2).map((d) => d["@id"]).join(", "));
 const withDistributions = datasets.filter((d) => JSON.stringify(d).includes("istribution"));
 check("datasets carry distributions", withDistributions.length === datasets.length, `${withDistributions.length}/${datasets.length}`);
@@ -43,7 +44,7 @@ check("turtle parses non-trivially", ttlText.length > 1000, `${ttlText.length} b
 
 // same document, other host → same dataset IRIs
 if (base.includes("workers.dev")) {
-  const alt = await fetch("https://vocab.oimlsmart.org/dcat", { headers: { accept: "application/ld+json" } });
+  const alt = await fetch(`${base}/dcat`, { headers: { accept: "application/ld+json" } });
   const altDoc = JSON.parse(await alt.text());
   const ids = (g) => (g["@graph"] ?? []).filter((n) => JSON.stringify(n["@type"] ?? "").includes("Dataset")).map((n) => n["@id"]).sort();
   check("dataset IRIs identical across hosts", JSON.stringify(ids(doc)) === JSON.stringify(ids(altDoc)));

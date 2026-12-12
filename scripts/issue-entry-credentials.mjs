@@ -13,8 +13,10 @@ import { readFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
 const opt = (k) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };
-const via = (opt('via') ?? 'https://vocab.oimlsmart.org').replace(/\/$/, '');
-const registers = (opt('register') ?? 'viml-2022').split(',').map((s) => s.trim()).filter(Boolean);
+const via = (opt('via') ?? '').replace(/\/$/, '');
+if (!via) { console.error('--via <worker url> is required'); process.exit(2); }
+const registers = (opt('register') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+if (!registers.length) { console.error('--register <id[,id]> is required'); process.exit(2); }
 const dry = args.includes('--dry-run');
 
 let token = opt('token');

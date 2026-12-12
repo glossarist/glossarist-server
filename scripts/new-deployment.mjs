@@ -96,9 +96,13 @@ const cfg = {
     ...(ORIGIN ? { CANONICAL_ORIGIN: ORIGIN } : {}),
   },
 };
-const jsonc = JSON.stringify(cfg, null, 2).replace(/"(version|cache)":/g, '"$1":');
-writeFileSync(CONFIG_OUT, jsonc + "\n");
-console.log(`\n— wrote ${CONFIG_OUT}`);
+const jsonc = JSON.stringify(cfg, null, 2);
+if (DRY) {
+  console.log(`\n— dry run: would write ${CONFIG_OUT}:\n${jsonc}`);
+} else {
+  writeFileSync(CONFIG_OUT, jsonc + "\n");
+  console.log(`\n— wrote ${CONFIG_OUT}`);
+}
 
 // 6. The operator's checklist.
 console.log(`
