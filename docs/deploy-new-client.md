@@ -67,9 +67,14 @@ A D1-only refresh (data changed, site unchanged): add `--no-r2`.
 ## 4. Verify — never claim done without the gates
 
 ```sh
-node scripts/golden.mjs https://vocab.acme.org        # the API golden suite
-node scripts/smoke.mjs  https://vocab.acme.org/vocab  # the real-browser smoke
+node scripts/verify-deployment.mjs https://vocab.acme.org --mount vocab
 ```
+
+One command runs the API golden suite and the real-browser smoke (the
+latter follows the deployment's feature flags and checks the 390px viewport;
+it needs one devDependency plus one browser download:
+`npm i -D playwright && npx playwright install chromium`). The suites can
+also be run individually: `scripts/golden.mjs` and `scripts/smoke.mjs`.
 
 The smoke follows the deployment's own feature flags (read from the served
 `site-config.json`) and exercises every enabled surface plus the 390px
