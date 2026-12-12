@@ -23,6 +23,7 @@
 // With no configuration the page renders with neutral defaults: the request
 // hostname as the name, system type, a grayscale palette, no marks.
 import type { Env } from "./types.js";
+import { deployment } from "./deployment.js";
 
 const LANG_NAMES: Record<string, string> = {
   eng: "English", fra: "French", deu: "German", spa: "Spanish", pol: "Polish",
@@ -266,9 +267,16 @@ function themeCss(cfg: SiteConfigLike): string {
 html.dark{${vars(D)}--color-accent:${accentDark};--on-accent:${onAccent(accentDark)};color-scheme:dark;}`;
 }
 
-function renderHome(rows: RegisterRow[], meta: Record<string, string>, origin: string, hostname: string): string {
+function renderHome(
+  rows: RegisterRow[],
+  meta: Record<string, string>,
+  origin: string,
+  hostname: string,
+  browserMount = "",
+): string {
   const cfg = parseConfig(meta);
-  const base = (cfg.branding?.basePath ?? cfg.basePath ?? "").replace(/\/+$/, "");
+  const fallbackBase = browserMount ? `/${browserMount}` : "";
+  const base = (cfg.branding?.basePath ?? cfg.basePath ?? fallbackBase).replace(/\/+$/, "");
   const registers = rows.length;
   const concepts = rows.reduce((n, r) => n + (r.concept_count ?? 0), 0);
   const name = cfg.title || hostname;
@@ -554,6 +562,7 @@ export async function homePage(req: Request, env: Env): Promise<Response> {
     Object.fromEntries(((metaRows.results as { key: string; value: string }[]) ?? []).map((r) => [r.key, r.value])),
     url.origin,
     url.hostname,
+    deployment(env).browserMount,
   );
   return new Response(req.method === "HEAD" ? null : html, {
     status: 200,

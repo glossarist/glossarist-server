@@ -20,11 +20,11 @@ for (const [label, value] of [["build", BUILD], ["mount", MOUNT]]) {
   if (!/^[a-z0-9-]+$/.test(value)) { console.error(`bad ${label} id: ${value}`); process.exit(2); }
 }
 
-let token = opt("upload-token");
+let token = opt("upload-token") ?? process.env.ADMIN_TOKEN;
 if (!token) {
   try { token = readFileSync(".dev.vars", "utf8").split("\n").find((l) => l.startsWith("ADMIN_TOKEN="))?.split("=")[1]?.trim().replace(/^"|"$/g, ""); } catch { /* checked below */ }
 }
-if (!token) { console.error("--upload-token or ADMIN_TOKEN in .dev.vars required"); process.exit(2); }
+if (!token) { console.error("--upload-token, ADMIN_TOKEN in the environment, or ADMIN_TOKEN in .dev.vars required"); process.exit(2); }
 
 const keys = [];
 (function walk(dir) {

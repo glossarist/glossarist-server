@@ -51,10 +51,11 @@ feature (multi-language search, per-section workflows, exports at scale).
    per register (`x-glossarist.stateMachine` + `identities.controlBody`
    with THEIR people). We validate the machine profile; we do not author it.
 7. **Golden against the new origin** (auto) — golden.mjs
-   `https://iev.vocab.example.org` must pass all cases (the suite is
-   tenant-agnostic by design: no OIML-specific assertions). Note: the
-   `site-cie-index` case is OIML-account-specific — the runbook should
-   parametrize origin-specific cases; flag for the golden runner.
+   `https://iev.vocab.example.org` must pass the core suite all cases (the
+   default `--suite core` is tenant-agnostic by design: it discovers the
+   deployment's own terms for its search/MCP checks and carries no
+   reference-deployment literals; the `site-cie-index` case and the other
+   OIML-account cases are quarantined under `--suite full`).
 8. **Handoff** (GATE) — credentials, runbook URL, escalation contact.
 
 ## Metering expectations (runbook §3)
@@ -75,8 +76,6 @@ feature (multi-language search, per-section workflows, exports at scale).
 3. Custom-domain CNAME mechanics for an external tenant's zone.
 4. Tenant-admin auth for step 6 (workflow PUT is ADMIN_TOKEN-gated today;
    the OAuth role binding is the real answer — sequencing decision).
-5. The golden runner's origin-specific cases need a `--suite core|full`
-   split before onboarding tenant #1.
 
 ## Explicitly NOT in this dry run
 

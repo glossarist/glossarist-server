@@ -1,8 +1,24 @@
 {
- "description": "Golden e2e cases run against the live deployment after deploy (scripts/golden.mjs). Includes refusal behavior; French included per red-team pass 9.",
+ "description": "Golden e2e cases run against a live deployment (scripts/golden.mjs). Unmarked cases belong to the universal core suite (any deployment); cases marked suite: 'oiml' assert the reference multi-tenant deployment's registers, entities, credentials and mounts.",
  "cases": [
   {
+   "name": "healthz",
+   "path": "/healthz",
+   "expect": {
+    "status": 200
+   }
+  },
+  {
    "name": "registers-catalog",
+   "path": "/v1/registers",
+   "expect": {
+    "status": 200,
+    "registers-min": 1
+   }
+  },
+  {
+   "name": "registers-catalog-oiml",
+   "suite": "oiml",
    "path": "/v1/registers",
    "expect": {
     "status": 200,
@@ -19,6 +35,7 @@
   },
   {
    "name": "search-french",
+   "suite": "oiml",
    "path": "/v1/search?q=mesurage&lang=fra",
    "expect": {
     "status": 200,
@@ -42,7 +59,7 @@
   },
   {
    "name": "unknown-concept-404",
-   "path": "/v1/concepts/does-not-exist?register=vim-2012",
+   "path": "/v1/concepts/does-not-exist?register=does-not-exist",
    "expect": {
     "status": 404,
     "problem": true
@@ -73,6 +90,7 @@
   },
   {
    "name": "sparql-french-answer",
+   "suite": "oiml",
    "path": "/sparql?query=PREFIX%20skos%3A%20%3Chttp%3A%2F%2Fwww.w3.org%2F2004%2F02%2Fskos%2Fcore%23%3E%20SELECT%20%3Fl%20WHERE%20%7B%20%3Fc%20skos%3AprefLabel%20%3Fl%20FILTER%20(lang(%3Fl)%20%3D%20%22fra%22)%20%7D%20LIMIT%203",
    "expect": {
     "status": 200,
@@ -112,6 +130,7 @@
   },
   {
    "name": "mcp-search-concepts",
+   "suite": "oiml",
    "path": "/mcp",
    "method": "POST",
    "body": {
@@ -142,7 +161,6 @@
     "content-type": "application/ld+json",
     "contains": [
      "dcat:Catalog",
-     "JCGM",
      "fair-self-assessment.md"
     ]
    }
@@ -155,8 +173,21 @@
     "status": 200,
     "content-type": "text/turtle",
     "contains": [
+     "dcat:Catalog"
+    ]
+   }
+  },
+  {
+   "name": "dcat-oiml-rights",
+   "suite": "oiml",
+   "path": "/dcat",
+   "accept": "application/ld+json",
+   "expect": {
+    "status": 200,
+    "content-type": "application/ld+json",
+    "contains": [
      "dcat:Catalog",
-     "JCGM"
+     "OIML Vocabularies"
     ]
    }
   },
@@ -231,14 +262,22 @@
     "contains": [
      "How to use this site",
      "/ontologies/gloss-shacl",
-     "/vocab/ask",
+     "/{mount}/ask",
      "/v1/registers"
     ]
    }
   },
   {
+   "name": "site-mount-index",
+   "path": "/{mount}/",
+   "expect": {
+    "status": 200,
+    "content-type": "text/html"
+   }
+  },
+  {
    "name": "site-spa-route",
-   "path": "/vocab/no-such-page",
+   "path": "/{mount}/no-such-page",
    "expect": {
     "status": 200,
     "content-type": "text/html"
@@ -246,7 +285,7 @@
   },
   {
    "name": "site-missing-asset",
-   "path": "/vocab/_astro/no-such-chunk.js",
+   "path": "/{mount}/_astro/no-such-chunk.js",
    "expect": {
     "status": 404,
     "content-type": "text/html"
@@ -254,7 +293,7 @@
   },
   {
    "name": "site-data-ttl",
-   "path": "/vocab/data/versions.ttl",
+   "path": "/{mount}/data/versions.ttl",
    "expect": {
     "status": 200,
     "content-type": "text/turtle"
@@ -290,6 +329,25 @@
    }
   },
   {
+   "name": "openapi-json",
+   "path": "/openapi.json",
+   "expect": {
+    "status": 200,
+    "content-type": "application/json",
+    "contains": [
+     "\"openapi\""
+    ]
+   }
+  },
+  {
+   "name": "llms-txt",
+   "path": "/llms.txt",
+   "expect": {
+    "status": 200,
+    "content-type": "text/plain"
+   }
+  },
+  {
    "name": "conformance-json",
    "path": "/conformance",
    "expect": {
@@ -302,6 +360,7 @@
   },
   {
    "name": "semantic-search",
+   "suite": "oiml",
    "path": "/v1/search?q=instrument%20for%20measuring&semantic=true",
    "expect": {
     "status": 200,
@@ -310,6 +369,7 @@
   },
   {
    "name": "search semantic register filter",
+   "suite": "oiml",
    "path": "/v1/search?q=calibration&semantic=true&register=viml-2013&limit=5",
    "expect": {
     "status": 200,
@@ -319,6 +379,7 @@
   },
   {
    "name": "semantic-cross-lingual",
+   "suite": "oiml",
    "path": "/v1/search?q=quantity%20intended%20to%20be%20measured&semantic=true&lang=fra",
    "expect": {
     "status": 200,
@@ -327,6 +388,7 @@
   },
   {
    "name": "site-cie-index",
+   "suite": "oiml",
    "path": "/cie/",
    "expect": {
     "status": 200,
@@ -335,6 +397,7 @@
   },
   {
    "name": "sparql-cross-tenant",
+   "suite": "oiml",
    "path": "/sparql?query=PREFIX%20skos%3A%20%3Chttp%3A%2F%2Fwww.w3.org%2F2004%2F02%2Fskos%2Fcore%23%3E%20SELECT%20%3Fc%20%3Fl%20WHERE%20%7B%20%3Fc%20skos%3AprefLabel%20%3Fl%20.%20FILTER(regex(str(%3Fc)%2C%20%22cie%22))%20%7D%20LIMIT%203",
    "expect": {
     "status": 200,
@@ -369,7 +432,7 @@
    "path": "/v1/proposals",
    "method": "POST",
    "body": {
-    "register": "vim-2012",
+    "register": "example",
     "title": "x",
     "changes": [
      {
@@ -393,6 +456,7 @@
   },
   {
    "name": "proposal-no-bridge-honest",
+   "suite": "oiml",
    "path": "/v1/proposals",
    "method": "POST",
    "body": {
@@ -431,6 +495,7 @@
   },
   {
    "name": "items-served",
+   "suite": "oiml",
    "path": "/v1/items?register=si-units&class=unit",
    "expect": {
     "status": 200,
@@ -442,6 +507,7 @@
   },
   {
    "name": "ask-retrieval",
+   "suite": "oiml",
    "path": "/v1/ask?q=measurand&mode=search",
    "expect": {
     "status": 200,
@@ -453,6 +519,7 @@
   },
   {
    "name": "issuer-keys",
+   "suite": "oiml",
    "path": "/v1/keys",
    "expect": {
     "status": 200,
@@ -464,6 +531,7 @@
   },
   {
    "name": "recognized-entities",
+   "suite": "oiml",
    "path": "/v1/entities?register=vim-2012",
    "expect": {
     "status": 200,
@@ -476,6 +544,7 @@
   },
   {
    "name": "verify-entry-credential",
+   "suite": "oiml",
    "path": "/v1/registers/viml-2022/verify",
    "method": "POST",
    "body": {
@@ -498,7 +567,7 @@
     "status": 200,
     "content-type": "text/turtle",
     "contains": [
-     "Gloss SKOS Profile",
+     "GLOSS SKOS Profile",
      "prof:"
     ]
    }

@@ -2,6 +2,7 @@
 export interface DeploymentManifest {
   mounts: string[];
   browserMount: string;
+  canonicalOrigin: string | null;
   db: string | null;
   kvNamespace: string | null;
   bucket: string | null;

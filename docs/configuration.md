@@ -2,11 +2,12 @@
 
 Everything a deployment sets lives in one of four places — never in the
 server source. This page is the complete list; the operator flow is
-`docs/deploy-new-client.md`.
+`docs/deploy-new-client.md` and the complete journey is `docs/end-to-end.md`.
 
 ## 1. The wrangler config — bindings and the deployment manifest
 
-One `wrangler.<name>.jsonc` per deployment (the provisioner writes it):
+One `wrangler.<name>.jsonc` per deployment (the provisioner writes it; a
+hand-written example is [`wrangler.example.jsonc`](../wrangler.example.jsonc)):
 bindings (D1 `DB`, R2 `ARTIFACTS`, KV `VERSIONS`, Vectorize `VECTORIZE`, AI)
 plus the manifest **vars** the worker resolves at runtime:
 
@@ -47,7 +48,9 @@ Machine surfaces and the front door read it at request time:
 - `features.powered_by` `{message | title, url}` — the footer credit.
 - `social.github`, `footer_nav` `[{label, route}]` — footer links.
 - `dataset_groups` `[{id, label, kind}]` — the front door's series labels/order.
-- `base_path` — the browser's mount path (consumed by the browser build).
+- `base_path` — the browser's mount path (consumed by the browser build and
+  the front door; falls back to `BROWSER_MOUNT` from the wrangler config when
+  omitted).
 
 **Front-door extensions** (read by the server, passed through by the
 generator because they live under `branding`):
@@ -55,9 +58,10 @@ generator because they live under `branding`):
 - `branding.font_css` — the deployment's self-hosted font-kit stylesheet.
 - `branding.theme_light` / `theme_dark` — `{paper, paper_soft, paper_raised,
   ink, ink_soft, ink_muted, rule, rule_soft}` — the palette, both themes.
-- `branding.base_path` — the mount segment the front door composes its
-  browser links from (the generator passes `branding` through wholesale but
-  cherry-picks top-level keys, so this rides under `branding`).
+- `branding.base_path` — optional override for the mount segment the front
+  door composes its browser links from (also supported for builds produced
+  by older `@glossarist/concept-browser` versions that did not emit top-level
+  `basePath`).
 
 With no site-config the front door renders neutral defaults: the request
 hostname as the name, system type, a grayscale palette, no marks.
@@ -66,17 +70,18 @@ hostname as the name, system type, a grayscale palette, no marks.
 
 | Flag | Meaning |
 |---|---|
-| `--data <dir>` | Required. The client build's `dist/data/`. |
-| `--site <dir>` | The client build's `dist/` — staged under `site/<mount>/`. |
+| `--site <dir>` | The client build's `dist/` — staged under `site/<mount>/`; implies `--data <dir>/data`. |
+| `--data <dir>` | The client build's `dist/data/` (when not given via `--site`). |
 | `--mount <segment>` | The `--site` mount; default: the browser mount from the config. |
-| `--ontologies <dir>` | The GLOSS artifacts (`*.ttl`, `*.jsonld`) staged under `ontologies/`. |
-| `--build-id <id>` | The immutable build id. |
+| `--ontologies <dir>` | The GLOSS artifacts (`*.ttl`, `*.jsonld`) staged under `ontologies/`. Default: this repository's bundled `ontologies/`. |
+| `--no-ontologies` | Skip the ontology upload. |
+| `--build-id <id>` | The immutable build id (default: UTC timestamp `bYYYYMMDD-HHMMSS`). |
 | `--push` | Write (without it: dry run). |
-| `--config <path>` | The wrangler config to read defaults from. |
+| `--config <path>` | The wrangler config to read defaults from. Always pass it: without it the ingest falls back to this repository's own `wrangler.jsonc` and prints a warning. |
 | `--db <name>` | The D1 database (default: the config's D1 binding). |
 | `--no-switch` | Tenant carry: upload but never touch the switch or the site-config. |
 | `--no-r2` | D1-only refresh. |
-| `--r2-via <url>` | Upload through a worker's batched route instead of per-object wrangler calls. |
+| `--r2-via <url>` | Upload through a worker's batched route instead of per-object wrangler calls (token: `--upload-token`, `ADMIN_TOKEN` in the environment, or `ADMIN_TOKEN` in `.dev.vars`). |
 | `--local` | Staging/local proof mode. |
 
 The switching run refuses to flip the KV `build_id` until the new build
@@ -85,9 +90,14 @@ mount and the ontologies — it names what is missing and switches nothing.
 
 ## 5. Verification tooling
 
-- `scripts/golden.mjs <origin>` — the API-level golden suite.
+- `scripts/golden.mjs <origin> [--suite core|full] [--cases a,b] [--config <path>] [--mount <seg>]` —
+  the API-level golden suite. `core` (default) is the deployment-agnostic
+  contract — it also discovers a live designation from the deployment's own
+  SPARQL endpoint and exercises `/v1/search` and MCP with it. `full` adds
+  the reference deployment's tenant-specific cases.
 - `scripts/smoke.mjs <origin>/<mount>` — the real-browser smoke; it follows
   the deployment's feature flags and exercises every enabled surface plus
   the 390px viewport.
-- `scripts/verify-deployment.mjs <origin> [--mount <segment>]` — the golden
-  suite and the smoke in one command; the single verification entry point.
+- `scripts/verify-deployment.mjs <origin> [--config <path>] [--mount <seg>] [--suite core|full]` —
+  the golden suite and the smoke in one command; `--config` supplies the
+  origin and mount defaults; the single verification entry point.

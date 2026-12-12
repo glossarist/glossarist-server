@@ -33,7 +33,7 @@ if (!NAME || !MOUNTS.length || !CONFIG_OUT) {
   console.error("usage: new-deployment.mjs --name <worker> --mounts <seg,seg> [--canonical-origin <url>] [--route <domain>] [--db <name>] [--bucket <name>] [--config <out>] [--dry-run]");
   process.exit(2);
 }
-if (!ACCOUNT && !DRY) { console.error("CLOUDFLARE_ACCOUNT_ID required"); process.exit(2); }
+if (!ACCOUNT && !DRY) { console.error("CLOUDFLARE_ACCOUNT_ID required (run `npx wrangler whoami` to find it)"); process.exit(2); }
 if (existsSync(CONFIG_OUT)) { console.error(`refusing to overwrite ${CONFIG_OUT}`); process.exit(2); }
 
 const wr = (a, opts = {}) => {
@@ -140,6 +140,7 @@ if (DRY) {
 }
 
 // 6. The operator's checklist.
+const originHint = ORIGIN ?? (ROUTE ? `https://${ROUTE}` : `<worker-url>`);
 console.log(`
 Next steps (values are yours to set — secrets are never scripted):
 
@@ -153,10 +154,11 @@ Next steps (values are yours to set — secrets are never scripted):
        npx wrangler secret put VC_ISSUER_JWK -c ${CONFIG_OUT}    # {ed25519: JWK, mldsa?: JWK}
   2. Deploy:      npx wrangler deploy -c ${CONFIG_OUT}   (already done with --deploy; re-run after secrets)
   3. Load data:   build the client site, then
-       node scripts/ingest.mjs --data <client>/dist/data --site <client>/dist \\
-            --ontologies <concept-model dist> --build-id <date>-v1 --push \\
-            --db ${DB} --config ${CONFIG_OUT} --r2-via <worker-url>
-     The switch refuses to flip unless every declared mount (${MOUNTS.join(", ")})
-     and the ontologies are present in the new build.
-  4. Verify:      node scripts/golden.mjs <origin> and the showcase smoke.
+       ADMIN_TOKEN=<your-token> node scripts/ingest.mjs --site <client>/dist --push \\
+            --config ${CONFIG_OUT} --r2-via ${originHint}
+     Bundled GLOSS ontologies upload automatically; the switch refuses to flip
+     unless every declared mount (${MOUNTS.join(", ")}) and the ontologies are present.
+  4. Verify:      node scripts/verify-deployment.mjs ${originHint} --config ${CONFIG_OUT}
+  5. Optional:    populate semantic search & Ask embeddings:
+       ADMIN_TOKEN=<your-token> node scripts/embed-walk.mjs --base ${originHint}
 `);

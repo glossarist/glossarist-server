@@ -32,7 +32,7 @@
     <http://www.w3.org/2008/05/skos-xl#> ;
   prof:hasResource
     <https://www.glossarist.org/ontologies/glossarist> ,
-    <https://vocab.oimlsmart.org/ontologies/gloss-shacl> ,
+    <https://www.glossarist.org/ontologies/gloss-shacl> ,
     <https://www.glossarist.org/ontologies/glossarist.context.jsonld> ;
 .
 
@@ -46,16 +46,16 @@
   prof:hasRole <http://www.w3.org/ns/dx/prof/role/vocabulary> ;
 .
 
-# Planned serving location for the packaged SHACL artifact
-# (dist/gloss-shacl.ttl in glossarist/concept-model).
-<https://vocab.oimlsmart.org/ontologies/gloss-shacl>
+# Canonical SHACL artifact (dist/gloss-shacl.ttl in glossarist/concept-model;
+# also served per deployment at /ontologies/gloss-shacl).
+<https://www.glossarist.org/ontologies/gloss-shacl>
   a prof:Resource ;
   dcterms:title "GLOSS SHACL shapes (canonical Turtle)"@en ;
   dcterms:description """
-    Publishing artifact dist/gloss-shacl.ttl; deployment at this IRI is
-    planned as of this working draft.
+    Publishing artifact dist/gloss-shacl.ttl; served per deployment at
+    /ontologies/gloss-shacl.
   """@en ;
-  prof:hasArtifact <https://vocab.oimlsmart.org/ontologies/gloss-shacl> ;
+  prof:hasArtifact <https://www.glossarist.org/ontologies/gloss-shacl> ;
   dcterms:conformsTo <https://www.w3.org/TR/shacl/> ;
   prof:hasRole <http://www.w3.org/ns/dx/prof/role/constraints> ;
 .

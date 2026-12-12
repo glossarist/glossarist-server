@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// Ingest generated OIML vocab data → R2 (aggregates, versioned) + D1 (index).
-// Usage: node scripts/ingest.mjs --data <dist/data> [--site <dist>] [--ontologies <dir>]
-//        [--build-id <id>] [--push] [--mount <segment>] [--config wrangler.jsonc]
-//        [--db <d1-name>] [--no-r2] [--no-switch] [--r2-via <worker base url> [--upload-token <t>]]
+// Ingest a concept-browser build → R2 (aggregates + site, versioned) + D1 (index).
+// Usage: node scripts/ingest.mjs --site <dist> [--data <dist/data>] [--ontologies <dir>]
+//        [--build-id <id>] [--push] [--mount <segment>] [--config wrangler.<name>.jsonc]
+//        [--db <d1-name>] [--no-r2] [--no-switch] [--no-ontologies] [--r2-via <worker base url> [--upload-token <t>]]
 //        [--local] [--class <id>] [--enable-class <id>]
 // Without --push: dry run (counts only). R2/D1 writes go through wrangler.
 import { readFileSync, existsSync, readdirSync, statSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join, basename, resolve, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { normalizeDesignation } from "../src/normalize-designation.ts";
 import { parseWranglerConfig, parityGate } from "./lib/deployment-config.mjs";
 import { extractConceptSources } from "../src/concept-sources.ts";
@@ -18,15 +19,32 @@ const opt = (k) => {
   const i = args.indexOf(`--${k}`);
   return i >= 0 ? args[i + 1] : undefined;
 };
-if (!opt("data")) { console.error("--data <client dist/data> is required"); process.exit(2); }
-const DATA = resolve(opt("data"));
+const NO_ONTOLOGIES = args.includes("--no-ontologies");
+// --site is the concept-browser build's dist/; --data defaults to its dist/data
+// (the aggregates the build emits next to the site tree).
+const SITE = opt("site") ? resolve(opt("site")) : null;
+const DATA = resolve(opt("data") ?? (SITE ? join(SITE, "data") : null) ?? "");
+if (!existsSync(DATA)) {
+  console.error(SITE
+    ? `no data dir: ${DATA} — the build's dist/data/ is missing; pass --data explicitly`
+    : "--data <client dist/data> (or --site <client dist>) is required");
+  process.exit(2);
+}
 
 // The deployment manifest rides the wrangler config's vars — the same values
 // the worker is deployed with. Flags override; nothing client-specific is
-// defaulted here.
+// defaulted here. ALWAYS pass --config <wrangler.<name>.jsonc>: the bare
+// default below is this repository's own shared environment, not yours.
 function readDeploymentConfig() {
+  const explicit = Boolean(opt("config"));
   const path = resolve(opt("config") ?? "wrangler.jsonc");
-  if (!existsSync(path)) return {};
+  if (!existsSync(path)) {
+    if (explicit) { console.error(`deployment config not found: ${path}`); process.exit(2); }
+    return {};
+  }
+  if (!explicit) {
+    console.warn(`note: no --config passed; defaulting to ${path} (this repository's shared environment) — pass --config wrangler.<your-deployment>.jsonc to target your own deployment`);
+  }
   try {
     return parseWranglerConfig(readFileSync(path, "utf8"));
   } catch (e) {
@@ -35,8 +53,11 @@ function readDeploymentConfig() {
   }
 }
 const DEP = readDeploymentConfig();
-const ONTOLOGIES = opt("ontologies") ? resolve(opt("ontologies")) : null;
-const BUILD_ID = opt("build-id") ?? `local-${new Date().toISOString().replace(/[:.]/g, "-")}`;
+const BUNDLED_ONTOLOGIES = resolve(dirname(fileURLToPath(import.meta.url)), "..", "ontologies");
+const ONTOLOGIES = NO_ONTOLOGIES ? null
+  : opt("ontologies") ? resolve(opt("ontologies"))
+  : existsSync(BUNDLED_ONTOLOGIES) ? BUNDLED_ONTOLOGIES : null;
+const BUILD_ID = opt("build-id") ?? `b${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15).replace("T", "-")}`;
 const PUSH = args.includes("--push");
 const LOCAL = args.includes("--local"); // staging/local proof mode: D1 --local, no R2/KV writes
 const NO_R2 = args.includes("--no-r2"); // D1-only remote ingest: R2 content unchanged, refresh rows only
@@ -45,8 +66,12 @@ const NO_SWITCH = args.includes("--no-switch"); // upload R2 content under BUILD
 const SWITCH = PUSH && !LOCAL && !NO_R2 && !NO_SWITCH;
 const ENABLE_CLASS = opt("enable-class"); // enable the items data plane for a class (#46 slice 2 staging)
 const ITEM_CLASS = opt("class") ?? "glossary"; // item class to project ingested rows as (#46 slice 3)
-const DB_NAME = opt("db") ?? DEP.db ?? "glossarist"; // target D1 database (manifest default; staging seeds pass --db glossarist-staging)
+const DB_NAME = opt("db") ?? DEP.db ?? (LOCAL ? "glossarist" : null); // target D1 database (manifest default; staging seeds pass --db glossarist-staging)
+if (!DB_NAME && PUSH && !LOCAL) { console.error("no D1 database: pass --db or a --config whose d1_databases names one"); process.exit(2); }
 const ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID;
+const ADMIN_TOKEN = opt("upload-token")
+  ?? process.env.ADMIN_TOKEN
+  ?? (R2_VIA ? (() => { try { return readFileSync(".dev.vars", "utf8").split("\n").find((l) => l.startsWith("ADMIN_TOKEN="))?.split("=")[1]?.trim().replace(/^"|"$/g, ""); } catch { return undefined; } })() : undefined);
 if (!PUSH) console.log("DRY RUN (pass --push to write)");
 
 // The currently served build, read before anything writes: the switch's
@@ -54,19 +79,19 @@ if (!PUSH) console.log("DRY RUN (pass --push to write)");
 let OLD_BUILD_ID = null;
 if (PUSH && !LOCAL && !NO_SWITCH && !NO_R2) {
   try {
-    const out = execFileSync("npx", ["wrangler", "d1", "execute", DB_NAME, "--remote", "--json", "--command", "SELECT value FROM meta WHERE key = 'build_id'"], { encoding: "utf8", env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: ACCOUNT } });
+    const out = execFileSync("npx", ["wrangler", "d1", "execute", DB_NAME, "--remote", "--json", "--command", "SELECT value FROM meta WHERE key = 'build_id'", ...(opt("config") ? ["-c", opt("config")] : [])], { encoding: "utf8", env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: ACCOUNT } });
     const arr = JSON.parse(out.slice(out.indexOf("[")));
     OLD_BUILD_ID = arr?.[0]?.results?.[0]?.value ?? null;
   } catch { OLD_BUILD_ID = null; }
 }
 if (PUSH && !ACCOUNT && !LOCAL) { console.error("CLOUDFLARE_ACCOUNT_ID required for --push"); process.exit(1); }
 if (ENABLE_CLASS && !/^[a-z][a-z-]*$/.test(ENABLE_CLASS)) { console.error("--enable-class must be a class id"); process.exit(1); }
-if (!/^[a-z][a-z0-9-]*$/.test(DB_NAME)) { console.error("--db must be a D1 database name"); process.exit(1); }
+if (DB_NAME && !/^[a-z][a-z0-9-]*$/.test(DB_NAME)) { console.error("--db must be a D1 database name"); process.exit(1); }
 if (!/^[a-z][a-z-]*$/.test(ITEM_CLASS)) { console.error("--class must be a class id"); process.exit(1); }
 
 const wr = (args_, opts = {}) => {
   if (!PUSH) return;
-  execFileSync("npx", ["wrangler", ...args_], { stdio: opts.quiet ? "ignore" : "inherit", env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: ACCOUNT }, shell: process.platform === "win32" });
+  execFileSync("npx", ["wrangler", ...args_, ...(opt("config") ? ["-c", opt("config")] : [])], { stdio: opts.quiet ? "ignore" : "inherit", env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: ACCOUNT }, shell: process.platform === "win32" });
 };
 
 const sql = (v) =>
@@ -303,13 +328,12 @@ if (ONTOLOGIES) {
   }
 }
 
-// static site tree (e.g. --site ../../oimlsmart/vocab/dist) — served at /vocab/*
+// static site tree (--site <client dist>) — served at /<mount>/*
 // (the build's compiled base path) under the current build id (issue #25)
-const SITE = opt("site") ? resolve(opt("site")) : null;
 const SITE_MOUNT = opt("mount") ?? DEP.browserMount;
 if (SITE && !SITE_MOUNT) { console.error("--site needs a mount: pass --mount or declare SITE_MOUNTS in the wrangler config"); process.exit(2); }
+if (SITE && !existsSync(SITE)) { console.error(`--site dir not found: ${SITE}`); process.exit(1); }
 if (SITE) {
-  if (!existsSync(SITE)) { console.error(`--site dir not found: ${SITE}`); process.exit(1); }
   const walk = (dir, rel) => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       const p = join(dir, e.name);
@@ -328,7 +352,7 @@ statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('registers', ${
 // footer and dataset-group labels are deployment data, never server source.
 // Only the deployment's own run writes it: tenant carries run with
 // --no-switch and must not overwrite the front door's configuration.
-const siteConfigPath = resolve(dirname(DATA), "site-config.json");
+const siteConfigPath = SITE ? resolve(SITE, "site-config.json") : resolve(dirname(DATA), "site-config.json");
 if (!NO_SWITCH && existsSync(siteConfigPath)) {
   try {
     JSON.parse(readFileSync(siteConfigPath, "utf8")); // validity gate before it reaches D1
@@ -362,8 +386,8 @@ const R2_CONCURRENCY = Number(process.env.R2_CONCURRENCY ?? 12);
 const WRANGLER_BIN = resolve("node_modules/.bin/wrangler");
 const wranglerArgs = (key, path) =>
   existsSync(WRANGLER_BIN)
-    ? [WRANGLER_BIN, ["r2", "object", "put", `${DEP.bucket}/${key}`, "--file", path, "--remote"]]
-    : ["npx", ["wrangler", "r2", "object", "put", `${DEP.bucket}/${key}`, "--file", path, "--remote"]];
+    ? [WRANGLER_BIN, ["r2", "object", "put", `${DEP.bucket}/${key}`, "--file", path, "--remote", ...(opt("config") ? ["-c", opt("config")] : [])]]
+    : ["npx", ["wrangler", "r2", "object", "put", `${DEP.bucket}/${key}`, "--file", path, "--remote", ...(opt("config") ? ["-c", opt("config")] : [])]];
 const putOnce = ([bin, args]) => new Promise((res, rej) => {
   execFile(bin, args, { env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: ACCOUNT }, stdio: "ignore", shell: process.platform === "win32" }, (err) => (err ? rej(err) : res()));
 });
@@ -374,11 +398,8 @@ const putOnce = ([bin, args]) => new Promise((res, rej) => {
 // so nothing large is held in memory. Batches are index ranges, retried
 // individually; uploads are idempotent.
 if (!LOCAL && !NO_R2 && R2_VIA) await (async () => {
-  let uploadToken = opt("upload-token");
-  if (!uploadToken) {
-    try { uploadToken = readFileSync(".dev.vars", "utf8").split("\n").find((l) => l.startsWith("ADMIN_TOKEN="))?.split("=")[1]?.trim().replace(/^"|"$/g, ""); } catch { /* checked below */ }
-  }
-  if (!uploadToken) { console.error("--r2-via needs --upload-token or ADMIN_TOKEN in .dev.vars"); process.exit(1); }
+  const uploadToken = ADMIN_TOKEN;
+  if (!uploadToken) { console.error("--r2-via needs --upload-token, ADMIN_TOKEN in the environment, or ADMIN_TOKEN in .dev.vars"); process.exit(1); }
   const BATCH_BYTES = 6 * 1024 * 1024, BATCH_ENTRIES = 500, IN_FLIGHT = 4;
   const batches = [];
   let cur = [], curBytes = 0;
@@ -414,6 +435,7 @@ if (!LOCAL && !NO_R2 && R2_VIA) await (async () => {
   console.log(`r2 uploads complete (batched via ${R2_VIA}): ${done} objects, ${bytes} bytes`);
 })();
 if (!LOCAL && !NO_R2 && !R2_VIA) await (async () => {
+  if (!DEP.bucket) { console.error("no r2_buckets entry in the deployment config — pass --config <wrangler.<name>.jsonc>"); process.exit(2); }
   let idx = 0, done = 0;
   const failed = [];
   const worker = async () => {
@@ -472,11 +494,12 @@ for (const [i, f] of files.entries()) {
 
 if (SWITCH) {
   if (!DEP.kvNamespace) { console.error("refusing to switch: no kv_namespaces entry in the deployment config"); process.exit(1); }
+  if (!DEP.bucket) { console.error("refusing to switch: no r2_buckets entry in the deployment config (is this the right --config?)"); process.exit(1); }
   // Parity gate: the new build must carry everything the CURRENTLY SERVED
   // build carries for the declared mounts and the ontologies — the switch
   // 404s exactly what is missing (the 2026-12-11 /ontologies lesson).
   const r2has = (key) => {
-    try { execFileSync("npx", ["wrangler", "r2", "object", "get", `${DEP.bucket}/${key}`, "--remote", "--pipe"], { stdio: ["ignore", "ignore", "ignore"], env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: ACCOUNT } }); return true; }
+    try { execFileSync("npx", ["wrangler", "r2", "object", "get", `${DEP.bucket}/${key}`, "--remote", "--pipe", ...(opt("config") ? ["-c", opt("config")] : [])], { stdio: ["ignore", "ignore", "ignore"], env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: ACCOUNT } }); return true; }
     catch { return false; }
   };
   const missing = parityGate({ oldBuildId: OLD_BUILD_ID, newBuildId: BUILD_ID, mounts: DEP.mounts, r2has });

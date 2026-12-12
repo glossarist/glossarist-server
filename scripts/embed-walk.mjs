@@ -17,14 +17,14 @@ const opt = (k) => {
 const BASE = (opt("base") ?? "http://localhost:8787").replace(/\/$/, "");
 const FROM = Number(opt("from") ?? 0);
 const MAX = Number(opt("max") ?? 2000); // safety stop on batches
-let token = opt("token");
+let token = opt("token") ?? process.env.ADMIN_TOKEN;
 if (!token) {
   try {
     const line = readFileSync(".dev.vars", "utf8").split("\n").find((l) => l.startsWith("ADMIN_TOKEN="));
     token = line?.split("=")[1]?.trim().replace(/^"|"$/g, "");
   } catch { /* fallthrough */ }
 }
-if (!token) { console.error("no token: --token or ADMIN_TOKEN in .dev.vars"); process.exit(1); }
+if (!token) { console.error("no token: --token, ADMIN_TOKEN in the environment, or ADMIN_TOKEN in .dev.vars"); process.exit(1); }
 
 let cursor = FROM;
 for (let i = 0; i < MAX; i++) {

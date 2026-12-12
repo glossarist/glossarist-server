@@ -6,6 +6,13 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
+    "provision": "node scripts/new-deployment.mjs",
+    "ingest": "node scripts/ingest.mjs",
+    "verify": "node scripts/verify-deployment.mjs",
+    "golden": "node scripts/golden.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "embed": "node scripts/embed-walk.mjs",
+    "teardown": "node scripts/teardown-deployment.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

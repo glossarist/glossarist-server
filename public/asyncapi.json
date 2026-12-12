@@ -8,10 +8,15 @@
     "license": { "name": "BSD-2-Clause" }
   },
   "servers": {
-    "production": {
-      "host": "vocab.oimlsmart.org",
+    "deployment": {
+      "host": "{host}",
       "protocol": "https",
-      "description": "Production deployment (custom domain; workers.dev fallback serves the same documents)."
+      "description": "Any glossarist-server deployment (substitute {host} with the deployment origin host).",
+      "variables": {
+        "host": {
+          "description": "Deployment origin hostname (e.g. vocab.example.org)"
+        }
+      }
     }
   },
   "channels": {

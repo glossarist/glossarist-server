@@ -1,119 +1,80 @@
 # glossarist-server
 
-The dynamic server of the Glossarist suite — Cloudflare Workers deployment serving:
+The dynamic server of the Glossarist suite — a Cloudflare Workers deployment
+serving any terminology register:
 
-- **Vocab API** (`/v1/*`) — REST, JSON-LD-first content negotiation, for JCGM WG2
-- **SPARQL endpoint** (`/sparql`) — roll-our-own engine (glossarist-sparql)
+- **Vocab API** (`/v1/*`) — REST, JSON-LD-first content negotiation
+- **SPARQL endpoint** (`/sparql`) — read-only engine (glossarist-sparql)
 - **MCP** (`/mcp`) — glossarist-mcp tools over Streamable HTTP
-- **The site** — concept-browser static assets (feature parity required) + `/id/*` IRIs, `/ontologies`, `/dcat`
+- **The site** — concept-browser static assets + `/id/*` IRIs, `/ontologies`, `/dcat`
 
-Plan: `GLOSSARIST-SERVER-PLAN.md` (workspace). First tenant: OIML vocabularies (oimlsmart/vocab).
+A deployment is **configuration, never source**: one wrangler config per
+client (bindings + the manifest vars `SITE_MOUNTS` / `BROWSER_MOUNT` /
+`CANONICAL_ORIGIN`) and the client's own `site-config.yml` for everything the
+front door and machine surfaces render about it. The shared source carries no
+client branding and no client dataset. Unconfigured deployments render
+neutral defaults (hostname as the name, system type, a grayscale palette).
 
-## Deploying a client
+## Quick start (a new deployment, from zero)
 
-A deployment is configuration, never source: one wrangler config per client
-(bindings + the manifest vars `SITE_MOUNTS` / `BROWSER_MOUNT` /
-`CANONICAL_ORIGIN`) and the client's own site-config for everything the
-front door and the machine surfaces render about it.
+```sh
+# 1. Scaffold a dataset project that builds (valid register + sample concept included)
+npx @glossarist/concept-browser init --id my-vocab --title "My Vocabulary" --base-path /vocab my-vocab
+cd my-vocab && npm install && npx concept-browser build && cd ..
 
-- Provision (D1 + schema, R2, KV, Vectorize with the register metadata
-  index, the wrangler config, the secrets checklist):
-  `node scripts/new-deployment.mjs --name <worker> --mounts <segments> ...`
-- Load the datasets and switch:
-  `node scripts/ingest.mjs --data <client>/dist/data --site <client>/dist --ontologies <dir> --build-id <id> --push --config <config> --r2-via <worker>` —
-  the switch refuses to flip until every declared mount and the ontologies
-  are present in the new build.
-- Operator flow: `docs/deploy-new-client.md`.
-- Configuration reference (manifest vars, secrets, the site-config channels,
-  ingest flags): `docs/configuration.md`.
+# 2. Provision Cloudflare resources, write the wrangler config, deploy the worker
+export CLOUDFLARE_ACCOUNT_ID=<your account id>
+node scripts/new-deployment.mjs --name my-vocab --mounts vocab \
+     --canonical-origin https://vocab.example.org --route vocab.example.org --deploy
+npx wrangler secret put ADMIN_TOKEN -c wrangler.my-vocab.jsonc
+npx wrangler deploy -c wrangler.my-vocab.jsonc
+
+# 3. Load the build and flip the serving switch (one command; bundled
+#    GLOSS ontologies upload automatically; the switch refuses a half-built release)
+ADMIN_TOKEN=<token> node scripts/ingest.mjs --site my-vocab/dist --push \
+     --config wrangler.my-vocab.jsonc --r2-via https://vocab.example.org
+
+# 4. Verify: the API golden suite + the real-browser smoke, one verdict
+node scripts/verify-deployment.mjs https://vocab.example.org --config wrangler.my-vocab.jsonc
+
+# 5. Optional: populate semantic search & Ask embeddings
+ADMIN_TOKEN=<token> node scripts/embed-walk.mjs --base https://vocab.example.org
+```
+
+Every step is walked through in `docs/end-to-end.md`; the operator runbook is
+`docs/deploy-new-client.md`; every configuration place is listed in
+`docs/configuration.md`. Tearing a deployment down is one command:
+`node scripts/teardown-deployment.mjs --config wrangler.my-vocab.jsonc --yes [--empty-r2]`.
+
+CI/CD: copy `docs/examples/deploy-register.yml` into your dataset repository
+to build, ingest, embed, and verify on every push.
 
 ## The origin root (front door)
 
 `/` renders a deployment-branded front page from the register catalog and the
 deployment's **site-config** (D1 meta `site_config`, written at ingest from the
-build's `site-config.json` — the same file concept-browser accepts). The shared
-source carries no client branding: unconfigured deployments get neutral defaults
-(the request hostname as the name, system type, a grayscale palette, no marks).
-The consumed keys are documented at the top of `src/home.ts`; see ADR 0006.
+build's `site-config.json` — the same file concept-browser accepts). The consumed
+keys are documented at the top of `src/home.ts`; see ADR 0006.
 
-The complete journey — a dataset project from zero, provision + deploy, one ingest, one verify — is `docs/end-to-end.md`. Provisioning a new client is one command (`scripts/new-deployment.mjs` — D1 + schema, R2, KV, Vectorize with the register metadata index, a wrangler config with the manifest vars, and the secrets checklist; see `docs/deploy-new-client.md`). One command verifies a deployment (`scripts/verify-deployment.mjs <origin>` — the golden suite plus the real-browser smoke). Loading a client's datasets is one command: build the client site, then
-`node scripts/ingest.mjs --data <client>/dist/data --build-id <id> --push
---r2-via <worker-url>` — it uploads the site tree and register aggregates to
-R2, populates D1 (including the site-config for the front door), and flips the
-KV serving switch last. Per-client Cloudflare configuration is a wrangler
-config (bindings) plus secrets; the staging topology below shows the pattern.
+## Reference deployment (OIML vocabularies)
 
-## Staging environment
+The first production deployment serves the OIML vocabularies at
+[vocab.oimlsmart.org](https://vocab.oimlsmart.org) (worker config
+`wrangler.jsonc`). Its operational runbook — staging topology, site releases,
+the `/cie/` mount, seeding steps, tenant carries — lives in
+[`docs/staging.md`](docs/staging.md).
 
-A second worker, `glossarist-server-staging`, deployed from the same source via
-[`wrangler.staging.jsonc`](wrangler.staging.jsonc) (no custom domain — workers.dev only):
+The golden suite's default `--suite core` covers only the deployment-agnostic
+contract; `--suite full` additionally asserts the OIML reference
+deployment's registers, entities, credentials and mounts.
 
-```
-https://glossarist-server-staging.<account>.workers.dev
-```
+## Docs index
 
-Isolation topology — staging owns what staging is meant to mutate, shares what is
-read-mostly:
-
-| Resource | Staging | Shared with production? |
-| --- | --- | --- |
-| D1 | `glossarist-staging` (own id) | **no** — staging-owned |
-| Durable Objects | own `ReviewQueueDurableObject` namespace (own migrations, same class) | **no** — own id space |
-| workers.dev URL / custom domain | own URL; **no** custom domain route | **no** |
-| R2 `ARTIFACTS` (`glossarist-artifacts`) | read-only from staging | **yes** — content is immutable per build |
-| KV `VERSIONS` (build_id switch) | never written by staging | **yes** — serving switch |
-| AI + Vectorize `glossarist-semantic` | read-only queries | **yes** |
-
-Deploy staging (never touches the production worker or `vocab.oimlsmart.org`):
-
-```
-npx wrangler deploy -c wrangler.staging.jsonc
-```
-
-Seed staging D1 (schema + the same ingest passes as production, `--no-r2` so the
-shared R2 bucket and KV switch are never written; `--db` selects the target
-database, default `glossarist` = production):
-
-```
-npx wrangler d1 execute glossarist-staging --remote -y --file schema.sql
-node scripts/ingest.mjs --push --no-r2 --db glossarist-staging --data <oiml vocab dist/data>
-node scripts/ingest.mjs --push --no-r2 --db glossarist-staging --class unit      --data <units tenant dist/data>
-node scripts/ingest.mjs --push --no-r2 --db glossarist-staging --class quantity  --data <units tenant dist/data>
-```
-
-Site releases (the `--site` tree is ~45k objects): upload through the worker's
-binding instead of one `wrangler r2 object put` per object. Run a remote-binding
-dev session and point the ingest at it — the batched path writes the same keys,
-then does the D1 writes and the build-id switch exactly like the wrangler path:
-
-```
-npx wrangler dev --remote                       # local .dev.vars supplies ADMIN_TOKEN
-node scripts/ingest.mjs --push --build-id <id> --data <dist/data> --site <dist> \
-  --ontologies data/ontologies --r2-via http://localhost:8787
-```
-
-Populate a new build id with every tenant first (`--no-switch` on all but the
-last run), so the switch never exposes a half-populated build.
-
-The `/cie/` mount (`site/cie/` — a small static landing, not a dataset site) is
-not produced by any ingest run; carry it from the previous build before the switch:
-
-```
-node scripts/copy-site-mount.mjs --from <previous build id> --to <new build id> \
-  --mount cie --via http://localhost:8787
-```
-
-Two seed steps that `--no-r2` intentionally skips and staging must do explicitly:
-
-1. **build_id** — R2 content is keyed by the production build, so staging's D1
-   needs the pointer (read it from production: `SELECT value FROM meta WHERE key='build_id'`,
-   then upsert it into staging's `meta`).
-2. **Item classes** — staging is where flag-gated surfaces are exercised, so all
-   classes are enabled there: `UPDATE item_classes SET enabled=1;` (production
-   enables classes by owner directive; ingest registration never flips the flag).
-
-Verify: the golden suite is origin-agnostic — run it against the staging URL:
-
-```
-node scripts/golden.mjs https://glossarist-server-staging.<account>.workers.dev
-```
+| Doc | Contents |
+|---|---|
+| `docs/end-to-end.md` | The complete journey from zero to a verified service |
+| `docs/deploy-new-client.md` | Operator runbook (provision, deploy, load, verify, tear down, rollback) |
+| `docs/configuration.md` | Every configuration place (wrangler vars, secrets, site-config keys, ingest flags) |
+| `docs/staging.md` | Reference deployment ops (staging worker, tenants, site releases) |
+| `docs/adr/` | Architecture decision records |
+| `docs/EVIDENCE.md` | Dated evidence log of live verifications |
