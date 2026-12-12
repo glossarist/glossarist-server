@@ -7,6 +7,19 @@ export interface Env {
   AI: Ai;
   VECTORIZE: VectorizeIndex;
   ADMIN_TOKEN?: string;
+  /** Deployment manifest (wrangler vars — one value set per deployment, never
+   *  in source). SITE_MOUNTS: comma-separated static-site mount segments, in
+   *  serving order (e.g. "vocab,cie"); each is served at /<segment>/ from
+   *  builds/<build_id>/site/<segment>/. Unset → no static sites are served. */
+  SITE_MOUNTS?: string;
+  /** The primary browser mount: ask retrieval's R2 concept documents, the
+   *  item-classes' browser-surface URL templates, and the root fallback.
+   *  Unset → the first SITE_MOUNTS entry. */
+  BROWSER_MOUNT?: string;
+  /** The origin minted into stable federation IRIs (DCAT dataset/service IRIs,
+   *  credential issuer ids) even when a document is served from a fallback
+   *  host. Unset → the serving request's origin is used. */
+  CANONICAL_ORIGIN?: string;
   /** The OIDC issuer (e.g. https://id.oimlsmart.org). Optional: set → OIDC
    *  bearer tokens accepted at the editorial gates (subjects declared in
    *  each register's x-glossarist.identities); unset → admin-token-only. */

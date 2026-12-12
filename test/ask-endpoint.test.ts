@@ -63,7 +63,7 @@ function makeEnv(over: Partial<Env> = {}) {
   const vectorize = new MemVectorize(MATCHES);
   const bucket = new MemBucket();
   bucket.store.set("builds/b1/site/vocab/data/si-units/concepts/ampere.json", JSON.stringify(AMPERE_DOC));
-  const env = { DB: db as unknown as Env["DB"], AI: ai as unknown as Env["AI"], VECTORIZE: vectorize as unknown as Env["VECTORIZE"], ARTIFACTS: bucket as unknown as Env["ARTIFACTS"], ASK_ENABLED: "true", ...over } as unknown as Env;
+  const env = { DB: db as unknown as Env["DB"], AI: ai as unknown as Env["AI"], VECTORIZE: vectorize as unknown as Env["VECTORIZE"], ARTIFACTS: bucket as unknown as Env["ARTIFACTS"], ASK_ENABLED: "true", SITE_MOUNTS: "vocab", BROWSER_MOUNT: "vocab", ...over } as unknown as Env;
   return { env, ai, vectorize, db };
 }
 

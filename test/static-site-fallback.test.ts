@@ -15,6 +15,8 @@ function env(keys: Record<string, string>): Env {
   return {
     DB: { prepare: () => ({ first: async () => ({ value: BUILD }), all: async () => ({ results: [] }) }) } as unknown as Env["DB"],
     ARTIFACTS: { get: async (key: string) => (keys[key] ? { body: keys[key] } : null) },
+    SITE_MOUNTS: "vocab,cie",
+    BROWSER_MOUNT: "vocab",
   } as unknown as Env;
 }
 

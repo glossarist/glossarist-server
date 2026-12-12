@@ -18,7 +18,7 @@ source carries no client branding: unconfigured deployments get neutral defaults
 (the request hostname as the name, system type, a grayscale palette, no marks).
 The consumed keys are documented at the top of `src/home.ts`; see ADR 0006.
 
-Loading a client's datasets is one command: build the client site, then
+Provisioning a new client is one command (`scripts/new-deployment.mjs` — D1 + schema, R2, KV, Vectorize with the register metadata index, a wrangler config with the manifest vars, and the secrets checklist; see `docs/deploy-new-client.md`). Loading a client's datasets is one command: build the client site, then
 `node scripts/ingest.mjs --data <client>/dist/data --build-id <id> --push
 --r2-via <worker-url>` — it uploads the site tree and register aggregates to
 R2, populates D1 (including the site-config for the front door), and flips the

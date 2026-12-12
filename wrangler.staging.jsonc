@@ -21,6 +21,10 @@
   "main": "src/index.ts",
   "workers_dev": true,
   "compatibility_date": "2026-11-01",
+  "vars": {
+    "SITE_MOUNTS": "vocab,cie",
+    "BROWSER_MOUNT": "vocab"
+  },
   "observability": { "enabled": true, "head_sampling_rate": 1 },
   "assets": { "directory": "./public", "binding": "ASSETS" },
   "d1_databases": [{ "binding": "DB", "database_name": "glossarist-staging", "database_id": "6daa2f49-d766-4f71-8222-20265ffd1683" }],

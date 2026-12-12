@@ -5,6 +5,9 @@
 // switched on (OCP: a new class = one registration + ingest projection).
 // The data plane (/v1/items) is flag-gated per class in D1 (`item_classes.enabled`);
 // nothing here exposes item data by itself.
+import { deployment } from "./deployment.js";
+import type { Env } from "./types.js";
+
 export type IdentityProjection = {
   identifier: string | null;
   status: string | null;
@@ -45,7 +48,7 @@ const glossary: ItemClass = {
   schema: { $ref: "https://glossarist.org/concept-model/concept.schema.json" },
   shaclRef: "/ontologies/gloss-shacl",
   ontologyModule: "gloss",
-  browserSurfaces: { list: "/vocab/dataset/{registerId}", detail: "/vocab/dataset/{registerId}/concept/{uuid}" },
+  browserSurfaces: { list: "/{mount}/dataset/{registerId}", detail: "/{mount}/dataset/{registerId}/concept/{uuid}" },
   exports: ["json", "jsonld", "turtle", "tbx", "csv", "gcr"],
   identityProjection(row) {
     return {
@@ -63,7 +66,7 @@ const unit: ItemClass = {
   schema: { $ref: "https://glossarist.org/concept-model/unit.schema.json" },
   shaclRef: null,
   ontologyModule: "qudt",
-  browserSurfaces: { list: "/vocab/dataset/{registerId}", detail: "/vocab/dataset/{registerId}/concept/{uuid}" },
+  browserSurfaces: { list: "/{mount}/dataset/{registerId}", detail: "/{mount}/dataset/{registerId}/concept/{uuid}" },
   exports: ["json", "jsonld", "turtle", "csv"],
   identityProjection(row) {
     return {
@@ -81,7 +84,7 @@ const quantity: ItemClass = {
   schema: { $ref: "https://glossarist.org/concept-model/quantity.schema.json" },
   shaclRef: null,
   ontologyModule: "qudt",
-  browserSurfaces: { list: "/vocab/dataset/{registerId}", detail: "/vocab/dataset/{registerId}/concept/{uuid}" },
+  browserSurfaces: { list: "/{mount}/dataset/{registerId}", detail: "/{mount}/dataset/{registerId}/concept/{uuid}" },
   exports: ["json", "jsonld", "turtle", "csv"],
   identityProjection(row) {
     return {
@@ -149,15 +152,19 @@ export function itemClassIds(): string[] {
   return [...registry.keys()];
 }
 
-/** The registry listing served by GET /v1/item-classes (metadata only). */
-export function itemClassCatalog(): Record<string, unknown>[] {
+/** The registry listing served by GET /v1/item-classes (metadata only).
+ *  The browser-surface templates carry a {mount} placeholder, filled with the
+ *  deployment's browser mount (wrangler vars) at serve time. */
+export function itemClassCatalog(env: Env): Record<string, unknown>[] {
+  const mount = deployment(env).browserMount;
+  const fill = (t: string) => t.replaceAll("{mount}", mount);
   return [...registry.values()].map((c) => ({
     id: c.id,
     label: c.label,
     ontologyModule: c.ontologyModule,
     shaclRef: c.shaclRef,
     exports: c.exports,
-    browserSurfaces: c.browserSurfaces,
+    browserSurfaces: { list: fill(c.browserSurfaces.list), detail: fill(c.browserSurfaces.detail) },
     note: "data plane (/v1/items) is flag-gated per class until tenants need it",
   }));
 }

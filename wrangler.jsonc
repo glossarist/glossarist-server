@@ -3,6 +3,11 @@
   "main": "src/index.ts",
   "workers_dev": true,
   "compatibility_date": "2026-11-01",
+  "vars": {
+    "SITE_MOUNTS": "vocab,cie",
+    "BROWSER_MOUNT": "vocab",
+    "CANONICAL_ORIGIN": "https://vocab.oimlsmart.org"
+  },
   "observability": { "enabled": true, "head_sampling_rate": 1 },
   "routes": [{ "pattern": "vocab.oimlsmart.org", "custom_domain": true }],
   "assets": { "directory": "./public", "binding": "ASSETS" },
