@@ -158,6 +158,10 @@ Next steps (values are yours to set — secrets are never scripted):
 
   1. Secrets:
        npx wrangler secret put ADMIN_TOKEN -c ${CONFIG_OUT}      # required: admin/editorial gates + batched uploads
+     Until ADMIN_TOKEN is set, the deployment serves read-only: /v1/keys,
+     /v1/entities and any write gate answer 401 honestly, and ingest prints
+     the exact remediation command (that is the designed failure mode —
+     nothing is half-configured).
        # optional, when the deployment needs them:
        npx wrangler secret put GH_TOKEN -c ${CONFIG_OUT}         # proposal publish-merge to the dataset repo
        npx wrangler secret put GH_REPOS -c ${CONFIG_OUT}         # {"<repo>": "<owner>/<repo>"} mapping

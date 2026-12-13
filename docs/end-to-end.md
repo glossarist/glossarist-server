@@ -17,6 +17,14 @@ Single-mount deployments need no edits to anything shown here.
 
 ## 1. The client, and the server on your laptop (zero account)
 
+Fastest path — one command does scaffold, install, build, and local server:
+
+```sh
+npm run init -- my-vocab --title "My Vocabulary"
+```
+
+Or run each step yourself:
+
 ```sh
 npx @glossarist/concept-browser init --id my-vocab --title "My Vocabulary" --base-path /vocab my-vocab
 cd my-vocab && npm install && npx concept-browser build && cd ..

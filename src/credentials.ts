@@ -64,7 +64,7 @@ export async function keysEndpoint(req: Request, env: Env): Promise<Response> {
     issuer,
     proofSuites: [POC_CRYPTOSUITE, ...(keys?.mldsa ? [MLDSA_POC_CRYPTOSUITE] : [])],
     verificationMethod: issuer ? `${issuer}/v1/keys` : null,
-    note: keys ? "credentials issued by this service verify against these keys; third-party attestations resolve their own verification method" : "no issuer key is configured on this deployment (VC_ISSUER_JWK): nothing is issued here; recorded attestations still verify",
+    note: keys ? "credentials issued by this service verify against these keys; third-party attestations resolve their own verification method" : "no issuer key is configured on this deployment: nothing is issued here and recorded attestations still verify — set VC_ISSUER_ID + VC_ISSUER_JWK (`npx wrangler secret put`) to enable issuance",
     keys: Object.entries(keys?.publicJwks ?? {}).map(([kid, jwk]) => ({ kid, kty: jwk.kty, crv: jwk.crv, x: jwk.x, use: "assertionMethod" })),
   }, 200, { "cache-control": "public, max-age=300" });
 }
