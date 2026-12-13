@@ -1,0 +1,130 @@
+# Reusable workflow for any concept-browser dataset repository.
+#
+# Caller example (.github/workflows/deploy-register.yml):
+#
+#   name: Build, ingest, and verify vocabulary service
+#   on:
+#     push: { branches: [main] }
+#     workflow_dispatch:
+#   jobs:
+#     deploy:
+#       uses: glossarist/glossarist-server/.github/workflows/deploy-client.yml@main
+#       with:
+#         origin: https://vocab.example.org
+#         wrangler-config: wrangler.my-vocab.jsonc
+#       secrets:
+#         CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+#         CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+#         ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+
+name: Deploy Glossarist client build
+
+on:
+  workflow_call:
+    inputs:
+      origin:
+        description: Deployed glossarist-server origin (e.g. https://vocab.example.org)
+        required: true
+        type: string
+      wrangler-config:
+        description: Path in the calling repo to wrangler.<name>.jsonc (bindings + manifest vars, no secrets)
+        required: true
+        type: string
+      npm-script:
+        description: package.json script in the calling repo that builds dist/ (default build)
+        required: false
+        default: build
+        type: string
+      dist-dir:
+        description: Built site directory relative to the calling repo root
+        required: false
+        default: dist
+        type: string
+      run-embed:
+        description: Populate semantic search & Ask embeddings after ingest
+        required: false
+        default: true
+        type: boolean
+      server-ref:
+        description: Git ref of glossarist/glossarist-server to run ingest/verify from
+        required: false
+        default: main
+        type: string
+    secrets:
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      ADMIN_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out dataset repository
+        uses: actions/checkout@v4
+
+      - name: Check out glossarist-server tooling
+        uses: actions/checkout@v4
+        with:
+          repository: glossarist/glossarist-server
+          ref: ${{ inputs.server-ref }}
+          path: .glossarist-server
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Build concept-browser site
+        env:
+          NPM_SCRIPT: ${{ inputs.npm-script }}
+        run: |
+          npm ci
+          npm run "$NPM_SCRIPT"
+
+      - name: Install glossarist-server tooling & Chromium
+        working-directory: .glossarist-server
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Ingest build and flip serving switch
+        working-directory: .glossarist-server
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          DIST_DIR: ${{ inputs.dist-dir }}
+          WRANGLER_CONFIG: ${{ inputs.wrangler-config }}
+          REGISTER_ORIGIN: ${{ inputs.origin }}
+        run: |
+          node scripts/ingest.mjs \
+            --site "${GITHUB_WORKSPACE}/${DIST_DIR}" \
+            --build-id "b$(date -u +%Y%m%d)-${GITHUB_SHA::7}" \
+            --push \
+            --config "${GITHUB_WORKSPACE}/${WRANGLER_CONFIG}" \
+            --r2-via "${REGISTER_ORIGIN}"
+
+      - name: Refresh semantic search embeddings
+        if: ${{ inputs.run-embed }}
+        working-directory: .glossarist-server
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          REGISTER_ORIGIN: ${{ inputs.origin }}
+        run: |
+          node scripts/embed-walk.mjs --base "${REGISTER_ORIGIN}"
+
+      - name: Verify live deployment (golden + real-browser smoke)
+        working-directory: .glossarist-server
+        env:
+          WRANGLER_CONFIG: ${{ inputs.wrangler-config }}
+          REGISTER_ORIGIN: ${{ inputs.origin }}
+        run: |
+          node scripts/verify-deployment.mjs \
+            "${REGISTER_ORIGIN}" \
+            --config "${GITHUB_WORKSPACE}/${WRANGLER_CONFIG}"

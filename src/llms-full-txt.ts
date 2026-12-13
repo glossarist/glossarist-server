@@ -21,13 +21,16 @@ export async function llmsFullTxt(_req: Request, env: Env): Promise<Response> {
   const meta = await env.DB.prepare("SELECT key, value FROM meta WHERE key IN ('build_id', 'generated_at', 'lineage_coverage', 'shacl_pass', 'site_config')").all();
   const m = Object.fromEntries((meta.results as { key: string; value: string }[]).map((r) => [r.key, r.value]));
 
+  let title = "Glossarist Vocabulary Service";
+  try { title = JSON.parse(m.site_config || "{}").title || title; } catch { /* neutral */ }
   const lines: string[] = [
-    "# Glossarist Vocabulary Service — full index",
+    `# ${title} — full index`,
     "",
     "> Machine-readable terminology registers (ISO 10241-1-style concept entries, SKOS-compatible JSON-LD).",
     rightsLine(m),
     "",
     "## How to consume",
+    "- Interactive explorer: GET /docs (try endpoints live over /openapi.json).",
     "- Concept identifiers: GET /id/{register}/concept/{uuid} — content-negotiated (JSON-LD default; Accept: text/turtle for Turtle).",
     "- Search: GET /v1/search?q=… (keyword) or &semantic=true (vector, cross-lingual when lang omitted).",
     "- Query: GET /sparql?query=… (SPARQL 1.1 subset, read-only; SELECT/ASK → SPARQL JSON, CONSTRUCT/DESCRIBE → Turtle; property paths incl. ^inverse and elt+/elt?).",

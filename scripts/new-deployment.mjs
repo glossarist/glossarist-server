@@ -15,10 +15,12 @@
 // prints the commands (secret values are the operator's).
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { requireAccountId, parseDeployedUrl } from "./lib/cloudflare.mjs";
 
 const args = process.argv.slice(2);
 const opt = (k) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };
 const DRY = args.includes("--dry-run");
+const ENABLE_ASK = args.includes("--enable-ask");
 const NAME = opt("name");
 const MOUNTS = (opt("mounts") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const BROWSER_MOUNT = opt("browser-mount") ?? MOUNTS[0] ?? "";
@@ -27,13 +29,19 @@ const ROUTE = opt("route") ?? null;
 const DB = opt("db") ?? (NAME ? `${NAME}-glossarist` : null);
 const BUCKET = opt("bucket") ?? (NAME ? `${NAME}-artifacts` : null);
 const CONFIG_OUT = opt("config") ?? (NAME ? `wrangler.${NAME}.jsonc` : null);
-const ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID;
 
 if (!NAME || !MOUNTS.length || !CONFIG_OUT) {
-  console.error("usage: new-deployment.mjs --name <worker> --mounts <seg,seg> [--canonical-origin <url>] [--route <domain>] [--db <name>] [--bucket <name>] [--config <out>] [--dry-run]");
+  console.error("usage: new-deployment.mjs --name <worker> --mounts <seg,seg> [--canonical-origin <url>] [--route <domain>] [--db <name>] [--bucket <name>] [--config <out>] [--enable-ask] [--deploy] [--dry-run]");
   process.exit(2);
 }
-if (!ACCOUNT && !DRY) { console.error("CLOUDFLARE_ACCOUNT_ID required (run `npx wrangler whoami` to find it)"); process.exit(2); }
+if (!/^[a-zA-Z][a-zA-Z0-9-_]*$/.test(NAME)) {
+  console.error(`invalid worker name "${NAME}": letters, digits, "-" and "_" only (Cloudflare worker naming rules)`);
+  process.exit(2);
+}
+for (const m of MOUNTS) {
+  if (!/^[a-z0-9-]+$/.test(m)) { console.error(`invalid mount segment "${m}": lowercase letters, digits and "-" only`); process.exit(2); }
+}
+const ACCOUNT = !DRY ? requireAccountId() : null;
 if (existsSync(CONFIG_OUT)) { console.error(`refusing to overwrite ${CONFIG_OUT}`); process.exit(2); }
 
 const wr = (a, opts = {}) => {
@@ -125,9 +133,11 @@ const cfg = {
     SITE_MOUNTS: MOUNTS.join(","),
     ...(BROWSER_MOUNT ? { BROWSER_MOUNT } : {}),
     ...(ORIGIN ? { CANONICAL_ORIGIN: ORIGIN } : {}),
+    ...(ENABLE_ASK ? { ASK_ENABLED: "true" } : {}),
   },
 };
 const jsonc = JSON.stringify(cfg, null, 2);
+let deployedUrl = null;
 if (DRY) {
   console.log(`\n— dry run: would write ${CONFIG_OUT}:\n${jsonc}`);
 } else {
@@ -135,12 +145,14 @@ if (DRY) {
   console.log(`\n— wrote ${CONFIG_OUT}`);
   if (args.includes("--deploy")) {
     console.log("\n— deploying the worker (secrets added later need one more deploy)");
-    wr(["deploy", "-c", CONFIG_OUT]);
+    const deployOut = wr(["deploy", "-c", CONFIG_OUT], { quiet: true });
+    deployedUrl = parseDeployedUrl(deployOut);
+    console.log(deployOut.trim().split("\n").filter((l) => /https:|Current Version/i.test(l)).join("\n"));
   }
 }
 
 // 6. The operator's checklist.
-const originHint = ORIGIN ?? (ROUTE ? `https://${ROUTE}` : `<worker-url>`);
+const originHint = ORIGIN ?? (ROUTE ? `https://${ROUTE}` : deployedUrl ?? `<worker-url>`);
 console.log(`
 Next steps (values are yours to set — secrets are never scripted):
 
@@ -159,6 +171,7 @@ Next steps (values are yours to set — secrets are never scripted):
      Bundled GLOSS ontologies upload automatically; the switch refuses to flip
      unless every declared mount (${MOUNTS.join(", ")}) and the ontologies are present.
   4. Verify:      node scripts/verify-deployment.mjs ${originHint} --config ${CONFIG_OUT}
-  5. Optional:    populate semantic search & Ask embeddings:
+  5. Optional:    populate semantic search & Ask embeddings${ENABLE_ASK ? " (ASK_ENABLED=true is set — recommended)" : " (set ASK_ENABLED=true first if you want /v1/ask answers)"}:
        ADMIN_TOKEN=<your-token> node scripts/embed-walk.mjs --base ${originHint}
+  6. CI/CD:       copy .github/workflows/deploy-client.yml (reusable workflow) into your dataset repository.
 `);

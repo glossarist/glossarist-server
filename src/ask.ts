@@ -102,7 +102,7 @@ async function takeBudget(env: Env): Promise<boolean> {
 
 export async function askEndpoint(req: Request, env: Env, url: URL): Promise<Response> {
   if (env.ASK_ENABLED !== "true") {
-    return problem(409, "ask_disabled", "Ask-the-register is not enabled on this deployment", "set ASK_ENABLED=true (retrieval-augmented generation over the register's own embeddings); see docs/EVIDENCE.md");
+    return problem(409, "ask_disabled", "Ask-the-register is not enabled on this deployment", 'set ASK_ENABLED="true" in wrangler.<name>.jsonc vars, deploy, and run scripts/embed-walk.mjs');
   }
   const q = url.searchParams.get("q")?.trim() ?? "";
   if (!q) return problem(400, "query_required", "The q query parameter is required");

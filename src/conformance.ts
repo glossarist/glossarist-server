@@ -60,13 +60,16 @@ export async function conformanceEndpoint(req: Request, env: Env): Promise<Respo
   const format = pickFormat(req.headers.get("accept"));
   if (format === "turtle") {
     // Honest minimal Turtle rendering of the same table
+    const classLines = classes.map((c, i) =>
+      `    cc:class [ dct:identifier "${c.id}" ; cc:status "${c.status}" ; dct:description "${c.description.replace(/"/g, "'")}" ] ${i === classes.length - 1 ? "." : ";"}`,
+    );
     const lines = [
       "@prefix cc: <https://glossarist.org/vocab/conformance#> .",
       "@prefix dct: <http://purl.org/dc/terms/> .",
       "",
       `<${base}/conformance> a cc:ConformanceReport ;`,
       `    dct:issued "${doc.generatedAt}" ;`,
-      ...classes.map((c) => `    cc:class [ dct:identifier "${c.id}" ; cc:status "${c.status}" ; dct:description "${c.description.replace(/"/g, "'")}" ] ;`).join("\n").replace(/;$/, " ."),
+      ...classLines,
     ];
     return withConditional(new Response(lines.join("\n") + "\n", { status: 200, headers: { "content-type": "text/turtle", vary: "accept", "access-control-allow-origin": "*" } }), req);
   }

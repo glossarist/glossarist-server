@@ -37,5 +37,7 @@
     "SITE_MOUNTS": "vocab",
     "BROWSER_MOUNT": "vocab",
     "CANONICAL_ORIGIN": "https://vocab.example.org"
+    // Optional: set "ASK_ENABLED": "true" (or pass --enable-ask to new-deployment.mjs)
+    // after running scripts/embed-walk.mjs to enable /v1/ask answers.
   }
 }

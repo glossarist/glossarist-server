@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .wrangler/
+.wrangler-local/
 artifacts/
 .dev.vars
 data/ontologies/

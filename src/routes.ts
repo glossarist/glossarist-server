@@ -21,6 +21,7 @@ import { keysEndpoint, issueEntryCredential, issueEntityCredential, recordAttest
 import { normalizeDesignation } from "./normalize-designation.js";
 import { staticSite } from "./site.js";
 import { homePage } from "./home.js";
+import { docsEndpoint } from "./docs.js";
 
 /** GET /profile — the GLOSS SKOS profile (W3C Profiles Vocabulary), served
  *  from the site's public tree as Turtle. The file is the one published in
@@ -277,6 +278,7 @@ export const routes: Route[] = [
   ["GET", /^\/llms\.txt$/, llmsTxt],
   ["GET", /^\/llms-full\.txt$/, llmsFullTxt],
   ["GET", /^\/openapi\.json$/, openapiEndpoint],
+  ["GET", /^\/docs$/, docsEndpoint],
   ["GET", /^\/v1\/registers$/, registers],
   ["GET", /^\/v1\/registers\/[^/]+$/, registerOne],
   ["GET", /^\/v1\/registers\/[^/]+\/workflow$/, workflowEndpoint],

@@ -13,6 +13,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, rmSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseWranglerConfig } from "./lib/deployment-config.mjs";
+import { requireAccountId } from "./lib/cloudflare.mjs";
 
 const args = process.argv.slice(2);
 const opt = (k) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };
@@ -24,8 +25,7 @@ const CONFIG_PATH = resolve(opt("config") ?? "wrangler.jsonc");
 if (!existsSync(CONFIG_PATH)) { console.error(`deployment config not found: ${CONFIG_PATH} — pass --config <wrangler.<name>.jsonc>`); process.exit(2); }
 const DEP = parseWranglerConfig(readFileSync(CONFIG_PATH, "utf8"));
 if (!DEP.bucket) { console.error(`no r2_buckets entry in ${CONFIG_PATH}`); process.exit(2); }
-const ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID;
-if (!ACCOUNT) { console.error("CLOUDFLARE_ACCOUNT_ID required"); process.exit(2); }
+const ACCOUNT = requireAccountId();
 
 const DEFAULT_KEYS = ["index.html", "404.html", "robots.txt", "site.webmanifest", "favicon.svg", "favicon.ico", "favicon-96x96.png", "apple-touch-icon.png", "apple-touch-icon-512x512.png"];
 const keys = (opt("keys") ? opt("keys").split(",") : DEFAULT_KEYS).map((k) => k.replace(/^\/+/, ""));

@@ -340,6 +340,19 @@
    }
   },
   {
+   "name": "docs-explorer",
+   "path": "/docs",
+   "expect": {
+    "status": 200,
+    "content-type": "text/html",
+    "contains": [
+     "API Explorer",
+     "openapi-spec",
+     "/v1/registers"
+    ]
+   }
+  },
+  {
    "name": "llms-txt",
    "path": "/llms.txt",
    "expect": {
@@ -355,6 +368,19 @@
     "contains": [
      "sparql-subset",
      "not-implemented"
+    ]
+   }
+  },
+  {
+   "name": "conformance-turtle",
+   "path": "/conformance",
+   "accept": "text/turtle",
+   "expect": {
+    "status": 200,
+    "content-type": "text/turtle",
+    "contains": [
+     "cc:ConformanceReport",
+     "cc:class [ dct:identifier \"sparql-subset\""
     ]
    }
   },

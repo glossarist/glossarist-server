@@ -11,6 +11,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { normalizeDesignation } from "../src/normalize-designation.ts";
 import { parseWranglerConfig, parityGate } from "./lib/deployment-config.mjs";
+import { requireAccountId } from "./lib/cloudflare.mjs";
 import { extractConceptSources } from "../src/concept-sources.ts";
 import { plainDefinition } from "../src/definition-text.ts";
 
@@ -66,9 +67,10 @@ const NO_SWITCH = args.includes("--no-switch"); // upload R2 content under BUILD
 const SWITCH = PUSH && !LOCAL && !NO_R2 && !NO_SWITCH;
 const ENABLE_CLASS = opt("enable-class"); // enable the items data plane for a class (#46 slice 2 staging)
 const ITEM_CLASS = opt("class") ?? "glossary"; // item class to project ingested rows as (#46 slice 3)
+const PERSIST_TO = opt("persist-to") ? resolve(opt("persist-to")) : null;
 const DB_NAME = opt("db") ?? DEP.db ?? (LOCAL ? "glossarist" : null); // target D1 database (manifest default; staging seeds pass --db glossarist-staging)
 if (!DB_NAME && PUSH && !LOCAL) { console.error("no D1 database: pass --db or a --config whose d1_databases names one"); process.exit(2); }
-const ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID;
+const ACCOUNT = PUSH && !LOCAL ? requireAccountId() : process.env.CLOUDFLARE_ACCOUNT_ID;
 const ADMIN_TOKEN = opt("upload-token")
   ?? process.env.ADMIN_TOKEN
   ?? (R2_VIA ? (() => { try { return readFileSync(".dev.vars", "utf8").split("\n").find((l) => l.startsWith("ADMIN_TOKEN="))?.split("=")[1]?.trim().replace(/^"|"$/g, ""); } catch { return undefined; } })() : undefined);
@@ -84,7 +86,6 @@ if (PUSH && !LOCAL && !NO_SWITCH && !NO_R2) {
     OLD_BUILD_ID = arr?.[0]?.results?.[0]?.value ?? null;
   } catch { OLD_BUILD_ID = null; }
 }
-if (PUSH && !ACCOUNT && !LOCAL) { console.error("CLOUDFLARE_ACCOUNT_ID required for --push"); process.exit(1); }
 if (ENABLE_CLASS && !/^[a-z][a-z-]*$/.test(ENABLE_CLASS)) { console.error("--enable-class must be a class id"); process.exit(1); }
 if (DB_NAME && !/^[a-z][a-z0-9-]*$/.test(DB_NAME)) { console.error("--db must be a D1 database name"); process.exit(1); }
 if (!/^[a-z][a-z-]*$/.test(ITEM_CLASS)) { console.error("--class must be a class id"); process.exit(1); }
@@ -355,8 +356,17 @@ statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('registers', ${
 const siteConfigPath = SITE ? resolve(SITE, "site-config.json") : resolve(dirname(DATA), "site-config.json");
 if (!NO_SWITCH && existsSync(siteConfigPath)) {
   try {
-    JSON.parse(readFileSync(siteConfigPath, "utf8")); // validity gate before it reaches D1
-    statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('site_config', ${sql(readFileSync(siteConfigPath, "utf8"))});`);
+    const rawCfg = readFileSync(siteConfigPath, "utf8");
+    const parsedCfg = JSON.parse(rawCfg); // validity gate before it reaches D1
+    if (SITE && SITE_MOUNT) {
+      const cfgBase = String(parsedCfg.basePath ?? parsedCfg.branding?.basePath ?? "").replace(/^\/+|\/+$/g, "");
+      if (cfgBase && cfgBase !== SITE_MOUNT) {
+        console.warn(`WARNING: site-config.json basePath is "/${cfgBase}/" but --mount is "${SITE_MOUNT}" — browser assets may 404; set base_path: /${SITE_MOUNT}/ in site-config.yml and rebuild.`);
+      } else if (!cfgBase && existsSync(join(SITE, "index.html")) && !readFileSync(join(SITE, "index.html"), "utf8").includes(`/${SITE_MOUNT}/`)) {
+        console.warn(`WARNING: ${SITE}/index.html does not appear to be built with base_path /${SITE_MOUNT}/ — browser assets may 404; set base_path: /${SITE_MOUNT}/ in site-config.yml (or re-run \`concept-browser init --base-path /${SITE_MOUNT}\`) and rebuild.`);
+      }
+    }
+    statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('site_config', ${sql(rawCfg)});`);
     console.log(`site config: ${siteConfigPath} → meta.site_config`);
   } catch (e) {
     console.error(`site config INVALID, skipping: ${e.message}`);
@@ -479,7 +489,7 @@ for (const [i, f] of files.entries()) {
   let lastErr = null;
   for (let attempt = 1; attempt <= 4; attempt++) {
     try {
-      wr(["d1", "execute", DB_NAME, LOCAL ? "--local" : "--remote", "-y", "--file", f], { quiet: true });
+      wr(["d1", "execute", DB_NAME, LOCAL ? "--local" : "--remote", ...(LOCAL && PERSIST_TO ? ["--persist-to", PERSIST_TO] : []), "-y", "--file", f], { quiet: true });
       lastErr = null;
       break;
     } catch (e) {

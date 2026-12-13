@@ -6,19 +6,22 @@ site-config — nothing deployment-specific exists in the server source.
 
 ## 0. Prerequisites
 
-- A Cloudflare account id and an authenticated wrangler (`npx wrangler login`).
-- This repository checked out; Node 24+.
+- Node 24+, and this repository checked out and `npm install`ed.
+- Preflight: `npm run doctor`.
+- A Cloudflare account. Single-account wrangler logins need nothing else (the
+  account id is auto-detected); multi-account logins export
+  `CLOUDFLARE_ACCOUNT_ID=<id>`.
 - The client's dataset project. From zero, one command scaffolds a working
   one (a valid register and a sample concept included):
   `npx @glossarist/concept-browser init --id <id> --title "<title>" --base-path /vocab <dir>`;
   then replace `datasets/<id>/concepts/*.yaml` with the register's concepts
   and `npm install && npx concept-browser build` (produces `dist/`,
   `dist/data/`, `dist/site-config.json`).
+- Optional zero-account preview first: `npm run try-local -- <client>/dist`.
 
 ## 1. Provision
 
 ```sh
-export CLOUDFLARE_ACCOUNT_ID=<account>
 node scripts/new-deployment.mjs --name acme-vocab --mounts vocab \
      --canonical-origin https://vocab.acme.org --route vocab.acme.org
 ```
@@ -27,7 +30,8 @@ The script creates the D1 database (and applies `schema.sql`), the R2 bucket,
 the KV namespace (the serving switch) and the Vectorize index **with the
 `register` metadata index**, writes `wrangler.acme.jsonc` (bindings + the
 manifest vars `SITE_MOUNTS` / `BROWSER_MOUNT` / `CANONICAL_ORIGIN`), and
-prints the secrets checklist. Secrets are set by the operator:
+prints the secrets checklist. Add `--enable-ask` to also set
+`ASK_ENABLED=true`. Secrets are set by the operator:
 
 ```sh
 npx wrangler secret put ADMIN_TOKEN -c wrangler.acme.jsonc
@@ -52,13 +56,15 @@ ADMIN_TOKEN=<the secret you set> node scripts/ingest.mjs \
 
 One command: `--site <client>/dist` implies the data dir, the bundled GLOSS
 ontologies upload automatically (override with `--ontologies <dir>`, skip
-with `--no-ontologies`), and the build id derives from the date unless
-`--build-id` is passed. It uploads the register aggregates, the site tree and
-the ontologies to R2 under the build id, populates D1 (including the
-site-config for the front door), and writes the KV `build_id` switch **last**.
-Before the switch, a parity gate compares the new build against the currently
-served one — every declared mount and the ontologies must be present, or the
-run refuses to flip and names what is missing (fix and re-run; nothing switched).
+with `--no-ontologies`), and the build id derives from the UTC timestamp
+unless `--build-id` is passed. It uploads the register aggregates, the site
+tree and the ontologies to R2 under the build id, populates D1 (including
+the site-config for the front door), and writes the KV `build_id` switch
+**last**. Before the switch, a parity gate compares the new build against
+the currently served one — every declared mount and the ontologies must be
+present, or the run refuses to flip and names what is missing (fix and
+re-run; nothing switched). A base-path/mount mismatch in the build is
+warned about (silent browser-asset 404s otherwise).
 
 Multi-mount deployments: carry the other tenants first with `--no-switch`
 (their own `--data` and `--mount`), then run the switching run last. Tenant
@@ -111,8 +117,28 @@ Builds are immutable per id; the switch is one KV value.
 
 ## CI/CD
 
-Copy `docs/examples/deploy-register.yml` into the dataset repository: on
-every push to main it builds the concept-browser site, ingests it, refreshes
-embeddings, and verifies the live deployment (golden + smoke). Required
-secrets: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `ADMIN_TOKEN`;
-required variables: `REGISTER_ORIGIN`, `WRANGLER_CONFIG`.
+Reuse the ready-made `workflow_call` workflow from the dataset repository —
+`.github/workflows/deploy-register.yml`:
+
+```yaml
+name: Deploy vocabulary service
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+jobs:
+  deploy:
+    uses: glossarist/glossarist-server/.github/workflows/deploy-client.yml@main
+    with:
+      origin: https://vocab.acme.org
+      wrangler-config: wrangler.acme.jsonc
+    secrets:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+```
+
+On every push it builds the concept-browser site, ingests it (bundled
+ontologies included, parity-gated switch), refreshes embeddings, and
+verifies the live deployment (golden + smoke). Inputs (`npm-script`,
+`dist-dir`, `run-embed`, `server-ref`) are documented in
+[.github/workflows/deploy-client.yml](../.github/workflows/deploy-client.yml).

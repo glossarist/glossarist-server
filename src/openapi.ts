@@ -538,6 +538,7 @@ export function openapiDocument(origin: string): Record<string, unknown> {
       },
       "/mcp": { post: { summary: "Model Context Protocol over Streamable HTTP (see /asyncapi.json)", responses: { "200": { description: "JSON-RPC response or SSE stream" } } } },
       "/llms.txt": { get: { summary: "AI-crawler index", responses: ok("Text") } },
+      "/docs": { get: { summary: "Interactive API explorer (zero-CDN HTML over /openapi.json)", responses: { "200": { description: "HTML API explorer" } } } },
       "/asyncapi.json": { get: { summary: "AsyncAPI 3.0: MCP transport + webhook channels", responses: ok("AsyncAPI") } },
     },
     components: {
