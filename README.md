@@ -16,21 +16,20 @@ front door and machine surfaces render about it. The shared source carries no
 client branding and no client dataset. Unconfigured deployments render
 neutral defaults (hostname as the name, system type, a grayscale palette).
 
-## Try it in 60 seconds — zero Cloudflare account
+## Try it in 60 seconds — one command, zero Cloudflare account
 
 ```sh
-# Scaffold a dataset project that builds (valid register + sample concept)
-npx @glossarist/concept-browser init --id my-vocab --title "My Vocabulary" --base-path /vocab my-vocab
-cd my-vocab && npm install && npx concept-browser build && cd ..
-
-# Boot the complete server locally — front door, /docs explorer, REST, SPARQL,
-# MCP, DCAT, PROV, ontologies — no login, no account id, no secrets
 npm install
-npm run try-local -- my-vocab/dist
-
-# Or non-interactively, ending with the golden suite as the verdict:
-npm run try-local -- my-vocab/dist --check
+npm run init -- my-vocab --title "My Vocabulary"
 ```
+
+One command scaffolds a buildable `concept-browser` project (with a sample
+Glossarist v3 register), builds it, and boots the complete local server —
+front door, `/vocab/` browser, `/docs` API explorer, REST, SPARQL, MCP, DCAT,
+PROV, and bundled GLOSS ontologies — with no login, no account id, and no
+secrets. Add `--check` to finish with the 41-case golden suite as the verdict.
+
+Already have a built `concept-browser` `dist/`? Run `npm run try-local -- <dist>` directly.
 
 ## Deploy for real
 

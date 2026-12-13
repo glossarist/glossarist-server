@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "init": "node scripts/init.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "doctor": "node scripts/doctor.mjs",

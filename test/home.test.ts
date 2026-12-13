@@ -105,7 +105,7 @@ describe("home page — neutral defaults (no site_config)", () => {
   it("falls back to the deployment's browser mount when site_config omits basePath", async () => {
     const body = await (await get(makeEnv(REGISTERS, { SITE_MOUNTS: "glossary" }))).text();
     expect(body).toContain('href="/glossary/"');
-    expect(body).toContain('action="/glossary/ask"');
+    expect(body).toContain('action="/glossary/search"');
     expect(body).toContain('/glossary/dataset/example-2022');
   });
 
@@ -121,7 +121,7 @@ describe("home page — neutral defaults (no site_config)", () => {
 
 describe("home page — a configured deployment", () => {
   it("renders the deployment's name, marks, palette, type and base paths from site_config", async () => {
-    const body = await (await get(makeEnv(SEED_CONFIGURED))).text();
+    const body = await (await get(makeEnv(SEED_CONFIGURED, { ASK_ENABLED: "true" }))).text();
     expect(body).toContain("<title>Example Vocabulary</title>");
     expect(body).toContain('<span class="brand-name">Example Vocabulary</span>');
     // The header mark pair, theme-swapped, from the deployment's own URLs
@@ -135,7 +135,7 @@ describe("home page — a configured deployment", () => {
     expect(body).toContain("--color-accent:#004996");
     // Accent fill text is computed, not assumed: #004996 is read by white
     expect(body).toContain("--on-accent:#ffffff");
-    // Browser links carry the configured base path
+    // Browser links carry the configured base path; Ask action when ASK_ENABLED=true
     expect(body).toContain('action="/vocab/ask"');
     expect(body).toContain("/vocab/dataset/example-2022");
     // The hero speaks the deployment's description; the type its slots

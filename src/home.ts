@@ -178,6 +178,7 @@ function mobileMenu(cfg: SiteConfigLike, name: string, base: string): string {
       <a href="${esc(base)}/ask">Ask</a>
       <a href="${esc(base)}/sparql">SPARQL</a>
       <a href="${esc(base)}/agents">Agents</a>
+      <a href="https://www.glossarist.org/docs/software/">The Glossarist suite</a>
     </nav>
   </div>`;
 }
@@ -273,6 +274,7 @@ function renderHome(
   origin: string,
   hostname: string,
   browserMount = "",
+  askEnabled = false,
 ): string {
   const cfg = parseConfig(meta);
   const fallbackBase = browserMount ? `/${browserMount}` : "";
@@ -413,6 +415,16 @@ ${fontCss}
   .ladder p { margin: 0.25rem 0 0; font-size: 13px; line-height: 1.55; color: var(--color-ink-muted); }
   .ladder .link { font-size: 12px; color: var(--color-ink-muted); padding-left: 3.25rem; }
 
+  .suite { margin-top: 3rem; }
+  .suite-grid { display: grid; grid-template-columns: 1fr; gap: 0.75rem; }
+  @media (min-width: 48rem) { .suite-grid { grid-template-columns: 1fr 1fr; } }
+  .suite-card { display: flex; flex-direction: column; gap: 0.375rem; padding: 1rem;
+    background: var(--color-paper-raised); border: 1px solid var(--color-rule); border-radius: 0.75rem;
+    text-decoration: none; color: inherit; }
+  .suite-card:hover { border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-rule)); }
+  .suite-card b { font-size: 14px; font-weight: 600; color: var(--color-accent); }
+  .suite-card span { font-size: 13px; line-height: 1.5; color: var(--color-ink-muted); }
+
   .block { margin-top: 3rem; }
   .label { margin: 0 0 0.75rem; font-size: 12px; font-weight: 600; letter-spacing: 0.08em;
     text-transform: uppercase; color: var(--color-ink-muted); }
@@ -475,12 +487,12 @@ ${mobileMenu(cfg, name, base)}
     <a class="hero-cta" href="#start">New here? Read how to use the site${ICON.chevron}</a>
   </section>
 
-  <form class="ask" action="${esc(base)}/ask" method="get" role="search">
+  <form class="ask" action="${esc(base)}${askEnabled ? "/ask" : "/search"}" method="get" role="search">
     <span class="src">${ICON.search}</span>
-    <input id="q" name="q" type="search" autocomplete="off" aria-label="Ask a question"
-      placeholder="Ask a question, or search for a term…">
-    <button type="submit">Ask</button>
-    <p class="hint">Answers come from the registers themselves, with citations back to the concepts.</p>
+    <input id="q" name="q" type="search" autocomplete="off" aria-label="${askEnabled ? "Ask a question" : "Search terms"}"
+      placeholder="${askEnabled ? "Ask a question, or search for a term…" : "Search terms across all registers…"}">
+    <button type="submit">${askEnabled ? "Ask" : "Search"}</button>
+    <p class="hint">${askEnabled ? "Answers come from the registers themselves, with citations back to the concepts." : "Search designations and definitions across every published register."}</p>
   </form>
 
   <ol class="ladder">
@@ -495,6 +507,28 @@ ${mobileMenu(cfg, name, base)}
   </ol>
 
   ${howTo(base)}
+
+  <section class="suite" id="suite">
+    <h2 class="label">Part of the Glossarist suite · <a class="dl" href="https://www.glossarist.org/docs/software/">All 7 tools</a></h2>
+    <div class="suite-grid">
+      <a class="suite-card" href="https://www.glossarist.org/docs/software/concept-browser">
+        <b>Concept Browser</b>
+        <span>The static vocabulary browser this deployment serves — scaffold a project, author concepts, build, and deploy to any host.</span>
+      </a>
+      <a class="suite-card" href="https://www.glossarist.org/docs/software/glossarist-server">
+        <b>Glossarist Server</b>
+        <span>This service: REST, /docs, SPARQL, MCP, cited answers, credentials — self-hosted on Cloudflare Workers in minutes.</span>
+      </a>
+      <a class="suite-card" href="https://www.glossarist.org/docs/software/glossarist-sparql">
+        <b>Glossarist SPARQL</b>
+        <span>The zero-dependency SPARQL 1.1 engine behind /sparql — also embeddable in Node, Workers, and browsers.</span>
+      </a>
+      <a class="suite-card" href="https://www.glossarist.org/docs/software/glossarist-mcp">
+        <b>Glossarist MCP</b>
+        <span>The Model Context Protocol tools behind /mcp — run locally over stdio or against this live endpoint.</span>
+      </a>
+    </div>
+  </section>
 
   <section class="block" id="registers">
     <h2 class="label">The registers</h2>
@@ -563,6 +597,7 @@ export async function homePage(req: Request, env: Env): Promise<Response> {
     url.origin,
     url.hostname,
     deployment(env).browserMount,
+    env.ASK_ENABLED === "true",
   );
   return new Response(req.method === "HEAD" ? null : html, {
     status: 200,
