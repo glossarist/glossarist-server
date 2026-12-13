@@ -13,11 +13,16 @@ export function parseWhoamiAccounts(text) {
   return accounts;
 }
 
+const IGNORED_DEPLOY_HOSTS = new Set(["developers.cloudflare.com", "dash.cloudflare.com"]);
+
 /** Extract the deployed worker URL from `wrangler deploy` stdout, if present. */
 export function parseDeployedUrl(text) {
   const urls = [...String(text ?? "").matchAll(/https:\/\/[a-z0-9.-]+\.(?:workers\.dev|[a-z]{2,})\b/gi)]
     .map((m) => m[0].replace(/\/+$/, ""));
-  return urls.find((u) => !u.includes("developers.cloudflare.com") && !u.includes("dash.cloudflare.com")) ?? null;
+  return urls.find((u) => {
+    try { return !IGNORED_DEPLOY_HOSTS.has(new URL(u).hostname.toLowerCase()); }
+    catch { return false; }
+  }) ?? null;
 }
 
 /**
