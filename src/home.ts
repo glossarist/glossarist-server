@@ -237,7 +237,7 @@ function tools(base: string): string {
     ["Browse", "The person-readable site: search, concept pages, edition lineage, diffs and groups.", `${base}/`],
     ["Ontology", "The shared upper vocabulary behind every register, published as OWL.", "/ontologies/gloss"],
     ["SHACL shapes", "The machine-checkable contract for releases; every build is validated against it.", "/ontologies/gloss-shacl"],
-    ["REST API", "Register catalogs, concepts, search and bulk exports, described by OpenAPI 3.1.", "/v1/registers"],
+    ["REST API", "Register catalogs, concepts, search and bulk exports — interactive explorer and OpenAPI 3.1.", "/docs"],
     ["SPARQL", "One read-only endpoint across all registers — SELECT, ASK and CONSTRUCT.", "/sparql"],
     ["Ask", "Natural-language questions over the registers, answered by retrieval with citations.", `${base}/ask`],
     ["Agents", "Tools over the Model Context Protocol, plus machine-readable indexes of the surface.", "/mcp"],

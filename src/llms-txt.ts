@@ -3,13 +3,19 @@ import type { Env } from "./types.js";
 import { json } from "./http.js";
 
 export async function llmsTxt(_req: Request, env: Env): Promise<Response> {
-  const regs = await env.DB.prepare("SELECT id, title, concept_count FROM registers ORDER BY id").all();
+  const [regs, cfgRow] = await Promise.all([
+    env.DB.prepare("SELECT id, title, concept_count FROM registers ORDER BY id").all(),
+    env.DB.prepare("SELECT value FROM meta WHERE key = 'site_config'").first() as Promise<{ value: string } | null>,
+  ]);
+  let title = "Glossarist Server";
+  try { title = JSON.parse(cfgRow?.value || "{}").title || title; } catch { /* neutral */ }
   const lines = [
-    "# Glossarist Server",
+    `# ${title}`,
     "",
     "Machine-readable terminology registers (glossarist v3 model; SKOS-compatible JSON-LD).",
     "",
     "## Surfaces",
+    "- [Interactive API explorer](/docs): try every GET endpoint and copy curl commands (backed by /openapi.json)",
     "- [Vocab API](/openapi.json): REST over registers, concepts, lineage, relations, sources, exports, item classes, editorial workflow",
     "- [SPARQL endpoint](/sparql): SPARQL 1.1 subset (read-only) — GET /sparql?query=…",
     "- [MCP](/mcp): Model Context Protocol over Streamable HTTP (JSON-RPC 2.0)",

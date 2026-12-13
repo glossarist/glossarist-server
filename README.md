@@ -3,7 +3,8 @@
 The dynamic server of the Glossarist suite — a Cloudflare Workers deployment
 serving any terminology register:
 
-- **Vocab API** (`/v1/*`) — REST, JSON-LD-first content negotiation
+- **Vocab API** (`/v1/*`) — REST, JSON-LD-first content negotiation, with a
+  zero-CDN interactive explorer at **`/docs`**
 - **SPARQL endpoint** (`/sparql`) — read-only engine (glossarist-sparql)
 - **MCP** (`/mcp`) — glossarist-mcp tools over Streamable HTTP
 - **The site** — concept-browser static assets + `/id/*` IRIs, `/ontologies`, `/dcat`
@@ -15,39 +16,54 @@ front door and machine surfaces render about it. The shared source carries no
 client branding and no client dataset. Unconfigured deployments render
 neutral defaults (hostname as the name, system type, a grayscale palette).
 
-## Quick start (a new deployment, from zero)
+## Try it in 60 seconds — zero Cloudflare account
 
 ```sh
-# 1. Scaffold a dataset project that builds (valid register + sample concept included)
+# Scaffold a dataset project that builds (valid register + sample concept)
 npx @glossarist/concept-browser init --id my-vocab --title "My Vocabulary" --base-path /vocab my-vocab
 cd my-vocab && npm install && npx concept-browser build && cd ..
 
-# 2. Provision Cloudflare resources, write the wrangler config, deploy the worker
-export CLOUDFLARE_ACCOUNT_ID=<your account id>
-node scripts/new-deployment.mjs --name my-vocab --mounts vocab \
+# Boot the complete server locally — front door, /docs explorer, REST, SPARQL,
+# MCP, DCAT, PROV, ontologies — no login, no account id, no secrets
+npm install
+npm run try-local -- my-vocab/dist
+
+# Or non-interactively, ending with the golden suite as the verdict:
+npm run try-local -- my-vocab/dist --check
+```
+
+## Deploy for real
+
+```sh
+npm run doctor                                        # preflight: node, deps, auth, config
+export CLOUDFLARE_ACCOUNT_ID=<id>                     # skippable on single-account logins (auto-detected)
+
+# 1. Provision Cloudflare resources + write the wrangler config + deploy
+npm run provision -- --name my-vocab --mounts vocab \
      --canonical-origin https://vocab.example.org --route vocab.example.org --deploy
 npx wrangler secret put ADMIN_TOKEN -c wrangler.my-vocab.jsonc
 npx wrangler deploy -c wrangler.my-vocab.jsonc
 
-# 3. Load the build and flip the serving switch (one command; bundled
-#    GLOSS ontologies upload automatically; the switch refuses a half-built release)
-ADMIN_TOKEN=<token> node scripts/ingest.mjs --site my-vocab/dist --push \
+# 2. Load the build and flip the serving switch (one command; bundled GLOSS
+#    ontologies upload automatically; the switch refuses a half-built release)
+ADMIN_TOKEN=<token> npm run ingest -- --site my-vocab/dist --push \
      --config wrangler.my-vocab.jsonc --r2-via https://vocab.example.org
 
-# 4. Verify: the API golden suite + the real-browser smoke, one verdict
-node scripts/verify-deployment.mjs https://vocab.example.org --config wrangler.my-vocab.jsonc
+# 3. Verify: deployment-agnostic golden suite + real-browser smoke, one verdict
+npm run verify -- https://vocab.example.org --config wrangler.my-vocab.jsonc
 
-# 5. Optional: populate semantic search & Ask embeddings
-ADMIN_TOKEN=<token> node scripts/embed-walk.mjs --base https://vocab.example.org
+# 4. Optional: semantic search & Ask (run --enable-ask above to set ASK_ENABLED)
+ADMIN_TOKEN=<token> npm run embed -- --base https://vocab.example.org
 ```
+
+CI/CD: reuse `.github/workflows/deploy-client.yml` from your dataset
+repository (see its header comment) to build, ingest, embed, and verify on
+every push. Tear a deployment down with
+`npm run teardown -- --config wrangler.my-vocab.jsonc --yes [--empty-r2]`.
 
 Every step is walked through in `docs/end-to-end.md`; the operator runbook is
 `docs/deploy-new-client.md`; every configuration place is listed in
-`docs/configuration.md`. Tearing a deployment down is one command:
-`node scripts/teardown-deployment.mjs --config wrangler.my-vocab.jsonc --yes [--empty-r2]`.
-
-CI/CD: copy `docs/examples/deploy-register.yml` into your dataset repository
-to build, ingest, embed, and verify on every push.
+`docs/configuration.md`.
 
 ## The origin root (front door)
 

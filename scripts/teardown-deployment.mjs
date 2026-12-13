@@ -10,17 +10,17 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { requireAccountId } from "./lib/cloudflare.mjs";
 
 const args = process.argv.slice(2);
 const opt = (k) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };
 const CONFIG = opt("config");
 const YES = args.includes("--yes");
 const EMPTY_R2 = args.includes("--empty-r2");
-const ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID;
 const PROTECTED = ["wrangler.jsonc", "wrangler.staging.jsonc"];
 
 if (!CONFIG || !YES) {
-  console.error("usage: teardown-deployment.mjs --config <wrangler.<name>.jsonc> --yes");
+  console.error("usage: teardown-deployment.mjs --config <wrangler.<name>.jsonc> --yes [--empty-r2]");
   process.exit(2);
 }
 if (!existsSync(CONFIG)) { console.error(`no such config: ${CONFIG}`); process.exit(2); }
@@ -28,7 +28,7 @@ if (PROTECTED.includes(CONFIG.replace(/^.*\//, ""))) {
   console.error(`refusing to tear down a shared environment config: ${CONFIG}`);
   process.exit(2);
 }
-if (!ACCOUNT) { console.error("CLOUDFLARE_ACCOUNT_ID required"); process.exit(2); }
+const ACCOUNT = requireAccountId();
 
 const jsonc = readFileSync(CONFIG, "utf8")
   .split("\n").filter((l) => !l.trim().startsWith("//")).join("\n")

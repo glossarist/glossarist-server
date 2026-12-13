@@ -16,6 +16,8 @@ plus the manifest **vars** the worker resolves at runtime:
 | `SITE_MOUNTS` | Comma-separated static-site mount segments, in serving order (`"vocab,cie"`). Each is served at `/<segment>/` from `builds/<build_id>/site/<segment>/`. | No static sites are served. |
 | `BROWSER_MOUNT` | The primary browser mount: ask retrieval's R2 concept documents, the item-classes' browser-surface URL templates, the root fallback. | The first `SITE_MOUNTS` entry. |
 | `CANONICAL_ORIGIN` | The origin minted into stable federation IRIs (DCAT dataset/service IRIs, credential issuer ids) even when served from a fallback host. | The serving request's origin. |
+| `ASK_ENABLED` | Set `"true"` to enable `/v1/ask` retrieval-augmented generation (pass `--enable-ask` to `new-deployment.mjs` and run `embed-walk.mjs` to populate vectors). | `/v1/ask` returns 409 `ask_disabled`. |
+| `ASK_MODEL` | Optional Workers AI model id override for `/v1/ask` answer generation. | `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. |
 
 Resolved by `src/deployment.ts`; the ingest reads the same file (`--config`,
 default `wrangler.jsonc`) for its defaults (`--db` from the D1 binding, the
@@ -88,8 +90,16 @@ The switching run refuses to flip the KV `build_id` until the new build
 carries everything the currently served build carries for every declared
 mount and the ontologies — it names what is missing and switches nothing.
 
-## 5. Verification tooling
+## 5. Diagnostics, local sandbox, and verification tooling
 
+- `npm run doctor [-- --config <path>]` (`scripts/doctor.mjs`) — preflight
+  check for Node 24+, dependencies, bundled ontologies, Cloudflare login,
+  optional `cf` / Playwright, and (with `--config`) config bindings and live
+  health.
+- `npm run try-local -- <client-dist> [--port 8787] [--check]`
+  (`scripts/try-local.mjs`) — boots the complete server locally with zero
+  Cloudflare account (`--check` runs the core golden suite against it and
+  exits).
 - `scripts/golden.mjs <origin> [--suite core|full] [--cases a,b] [--config <path>] [--mount <seg>]` —
   the API-level golden suite. `core` (default) is the deployment-agnostic
   contract — it also discovers a live designation from the deployment's own
@@ -101,3 +111,5 @@ mount and the ontologies — it names what is missing and switches nothing.
 - `scripts/verify-deployment.mjs <origin> [--config <path>] [--mount <seg>] [--suite core|full]` —
   the golden suite and the smoke in one command; `--config` supplies the
   origin and mount defaults; the single verification entry point.
+- `GET /docs` — zero-CDN interactive API explorer served live by every
+  deployment from `/openapi.json`.
