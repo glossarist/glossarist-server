@@ -509,7 +509,7 @@ ${mobileMenu(cfg, name, base)}
   ${howTo(base)}
 
   <section class="suite" id="suite">
-    <h2 class="label">Part of the Glossarist suite · <a class="dl" href="https://www.glossarist.org/docs/software/">All 7 tools</a></h2>
+    <h2 class="label">Part of the Glossarist suite · <a class="dl" href="https://www.glossarist.org/docs/software/">All 8 tools</a></h2>
     <div class="suite-grid">
       <a class="suite-card" href="https://www.glossarist.org/docs/software/concept-browser">
         <b>Concept Browser</b>
