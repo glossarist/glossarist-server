@@ -511,6 +511,18 @@ ${mobileMenu(cfg, name, base)}
   <section class="suite" id="suite">
     <h2 class="label">Part of the Glossarist suite · <a class="dl" href="https://www.glossarist.org/docs/software/">All 8 tools</a></h2>
     <div class="suite-grid">
+      <a class="suite-card" href="https://www.glossarist.org/docs/software/desktop">
+        <b>Desktop App</b>
+        <span>Native GUI editor for concept registries — draft change requests and review proposals without touching YAML.</span>
+      </a>
+      <a class="suite-card" href="https://www.glossarist.org/docs/software/glossarist-ruby">
+        <b>Glossarist Ruby</b>
+        <span>Ruby SDK — read, write, and validate YAML/GCR datasets; TBX, SKOS, and Turtle export with SHACL validation.</span>
+      </a>
+      <a class="suite-card" href="https://www.glossarist.org/docs/software/glossarist-js">
+        <b>Glossarist JS</b>
+        <span>JavaScript/TypeScript SDK — the same model for Node and build pipelines, with RDF emitters.</span>
+      </a>
       <a class="suite-card" href="https://www.glossarist.org/docs/software/concept-browser">
         <b>Concept Browser</b>
         <span>The static vocabulary browser this deployment serves — scaffold a project, author concepts, build, and deploy to any host.</span>
@@ -526,6 +538,10 @@ ${mobileMenu(cfg, name, base)}
       <a class="suite-card" href="https://www.glossarist.org/docs/software/glossarist-mcp">
         <b>Glossarist MCP</b>
         <span>The Model Context Protocol tools behind /mcp — run locally over stdio or against this live endpoint.</span>
+      </a>
+      <a class="suite-card" href="https://www.glossarist.org/docs/software/glossarist-term">
+        <b>Glossarist Term</b>
+        <span>The embeddable &lt;glossarist-term&gt; card — one script tag renders live concept cards from this deployment on any webpage.</span>
       </a>
     </div>
   </section>
