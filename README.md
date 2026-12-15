@@ -2,6 +2,8 @@
 
 The dynamic server of the Glossarist suite — a Cloudflare Workers deployment
 serving any terminology register:
+> **Documentation:** <https://www.glossarist.org/docs/software/glossarist-server> — part of the [Glossarist suite](https://www.glossarist.org/docs/software/) (8 products, one concept model).
+
 
 - **Vocab API** (`/v1/*`) — REST, JSON-LD-first content negotiation, with a
   zero-CDN interactive explorer at **`/docs`**
