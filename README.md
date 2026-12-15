@@ -29,7 +29,7 @@ One command scaffolds a buildable `concept-browser` project (with a sample
 Glossarist v3 register), builds it, and boots the complete local server —
 front door, `/vocab/` browser, `/docs` API explorer, REST, SPARQL, MCP, DCAT,
 PROV, and bundled GLOSS ontologies — with no login, no account id, and no
-secrets. Add `--check` to finish with the 41-case golden suite as the verdict.
+secrets. Add `--check` to finish with the 42-case golden suite as the verdict.
 
 Already have a built `concept-browser` `dist/`? Run `npm run try-local -- <dist>` directly.
 
