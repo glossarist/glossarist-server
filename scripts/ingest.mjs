@@ -11,6 +11,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { normalizeDesignation } from "../src/normalize-designation.ts";
 import { naturalSortKey } from "../src/natural-sort.ts";
+import { isSupportedArtifactSchemaVersion, SUPPORTED_ARTIFACT_SCHEMA_VERSIONS } from "../src/artifact-contract.ts";
 import { parseWranglerConfig, parityGate } from "./lib/deployment-config.mjs";
 import { requireAccountId } from "./lib/cloudflare.mjs";
 import { extractConceptSources } from "../src/concept-sources.ts";
@@ -125,6 +126,10 @@ const r2Keys = [];
 for (const reg of entries) {
   const dir = join(DATA, reg);
   const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+  if (manifest.schemaVersion != null && !isSupportedArtifactSchemaVersion(manifest.schemaVersion)) {
+    console.error(`register ${reg}: emitter schemaVersion ${manifest.schemaVersion} is not supported by this reader (supported: ${SUPPORTED_ARTIFACT_SCHEMA_VERSIONS.join(", ")}) — upgrade glossarist-server or rebuild with a matching concept-browser`);
+    process.exit(2);
+  }
   const languages = JSON.stringify(manifest.languages ?? []);
   const series = (reg.replace(/-\d{4}.*$/, "") || reg);
   const domain = manifest.uriBase ? new URL(manifest.uriBase).host : null;

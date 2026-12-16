@@ -1,0 +1,10 @@
+{
+  "registerId": "example-2022",
+  "schemaVersion": "1.0.0",
+  "conceptCount": 2,
+  "chunkSize": 500,
+  "chunks": ["chunks/index-0000.json"],
+  "concepts": [
+    { "id": "0.1", "designations": { "eng": "example term", "fra": "terme d'exemple" }, "status": "valid" }
+  ]
+}
