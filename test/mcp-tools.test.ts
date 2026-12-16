@@ -60,7 +60,7 @@ CREATE TABLE verification_snapshots(register TEXT, uuid TEXT, checked_at TEXT, s
 // The fra row's designation_norm is "ampere": byte-wise LIKE cannot reach it
 // from the ASCII query, the norm arm can (#113 item 3).
 const SEED = `
-INSERT INTO concepts VALUES
+INSERT INTO concepts(register, uuid, identifier, status, title_eng) VALUES
   ('si-units', 'ampere', 'ampere', 'valid', 'ampere'),
   ('si-units', 'volt',   'volt',   'valid', 'volt'),
   ('vim-2012', 'ampere', 'ampere', 'valid', 'ampere (VIM)'),

@@ -19,6 +19,7 @@ import { askEndpoint } from "./ask.js";
 import { adminUpload } from "./admin-upload.js";
 import { keysEndpoint, issueEntryCredential, issueEntityCredential, recordAttestation, verifyItem, listEntities, getEntity } from "./credentials.js";
 import { normalizeDesignation } from "./normalize-designation.js";
+import { naturalSortKey } from "./natural-sort.js";
 import { staticSite } from "./site.js";
 import { homePage } from "./home.js";
 import { docsEndpoint } from "./docs.js";
@@ -83,15 +84,19 @@ async function concepts(req: Request, env: Env, url: URL): Promise<Response> {
   const binds: string[] = [register];
   if (lang) { where.push("EXISTS (SELECT 1 FROM designations d WHERE d.register = c.register AND d.uuid = c.uuid AND d.lang = ?)"); binds.push(lang); }
   if (status) { where.push("c.status = ?"); binds.push(status); }
-  if (cursor) { where.push("c.identifier > ?"); binds.push(cursor); }
+  if (cursor) {
+    const key = naturalSortKey(cursor);
+    where.push("(c.uuid_sort > ? OR (c.uuid_sort = ? AND c.uuid > ?))");
+    binds.push(key, key, cursor);
+  }
 
   const rows = await env.DB.prepare(
-    `SELECT c.uuid, c.identifier, c.status, c.title_eng FROM concepts c WHERE ${where.join(" AND ")} ORDER BY c.identifier LIMIT ?`,
+    `SELECT c.uuid, c.identifier, c.status, c.title_eng FROM concepts c WHERE ${where.join(" AND ")} ORDER BY c.uuid_sort, c.uuid LIMIT ?`,
   ).bind(...binds, limit + 1).all();
   const results = rows.results as Record<string, unknown>[];
   const hasMore = results.length > limit;
   const page = hasMore ? results.slice(0, limit) : results;
-  const nextCursor = hasMore ? String(page[page.length - 1].identifier) : null;
+  const nextCursor = hasMore ? String(page[page.length - 1].uuid) : null;
 
   let next: string | null = null;
   if (nextCursor) {

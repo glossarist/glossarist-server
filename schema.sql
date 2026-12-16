@@ -1,5 +1,10 @@
 CREATE TABLE IF NOT EXISTS registers(id TEXT PRIMARY KEY, title TEXT, subtitle TEXT, uri_base TEXT, languages TEXT, concept_count INTEGER DEFAULT 0, edition TEXT, series TEXT, domain TEXT);
-CREATE TABLE IF NOT EXISTS concepts(register TEXT, uuid TEXT, identifier TEXT, status TEXT, title_eng TEXT, PRIMARY KEY(register, uuid));
+-- uuid_sort (#12 item 6): the natural-sort key of the clause identifier (uuid),
+-- computed by src/natural-sort.ts: every numeric run zero-padded so byte order
+-- equals clause-aware natural order (1.2 < 1.10, A.7 < A.10). Written by the
+-- ingest and backfilled by scripts/migrate-uuid-sort.mjs; the paged listings
+-- ORDER BY it.
+CREATE TABLE IF NOT EXISTS concepts(register TEXT, uuid TEXT, identifier TEXT, status TEXT, title_eng TEXT, uuid_sort TEXT, PRIMARY KEY(register, uuid));
 CREATE INDEX IF NOT EXISTS idx_concepts_reg ON concepts(register, identifier);
 CREATE TABLE IF NOT EXISTS designations(register TEXT, uuid TEXT, lang TEXT, designation TEXT, normative_status TEXT, designation_norm TEXT);
 -- definitions: one row per (register, uuid, lang), written by the ingest from
@@ -57,5 +62,5 @@ CREATE TABLE IF NOT EXISTS proposal_events(proposal_id TEXT, seq INTEGER, state 
 -- has no production exposure until tenants need it.
 CREATE TABLE IF NOT EXISTS item_classes(id TEXT PRIMARY KEY, label TEXT, enabled INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS items(register TEXT, uuid TEXT, class TEXT, identifier TEXT, status TEXT,
-  valid_from TEXT, valid_to TEXT, PRIMARY KEY(register, uuid, class));
+  valid_from TEXT, valid_to TEXT, uuid_sort TEXT, PRIMARY KEY(register, uuid, class));
 CREATE INDEX IF NOT EXISTS idx_items_reg ON items(register, class, identifier);
