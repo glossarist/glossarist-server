@@ -268,6 +268,25 @@
    }
   },
   {
+   "name": "site-suite-grid",
+   "path": "/",
+   "expect": {
+    "status": 200,
+    "content-type": "text/html",
+    "contains": [
+     "All 8 tools",
+     "Desktop App",
+     "Glossarist Ruby",
+     "Glossarist JS",
+     "Concept Browser",
+     "Glossarist Server",
+     "Glossarist SPARQL",
+     "Glossarist MCP",
+     "Glossarist Term"
+    ]
+   }
+  },
+  {
    "name": "site-mount-index",
    "path": "/{mount}/",
    "expect": {
@@ -595,6 +614,24 @@
     "contains": [
      "GLOSS SKOS Profile",
      "prof:"
+    ]
+   }
+  },
+  {
+   "name": "front-door-suite",
+   "path": "/",
+   "expect": {
+    "status": 200,
+    "contains": [
+     "All 8 tools",
+     "<b>Desktop App</b>",
+     "<b>Glossarist Ruby</b>",
+     "<b>Glossarist JS</b>",
+     "<b>Concept Browser</b>",
+     "<b>Glossarist Server</b>",
+     "<b>Glossarist SPARQL</b>",
+     "<b>Glossarist MCP</b>",
+     "<b>Glossarist Term</b>"
     ]
    }
   }
