@@ -69,7 +69,7 @@ describe("schema idempotency (INSERT OR REPLACE replays)", () => {
 
   it("lineage_coverage counts every tenant's edges, not the current run's", () => {
     const db = freshDb();
-    db.exec(`INSERT INTO concepts VALUES ('vim', 'a', 'a', 'valid', NULL), ('vim', 'b', 'b', 'valid', NULL), ('cie', 'c', 'c', 'valid', NULL), ('cie', 'd', 'd', 'valid', NULL);`);
+    db.exec(`INSERT INTO concepts(register, uuid, identifier, status, title_eng) VALUES ('vim', 'a', 'a', 'valid', NULL), ('vim', 'b', 'b', 'valid', NULL), ('cie', 'c', 'c', 'valid', NULL), ('cie', 'd', 'd', 'valid', NULL);`);
     db.exec(`INSERT INTO lineage VALUES ('vim', 'a', 'x:a', 'supersedes', 'modeled in dataset');`);
     db.exec(COVERAGE);
     expect(Number(coverageOf(db))).toBeCloseTo(0.25);

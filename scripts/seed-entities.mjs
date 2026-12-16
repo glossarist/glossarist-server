@@ -12,6 +12,7 @@
 // issue each entity's recognition credential.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { naturalSortKey } from "../src/natural-sort.ts";
 
 const args = process.argv.slice(2);
 const opt = (k) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };
@@ -59,7 +60,7 @@ for (const r of registers) {
   for (const e of byName.values()) {
     entityCount++;
     seeded.push(`${r.id}/${e.uuid} (${e.kind}; roles: ${e.roles.join(", ")})`);
-    statements.push(`INSERT OR REPLACE INTO items(register, uuid, class, identifier, status, valid_from, valid_to) VALUES (${sql(r.id)}, ${sql(e.uuid)}, 'recognized-entity', ${sql(e.name)}, 'recognized', NULL, NULL);`);
+    statements.push(`INSERT OR REPLACE INTO items(register, uuid, class, identifier, status, valid_from, valid_to, uuid_sort) VALUES (${sql(r.id)}, ${sql(e.uuid)}, 'recognized-entity', ${sql(e.name)}, 'recognized', NULL, NULL, ${sql(naturalSortKey(String(e.uuid)))});`);
     statements.push(`INSERT OR REPLACE INTO entity_names(register, uuid, name, kind, identifier, country) VALUES (${sql(r.id)}, ${sql(e.uuid)}, ${sql(e.name)}, ${sql(e.kind)}, NULL, NULL);`);
     e.register = r.id;
   }

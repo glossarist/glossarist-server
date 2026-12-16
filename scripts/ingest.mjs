@@ -10,6 +10,7 @@ import { join, basename, resolve, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { normalizeDesignation } from "../src/normalize-designation.ts";
+import { naturalSortKey } from "../src/natural-sort.ts";
 import { parseWranglerConfig, parityGate } from "./lib/deployment-config.mjs";
 import { requireAccountId } from "./lib/cloudflare.mjs";
 import { extractConceptSources } from "../src/concept-sources.ts";
@@ -174,12 +175,12 @@ for (const reg of entries) {
         const itemClass = classByUuid.get(String(c.id)) ?? ITEM_CLASS;
         classCounts[itemClass] = (classCounts[itemClass] ?? 0) + 1;
         statements.push(
-          `INSERT OR REPLACE INTO concepts(register, uuid, identifier, status, title_eng) VALUES (${sql(reg)}, ${sql(c.id)}, ${sql(c.designations?.eng ?? Object.values(c.designations ?? {})[0] ?? null)}, ${sql(c.status ?? "valid")}, ${sql(c.eng ?? null)});`,
+          `INSERT OR REPLACE INTO concepts(register, uuid, identifier, status, title_eng, uuid_sort) VALUES (${sql(reg)}, ${sql(c.id)}, ${sql(c.designations?.eng ?? Object.values(c.designations ?? {})[0] ?? null)}, ${sql(c.status ?? "valid")}, ${sql(c.eng ?? null)}, ${sql(naturalSortKey(String(c.id)))});`,
         );
         // generic items core (#46): items projected under the concept's own
         // class when its @type declares one, else the ingest's --class flag
         statements.push(
-          `INSERT OR REPLACE INTO items(register, uuid, class, identifier, status, valid_from, valid_to) VALUES (${sql(reg)}, ${sql(c.id)}, '${itemClass}', ${sql(c.designations?.eng ?? Object.values(c.designations ?? {})[0] ?? null)}, ${sql(c.status ?? "valid")}, NULL, NULL);`,
+          `INSERT OR REPLACE INTO items(register, uuid, class, identifier, status, valid_from, valid_to, uuid_sort) VALUES (${sql(reg)}, ${sql(c.id)}, '${itemClass}', ${sql(c.designations?.eng ?? Object.values(c.designations ?? {})[0] ?? null)}, ${sql(c.status ?? "valid")}, NULL, NULL, ${sql(naturalSortKey(String(c.id)))});`,
         );
         for (const [lang, d] of Object.entries(c.designations ?? {})) {
           if (!d) continue;

@@ -48,11 +48,11 @@ beforeAll(async () => {
   d1.db.exec(`
     INSERT INTO registers(id, title, uri_base) VALUES ('vim-2012', 'VIM 2012', 'https://vocab.example');
     INSERT INTO meta(key, value) VALUES ('build_id', 'b1');
-    INSERT INTO concepts VALUES ('vim-2012', '1.1', 'quantity', 'valid', 'quantity'), ('vim-2012', '1.2', 'kind of quantity', 'valid', NULL);
+    INSERT INTO concepts(register, uuid, identifier, status, title_eng) VALUES ('vim-2012', '1.1', 'quantity', 'valid', 'quantity'), ('vim-2012', '1.2', 'kind of quantity', 'valid', NULL);
     INSERT INTO designations VALUES ('vim-2012', '1.1', 'eng', 'quantity', NULL, 'quantity'), ('vim-2012', '1.1', 'fra', 'grandeur', NULL, 'grandeur');
     INSERT INTO concept_sources VALUES ('vim-2012', '1.1', 'urn:x:1', '1.1', 'authoritative');
     INSERT INTO entity_names VALUES ('vim-2012', 'oiml-biml', 'OIML/BIML', 'organization', NULL, NULL);
-    INSERT INTO items VALUES ('vim-2012', 'oiml-biml', 'recognized-entity', 'OIML/BIML', 'recognized', NULL, NULL);
+    INSERT INTO items(register, uuid, class, identifier, status, valid_from, valid_to) VALUES ('vim-2012', 'oiml-biml', 'recognized-entity', 'OIML/BIML', 'recognized', NULL, NULL);
     INSERT INTO workflow_config(register, spec) VALUES ('vim-2012', '{"rolesAndResponsibilities":{"registerOwner":{"name":"OIML/BIML","responsibilities":"owns the register"}}}');
   `);
   env = { DB: d1 as unknown as Env["DB"], ADMIN_TOKEN: "admin", VC_ISSUER_ID: ISSUER, VC_ISSUER_JWK: await issuerJwk() } as unknown as Env;
