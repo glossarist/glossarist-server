@@ -68,17 +68,21 @@
     "onMcpStreamableHttp": {
       "action": "receive",
       "channel": { "$ref": "#/channels/mcpStreamableHttp" },
-      "messages": ["{ \"$ref\": \"#/channels/mcpStreamableHttp/messages/jsonRpcRequest\" }", "{ \"$ref\": \"#/channels/mcpStreamableHttp/messages/jsonRpcResponse\" }", "{ \"$ref\": \"#/channels/mcpStreamableHttp/messages/sseEvent\" }"]
+      "messages": [
+        { "$ref": "#/channels/mcpStreamableHttp/messages/jsonRpcRequest" },
+        { "$ref": "#/channels/mcpStreamableHttp/messages/jsonRpcResponse" },
+        { "$ref": "#/channels/mcpStreamableHttp/messages/sseEvent" }
+      ]
     },
     "onRegisterBuildPublished": {
       "action": "send",
       "channel": { "$ref": "#/channels/registerBuildPublished" },
-      "messages": ["{ \"$ref\": \"#/channels/registerBuildPublished/messages/buildPublished\" }"]
+      "messages": [{ "$ref": "#/channels/registerBuildPublished/messages/buildPublished" }]
     },
     "onProposalStateChanged": {
       "action": "send",
       "channel": { "$ref": "#/channels/proposalStateChanged" },
-      "messages": ["{ \"$ref\": \"#/channels/proposalStateChanged/messages/proposalStateChange\" }"]
+      "messages": [{ "$ref": "#/channels/proposalStateChanged/messages/proposalStateChange" }]
     }
   }
 }

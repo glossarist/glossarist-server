@@ -1,11 +1,12 @@
-// Structural validity of the two API descriptions (#49). Not a full JSON
-// Schema validation, but the invariants a validator checks first, so a
-// broken document fails in CI instead of at a consumer's tooling: required
-// top-level members, every path with ≥1 operation, every operation with
-// responses, every channel/operation well-formed, and every internal $ref
-// resolvable. Pure imports and a file read — no network, no worker.
+// API description validity (#49): structural invariants plus real validator
+// runs — SwaggerParser.validate for the OpenAPI 3.1 document, @asyncapi/parser
+// for the AsyncAPI 3.0 document — so a broken description fails in CI instead
+// of at a consumer's tooling. Pure imports and a file read — no network, no
+// worker.
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import SwaggerParser from "@apidevtools/swagger-parser";
+import { Parser as AsyncApiParser } from "@asyncapi/parser";
 import { openapiDocument } from "../src/openapi.js";
 
 const HTTP_METHODS = new Set(["get", "put", "post", "delete", "options", "head", "patch", "trace"]);
@@ -54,6 +55,11 @@ describe("OpenAPI 3.1 document", () => {
     expect(refs.length).toBeGreaterThan(0);
     for (const ref of refs) expect(resolvePointer(doc, ref), `unresolvable ${ref}`).toBeDefined();
   });
+
+  it("validates as OpenAPI 3.1 (SwaggerParser.validate)", async () => {
+    const copy = JSON.parse(JSON.stringify(openapiDocument("https://vocab.oimlsmart.org")));
+    await expect(SwaggerParser.validate(copy)).resolves.toBeTruthy();
+  }, 60_000);
 });
 
 describe("AsyncAPI document", () => {
@@ -78,4 +84,11 @@ describe("AsyncAPI document", () => {
   it("every internal $ref resolves", () => {
     for (const ref of internalRefs(doc)) expect(resolvePointer(doc, ref), `unresolvable ${ref}`).toBeDefined();
   });
+
+  it("validates with @asyncapi/parser (zero error diagnostics)", async () => {
+    const parser = new AsyncApiParser();
+    const { diagnostics } = await parser.parse(JSON.stringify(doc));
+    const errors = diagnostics.filter((d) => d.severity === 0).map((d) => `${d.code}: ${d.message}`);
+    expect(errors).toEqual([]);
+  }, 60_000);
 });
