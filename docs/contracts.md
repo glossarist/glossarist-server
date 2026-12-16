@@ -112,4 +112,29 @@ The concept-browser build is the emitter; the server ingest is the reader.
   D1 (and a KV `/build_id` hint). The worker's cache/hydration version key
   is read from D1 only (`SELECT value FROM meta WHERE key = 'build_id'`),
   never from the eventually-consistent KV; `test/contract-drift.test.ts`
-  enforces that no worker source reads `VERSIONS.get`.
+  enforces that no worker source reads a build-version key from KV (the KV
+  namespace is used only for the ingest hint and the 60 s status-list cache).
+
+## Credential status lists at verify time (#48 §5)
+
+`POST /v1/registers/{id}/verify` resolves credential status from the issuer's
+live status list when the attestation carries a pointer
+(`credential.credentialStatus` and/or the envelope `statusList`):
+
+- **W3C Bitstring Status List v1.0** — `credentialStatus.statusListCredential`
+  (URL) + `credentialStatus.statusListIndex`; the document's
+  `credentialSubject.encodedList` is a GZIP-compressed bitstring (multibase
+  base64url, `u` prefix), read LSB-first: 0 = valid, 1 = the `statusPurpose`
+  (`revocation` → `credential-revoked`, `suspension` → `credential-suspended`).
+- **Plain JSON status document** served at the `statusList` URL —
+  `{"statuses": {"<credential id>": "valid" | "suspended" | "revoked"}}`; the
+  key may be the credential `id`, its `credentialSubject.id`, or the stored
+  attestation id.
+- Unreachable, non-https, malformed or out-of-range lists stay
+  **`status-unavailable`** → counted as `unresolvable` in the summary; never a
+  silent pass. Fetched documents are cached 60 s in the `VERSIONS` KV
+  namespace (best-effort). The summary adds `suspended` and `revoked` counters
+  beside `verified` / `invalid` / `stale` / `unresolvable`.
+- Implementation: `src/credential-status.ts` (resolution) → `verifyAttestation`
+  (`src/recognized-entities/poc.ts`, suite-agnostic) → `credentials.ts`
+  `verifyOne` for every verify route.

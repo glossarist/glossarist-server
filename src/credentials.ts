@@ -26,6 +26,7 @@ import {
   type PocAttestation, type PocSignedCredential,
 } from "./recognized-entities/poc.js";
 import type { Env } from "./types.js";
+import { resolveCredentialStatus } from "./credential-status.js";
 
 const ISSUER_ROLE = "registerOwner" as const;
 const DEFAULT_VALID_DAYS = 365;
@@ -126,14 +127,16 @@ async function verificationKey(env: Env, method: string, keys: IssuerKeys | null
 }
 
 /** One attestation's verification outcome, as a plain verdict. */
-async function verifyOne(env: Env, attestation: PocAttestation, keys: IssuerKeys | null, now: string) {
+async function verifyOne(env: Env, attestation: PocAttestation, keys: IssuerKeys | null, now: string, recordId?: string) {
   const method = attestation.credential.proof?.verificationMethod ?? "";
   const key = await verificationKey(env, method, keys);
   if (!key) {
     const own = env.VC_ISSUER_ID ? method.startsWith(env.VC_ISSUER_ID) : false;
     return { id: "", valid: false, reason: own ? "issuer-key-unavailable: the verification method names this service but no matching key is configured" : `verification-method-unreachable: ${method.slice(0, 120)}` };
   }
-  const result = await verifyAttestation(attestation, key, { now });
+  const hasStatusPointer = Boolean(attestation.credential.credentialStatus || attestation.statusList);
+  const status = hasStatusPointer ? await resolveCredentialStatus(env, attestation, recordId) : undefined;
+  const result = await verifyAttestation(attestation, key, { now, status });
   return { id: "", ...result };
 }
 
@@ -249,10 +252,17 @@ export async function verifyItem(req: Request, env: Env, url: URL): Promise<Resp
   const results = [];
   for (const row of attestations) {
     const attestation: PocAttestation = { credential: row.credential, proofSuite: String(row.proof_suite), ...(row.valid_from ? { validFrom: String(row.valid_from) } : {}), ...(row.valid_to ? { validTo: String(row.valid_to) } : {}), ...(row.status_list ? { statusList: String(row.status_list) } : {}) };
-    const verdict = await verifyOne(env, attestation, keys, now);
+    const verdict = await verifyOne(env, attestation, keys, now, String(row.id));
     results.push({ id: row.id, type: row.credential.type?.filter((t) => t !== "VerifiableCredential").join(", ") || null, issuer: row.credential.issuer, subject: row.credential.credentialSubject?.id ?? null, proofSuite: row.proof_suite, validFrom: row.valid_from ?? null, validTo: row.valid_to ?? null, source: row.source_note, recordedAt: row.recorded_at, valid: verdict.valid, ...(verdict.reason ? { reason: verdict.reason } : {}) });
   }
-  const summary = { verified: results.filter((r) => r.valid).length, invalid: results.filter((r) => !r.valid && /proof|signature|tamper|canonical/i.test(r.reason ?? "")).length, stale: results.filter((r) => !r.valid && /expired|notyet|valid/i.test(r.reason ?? "")).length, unresolvable: results.filter((r) => !r.valid && /unreachable|unavailable|status/i.test(r.reason ?? "")).length };
+  const summary = {
+    verified: results.filter((r) => r.valid).length,
+    invalid: results.filter((r) => !r.valid && /proof|signature|tamper|canonical/i.test(r.reason ?? "")).length,
+    stale: results.filter((r) => !r.valid && /expired|notyet|valid/i.test(r.reason ?? "")).length,
+    suspended: results.filter((r) => !r.valid && /credential-suspended/.test(r.reason ?? "")).length,
+    revoked: results.filter((r) => !r.valid && /credential-revoked/.test(r.reason ?? "")).length,
+    unresolvable: results.filter((r) => !r.valid && !/credential-(suspended|revoked)/.test(r.reason ?? "") && /unreachable|unavailable|status/i.test(r.reason ?? "")).length,
+  };
   await env.DB.prepare("INSERT OR REPLACE INTO verification_snapshots(register, uuid, checked_at, summary, results) VALUES (?, ?, ?, ?, ?)").bind(register, uuid, now, JSON.stringify(summary), JSON.stringify(results)).run();
   return json({ register, uuid, checkedAt: now, summary, attestations: results });
 }
