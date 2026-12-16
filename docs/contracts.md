@@ -1,0 +1,115 @@
+# API contracts — Problem Details codes, `?lang=`, emitter version keys
+
+The write-ups the red-team review (glossarist-server#11) asked for: the
+error-code taxonomy, the `?lang=` parameter semantics, and the
+emitter↔reader version-key contract. Each is enforced by tests or code, not
+just prose.
+
+## Problem Details error-code taxonomy
+
+Every non-2xx API response is RFC 9457 Problem Details
+(`content-type: application/problem+json`) with the shape
+
+```json
+{ "type": "https://glossarist.org/problems/<code>", "title": "…", "detail": "…", "status": 404 }
+```
+
+`type` is the stable machine-readable identifier — clients branch on the
+`<code>` suffix of the URI, never on `title`/`detail` (those are human text
+and may change). Codes currently emitted by `src/`:
+
+| Code | Status | Meaning |
+|---|---|---|
+| `ask_budget` | 429 | The daily answer budget is used up |
+| `ask_disabled` | 409 | Ask-the-register is not enabled on this deployment |
+| `ask_failed` | 502 | AI Search query failed |
+| `bad_batch` | 400 | The uploaded batch is not valid NDJSON / exceeds a batch limit |
+| `bridge_unavailable` | 503 | No PR bridge configured for this register |
+| `forbidden` | 403 | The authenticated subject lacks the required role |
+| `format_not_offered` | 406 | This document is offered as JSON-LD or Turtle only |
+| `internal` | 500 | Internal error |
+| `invalid_attestation` | 400 | `attestation` must be the envelope `{credential (signed), proofSuite, validFrom?, validTo?, statusList?}` |
+| `invalid_json` | 400 | Request body must be JSON |
+| `invalid_proposal` | 400 | `register` and `title` are required |
+| `invalid_transition` | 409 | The transition is not legal from the proposal's current state |
+| `invalid_workflow_spec` | 422 | Workflow specification failed validation |
+| `issuer_unconfigured` | 503 | No issuer key is configured on this deployment |
+| `items_class_not_enabled` | 409 | The item data plane is not enabled for this class |
+| `method_not_allowed` | 405 | The route exists but not for this method |
+| `no_attestations` | 404 | No attestations are recorded for that item |
+| `not_found` | 404 | The requested resource does not exist in this build |
+| `not_ingested` | 503 | No build has been ingested yet |
+| `profile_unavailable` | 503 | The SKOS profile document is not available in this build |
+| `query_required` | 400 | The `q` query parameter is required |
+| `query_too_long` | 400 | The question exceeds the 500-character cap |
+| `register_required` | 400 | The `register` query parameter is required |
+| `source_required` | 400 | Where the attestation was obtained must be recorded (provenance) |
+| `sparql_cost` | 400 | Query exceeded the solution ceiling |
+| `sparql_error` | 400 | Query evaluation error (message in `title`) |
+| `sparql_syntax` | 400 | SPARQL syntax error |
+| `sparql_timeout` | 408 | Query exceeded the wall-clock deadline |
+| `suite_unavailable` | 409 | The requested proof suite is not available on this deployment |
+| `unauthorized` | 401 | Authentication is required (admin token or OIDC bearer) |
+| `unknown_concept` | 404 | Unknown concept |
+| `unknown_entity` | 404 | Unknown entity |
+| `unknown_format` | 404 | Unknown format — supported: jsonld, turtle, csv, gcr |
+| `unknown_item` | 404 | No register item with that uuid |
+| `unknown_item_class` | 404 | Unknown item class |
+| `unknown_ontology` | 404 | Ontology not present in the current build |
+| `unknown_proposal` | 404 | No such proposal |
+| `unknown_register` | 404 | Unknown register |
+| `unknown_source` | 404 | No bibliography record for that URN |
+| `uuid_required` | 400 | The entry uuid is required |
+| `workflow_not_configured` | 409 | This register has no editorial workflow configured |
+
+Statuses follow the standard meanings (400 bad request, 401 unauthenticated,
+403 unauthorised, 404 unknown, 406 unacceptable, 408 timeout, 409 conflict,
+422 semantic validation, 429 rate/budget limit, 502 upstream failure,
+503 unavailable/not configured).
+
+## `?lang=` semantics
+
+`lang` names an ISO 639-2/T or 639-2/B code that matches the dataset's
+language tags exactly (as in `registers.languages`, e.g. `eng`, `fra`,
+`deu`, `pol`, `spa`).
+
+- **Absent** — no language filter: every language in the register is
+  searched/returned.
+- **Present** — accepts only rows whose language equals `lang` (exact
+  compare, case-sensitive — use the lower-case codes). An unknown language
+  is not an error; it simply matches nothing.
+- **Where it applies** — `GET /v1/registers/{id}/concepts?lang=`,
+  `GET /v1/search?lang=` (keyword arm), `GET /v1/search?semantic=true&lang=`
+  (the Vectorize namespace is the language code), `GET /v1/ask?lang=`, and
+  the MCP tools' `lang` options.
+- **Default and fallback order — from the deployment's own site config.**
+  `site-config.yml`'s `ui_languages` list (the built `site-config.json`
+  field `uiLanguages: [{ code, label }]`) declares the languages the site
+  offers to people; the first entry is the default display language and
+  the list order is the fallback order. The API stores the built config in
+  D1 `meta.site_config` and serves it; the `/v1/ask` definition lookup uses
+  the requested `lang`, then `eng`, then the document's own languages.
+- **Unknown `lang`** returns an empty result set, never an unsupported-media
+  error and never an arbitrary fallback language.
+
+## Emitter↔reader version-key contract
+
+The concept-browser build is the emitter; the server ingest is the reader.
+
+- **Artifact `schemaVersion`** — concept-browser stamps `schemaVersion:
+  "1.0.0"` on every dataset's `manifest.json`, `index.json` and
+  `index-meta.json`. The server reader's accepted set is
+  `SUPPORTED_ARTIFACT_SCHEMA_VERSIONS` in `src/artifact-contract.ts`;
+  `scripts/ingest.mjs` refuses (exit 2) a manifest whose `schemaVersion` is
+  not in that set, so an emitter bump fails loud instead of silently
+  mis-reading the artifact.
+- **Concept JSON-LD keys** — the reader consumes the `gl:`-prefixed shapes
+  (`gl:domain`, `gl:source`, `gl:origin`/`gl:ref`, `gl:localizedConcept`,
+  `gl:definition`). `test/contract-drift.test.ts` exercises those readers
+  against the emitted fixture shapes (`test/fixtures/emitter-*.json`) and
+  fails if the emitter's contract drifts.
+- **Build-version key `build_id`** — the ingest writes `meta.build_id` in
+  D1 (and a KV `/build_id` hint). The worker's cache/hydration version key
+  is read from D1 only (`SELECT value FROM meta WHERE key = 'build_id'`),
+  never from the eventually-consistent KV; `test/contract-drift.test.ts`
+  enforces that no worker source reads `VERSIONS.get`.
