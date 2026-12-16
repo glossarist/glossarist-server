@@ -20,6 +20,8 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@apidevtools/swagger-parser": "^13.1.0",
+    "@asyncapi/parser": "^3.6.6",
     "@cloudflare/workers-types": "^5",
     "playwright": "^1.66.0",
     "typescript": "^5",
