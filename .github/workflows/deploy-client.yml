@@ -66,17 +66,17 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Check out dataset repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Check out glossarist-server tooling
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: glossarist/glossarist-server
           ref: ${{ inputs.server-ref }}
           path: .glossarist-server
 
       - name: Set up Node 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
