@@ -324,3 +324,11 @@ Unit and quantity classes render through the registry, verified locally (product
 
 ## DCAT harvester dry-run (2026-12-16, #44)
 `node scripts/dcat-harvest-check.mjs https://vocab.oimlsmart.org` → **12 pass, 0 fail**: `/dcat` as `application/ld+json` (200, ETag present, `Vary: Accept`) parses as a dcat:Catalog with **16 dcat:Datasets** whose IRIs are stable on the canonical origin (`https://vocab.oimlsmart.org/dcat#dataset/…`), 16/16 datasets carry distributions, 65 nodes carry `dct:rights`, 2 dcat:DataService entries (API + SPARQL); Turtle conneg 200, 30,157 bytes.
+
+## Clause-aware natural ordering of the paged listings (2026-12-16, worker `755366fc`; staging `56afc360`, #12 item 6)
+- **Change**: `concepts.uuid_sort` + `items.uuid_sort` (the natural sort key of the clause identifier, `src/natural-sort.ts`) written by the ingest and backfilled by `scripts/migrate-uuid-sort.mjs` — production: 11,350 concepts + 11,356 items; staging: 8,503 + 8,503; 0 NULL in both. `GET /v1/registers/{id}/concepts` and `GET /v1/items` ORDER BY `uuid_sort, uuid`; the opaque cursor is the last row's `uuid`.
+- **Verification**: production `/v1/registers/vim-2012/concepts?limit=12` → 1.1 … 1.9, 1.10, 1.11, 1.12 (was lexicographic); `cursor=1.10` resumes at 1.11; unit suite 293 passed; worker deployed to production and staging.
+
+## API descriptions validated (2026-12-16, #49)
+- **Change**: `@apidevtools/swagger-parser` + `@asyncapi/parser` wired into `test/api-description-validity.test.ts`. The validators found, and this release fixed, three defect classes: `notFound` was a responses map nested inside `"404":` (17 paths), `"200": ok(…)` / `"201": ok(…)` nested the 200 map inside a status key, and `info.license` lacked the SPDX `identifier`; `public/asyncapi.json` operation messages held JSON-stringified `$ref`s instead of Reference Objects.
+- **Verification**: the file is 8/8; live `/openapi.json` shows `license.identifier` `BSD-2-Clause` and proper 404 response objects; `/asyncapi.json` carries real `$ref` message objects.
