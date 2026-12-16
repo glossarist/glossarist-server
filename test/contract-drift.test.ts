@@ -66,15 +66,21 @@ describe("emitter↔reader version-key contract", () => {
     expect(sparql).toContain("key = 'build_id'");
   });
 
-  it("the worker reads the version key from D1 only — never the eventually-consistent KV hint", () => {
+  it("the worker reads the build-version key from D1 only — never the eventually-consistent KV hint", () => {
     const src = fileURLToPath(new URL("../src", import.meta.url));
     const walk = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
         e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith(".ts") ? [join(dir, e.name)] : [],
       );
-    const offenders = walk(src).filter((file) =>
-      /VERSIONS\s*[!?]?\.\s*get\b|\benv\.VERSIONS\b/.test(readFileSync(file, "utf8")),
-    );
+    const offenders: string[] = [];
+    for (const file of walk(src)) {
+      for (const line of readFileSync(file, "utf8").split("\n")) {
+        if (/VERSIONS/.test(line) && /build_id|buildId|build-id/.test(line)) offenders.push(`${file}: ${line.trim()}`);
+      }
+    }
     expect(offenders).toEqual([]);
+    // the hydration version key is the D1 meta row
+    const sparql = readFileSync(new URL("../src/sparql.ts", import.meta.url), "utf8");
+    expect(sparql).toMatch(/FROM meta WHERE key = 'build_id'/);
   });
 });

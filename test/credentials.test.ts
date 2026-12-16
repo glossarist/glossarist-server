@@ -210,3 +210,85 @@ describe("credentials — third-party attestations (recorded, never vouched for)
     expect(body.attestations.some((a) => /unreachable/.test(a.reason ?? ""))).toBe(true);
   });
 });
+
+describe("credentials — live credential status lists at verify (#48 §5)", () => {
+  const STATUS_ISSUER = "did:web:status-issuer.example";
+  const METHOD = `${STATUS_ISSUER}#key-1`;
+  const LIST_URL = "https://status.example/list.json";
+
+  async function seedItem(uuid: string): Promise<void> {
+    d1.db.exec(`INSERT OR REPLACE INTO concepts(register, uuid, identifier, status, title_eng) VALUES ('vim-2012', '${uuid}', 'status term', 'valid', NULL)`);
+  }
+
+  async function signedAttestation(id: string): Promise<{ attestation: ReturnType<typeof mintAttestation>; publicJwk: JsonWebKey }> {
+    const kp = await generateIssuerKeyPair();
+    const publicJwk = (await crypto.subtle.exportKey("jwk", kp.publicKey)) as JsonWebKey;
+    const credential = await signCredential(
+      { ...buildCredential({ issuer: STATUS_ISSUER, entity: { id: "vim-2012/status", name: "status term", type: "register-entry" } }), id },
+      kp.privateKey,
+      { verificationMethod: METHOD },
+    );
+    return {
+      attestation: mintAttestation(credential, { validFrom: "2026-01-01T00:00:00Z", validTo: "2030-01-01T00:00:00Z", statusList: LIST_URL }),
+      publicJwk,
+    };
+  }
+
+  function stubFetch(publicJwk: JsonWebKey, statuses: Record<string, string> | null): void {
+    globalThis.fetch = (async (url: string | URL | Request) => {
+      const u = String(url);
+      if (u === "https://status-issuer.example/did.json") {
+        return new Response(JSON.stringify({ verificationMethod: [{ id: METHOD, publicKeyJwk: publicJwk }] }), { headers: { "content-type": "application/did+json" } });
+      }
+      if (u === LIST_URL) {
+        if (statuses === null) return new Response("down", { status: 503 });
+        return new Response(JSON.stringify({ statuses }), { headers: { "content-type": "application/json" } });
+      }
+      return originalFetch(url as never);
+    }) as typeof fetch;
+  }
+
+  it("a revoked credential in the issuer's live status list is reported revoked — not a silent pass", async () => {
+    await seedItem("9.1");
+    const { attestation, publicJwk } = await signedAttestation("urn:cred:revoked-1");
+    stubFetch(publicJwk, { "urn:cred:revoked-1": "revoked" });
+    const recorded = await call("POST", "/v1/registers/vim-2012/attestations", { uuid: "9.1", attestation, source: "test" });
+    expect(recorded.status).toBe(201);
+    const body = await (await call("POST", "/v1/registers/vim-2012/verify", { uuid: "9.1" }, "")).json() as { summary: { revoked: number; verified: number }; attestations: { valid: boolean; reason?: string }[] };
+    expect(body.attestations.some((a) => !a.valid && /credential-revoked/.test(a.reason ?? ""))).toBe(true);
+    expect(body.summary.revoked).toBeGreaterThanOrEqual(1);
+    expect(body.summary.verified).toBe(0);
+  });
+
+  it("a suspended credential is reported suspended", async () => {
+    await seedItem("9.2");
+    const { attestation, publicJwk } = await signedAttestation("urn:cred:suspended-1");
+    stubFetch(publicJwk, { "urn:cred:suspended-1": "suspended" });
+    await call("POST", "/v1/registers/vim-2012/attestations", { uuid: "9.2", attestation, source: "test" });
+    const body = await (await call("POST", "/v1/registers/vim-2012/verify", { uuid: "9.2" }, "")).json() as { summary: { suspended: number }; attestations: { valid: boolean; reason?: string }[] };
+    expect(body.attestations.some((a) => /credential-suspended/.test(a.reason ?? ""))).toBe(true);
+    expect(body.summary.suspended).toBeGreaterThanOrEqual(1);
+  });
+
+  it("a valid status-list entry verifies and says the status was checked", async () => {
+    await seedItem("9.3");
+    const { attestation, publicJwk } = await signedAttestation("urn:cred:valid-1");
+    stubFetch(publicJwk, { "urn:cred:valid-1": "valid" });
+    const recorded = await call("POST", "/v1/registers/vim-2012/attestations", { uuid: "9.3", attestation, source: "test" });
+    expect(recorded.status).toBe(201);
+    const body = await (await call("POST", "/v1/registers/vim-2012/verify", { uuid: "9.3" }, "")).json() as { summary: { verified: number }; attestations: { valid: boolean; reason?: string }[] };
+    expect(body.summary.verified).toBeGreaterThanOrEqual(1);
+    expect(body.attestations.some((a) => a.valid && /status list/.test(a.reason ?? ""))).toBe(true);
+  });
+
+  it("an unreachable status list stays status-unavailable (unresolvable), never valid", async () => {
+    await seedItem("9.4");
+    const { attestation, publicJwk } = await signedAttestation("urn:cred:down-1");
+    stubFetch(publicJwk, null);
+    await call("POST", "/v1/registers/vim-2012/attestations", { uuid: "9.4", attestation, source: "test" });
+    const body = await (await call("POST", "/v1/registers/vim-2012/verify", { uuid: "9.4" }, "")).json() as { summary: { unresolvable: number; verified: number }; attestations: { valid: boolean; reason?: string }[] };
+    expect(body.summary.verified).toBe(0);
+    expect(body.summary.unresolvable).toBeGreaterThanOrEqual(1);
+    expect(body.attestations.some((a) => /status-unavailable/.test(a.reason ?? ""))).toBe(true);
+  });
+});

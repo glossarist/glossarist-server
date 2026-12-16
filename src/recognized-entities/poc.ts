@@ -41,6 +41,8 @@ export type PocEntity = {
 export type PocVerifiableCredential = {
   "@context": string[];
   type: string[];
+  /** Optional credential id (third-party credentials may carry one). */
+  id?: string;
   issuer: string;
   issuanceDate: string;
   credentialSubject: PocEntity & Record<string, unknown>;
@@ -77,6 +79,9 @@ export type PocAttestation = {
 
 /** §3 read-model result: honest outcomes only — never a silent pass. */
 export type VerifyResult = { valid: boolean; reason?: string };
+
+/** §5: verify-time credential-status verdict read from the issuer's status list. */
+export type CredentialStatusVerdict = "valid" | "suspended" | "revoked" | "status-unavailable";
 
 /** §4: suite registry is a map; a new suite = one entry (OCP). */
 type SuiteHandler = {
@@ -334,7 +339,7 @@ export async function runRoundTrip(input: {
 export async function verifyAttestation(
   attestation: PocAttestation,
   verifyKey: CryptoKey | JsonWebKey,
-  opts: { now?: string } = {},
+  opts: { now?: string; status?: CredentialStatusVerdict } = {},
 ): Promise<VerifyResult> {
   const suiteId = attestation.proofSuite ?? attestation.credential?.proof?.cryptosuite;
   const suite = suiteId === undefined ? undefined : suites.get(suiteId);
@@ -381,17 +386,30 @@ export async function verifyAttestation(
   }
 
   // §5: credential status is read live from the issuer's status list —
-  // never a silent pass. The PoC does not fetch status lists, so a status
-  // pointer present in the attestation is reported as unavailable.
-  if (attestation.credential.credentialStatus || attestation.statusList) {
-    return {
-      valid: false,
-      reason: "status-unavailable: the attestation carries a status list; fetching issuer status lists is out of PoC scope, so revocation status cannot be confirmed",
-    };
+  // never a silent pass. The caller resolves the status pointer (fetch +
+  // short cache, src/credential-status.ts) and passes its verdict; an
+  // unresolved pointer stays honest status-unavailable.
+  const hasStatusPointer = Boolean(attestation.credential.credentialStatus || attestation.statusList);
+  if (hasStatusPointer) {
+    switch (opts.status) {
+      case "valid":
+        break;
+      case "suspended":
+        return { valid: false, reason: "credential-suspended: the issuer's status list reports the credential suspended" };
+      case "revoked":
+        return { valid: false, reason: "credential-revoked: the issuer's status list reports the credential revoked" };
+      default:
+        return {
+          valid: false,
+          reason: "status-unavailable: the attestation carries a status list pointer and the issuer's status list could not be fetched or was malformed — revocation status cannot be confirmed",
+        };
+    }
   }
 
   return {
     valid: true,
-    reason: `proof verified (cryptosuite ${suiteId}); temporal validity ok; credential status NOT checked — this attestation carries no status list`,
+    reason: hasStatusPointer
+      ? `proof verified (cryptosuite ${suiteId}); temporal validity ok; credential status checked against the issuer's status list`
+      : `proof verified (cryptosuite ${suiteId}); temporal validity ok; credential status NOT checked — this attestation carries no status list`,
   };
 }
