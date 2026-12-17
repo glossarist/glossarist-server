@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { existsSync, readFileSync } from "node:fs";
 import { getItemClass, itemClassIds, itemClassCatalog, registerItemClass } from "../src/items.js";
 
 describe("item-class registry (#46 slice 1)", () => {
@@ -44,5 +45,19 @@ describe("item-class registry (#46 slice 1)", () => {
     expect(p.identifier).toBe("1.1");
     expect(p.status).toBe("valid");
     expect(p.searchable).toEqual([]);
+  });
+
+  it("recognized-entity renders through the vendored re module (concept-model#108)", () => {
+    const cls = getItemClass("recognized-entity")!;
+    expect(cls.ontologyModule).toBe("re");
+    expect(cls.shaclRef).toBe("/ontologies/re-shacl");
+    expect(cls.schema).toEqual({ $ref: "https://glossarist.org/concept-model/re.schema.json" });
+    // the vendored artifacts are present in the bundled ontologies dir
+    for (const file of ["re.ttl", "re.jsonld", "re-shacl.ttl", "re-shacl.jsonld"]) {
+      expect(existsSync(new URL(`../ontologies/${file}`, import.meta.url)), file).toBe(true);
+    }
+    const shapes = readFileSync(new URL("../ontologies/re-shacl.ttl", import.meta.url), "utf8");
+    expect(shapes).toContain("gloss:RecognizedEntityShape");
+    expect(shapes).toContain("gloss:AttestationShape");
   });
 });

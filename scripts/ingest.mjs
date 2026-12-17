@@ -305,21 +305,35 @@ const SHACL_HARNESS = opt("shacl-harness") ? resolve(opt("shacl-harness")) : nul
 if (SHACL_SHAPES && SHACL_HARNESS) {
   const { execFileSync: exec2 } = await import("node:child_process");
   let violations = 0, checked = 0, vacuous = 0;
-  for (const reg of entries) {
-    const dataFile = join(DATA, reg, `${reg}.jsonld`);
-    if (!existsSync(dataFile)) continue;
+  const checkShacl = (label, shapes, dataFile) => {
     try {
-      const out = exec2("python3", [SHACL_HARNESS, SHACL_SHAPES, dataFile], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+      const out = exec2("python3", [SHACL_HARNESS, shapes, dataFile], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
       const report = JSON.parse(out);
       checked++;
       if (report.targeted_nodes === 0) vacuous++;
       if (!report.conforms) violations++;
+      return true;
     } catch (e) {
       const out = String(e.stdout || "") + String(e.stderr || "");
-      if (/No module named pyshacl/.test(out)) { checked = -1; break; }
+      if (/No module named pyshacl/.test(out)) { checked = -1; return false; }
       violations++;
-      console.error(`SHACL violations in ${reg}:\n${out.slice(0, 2000)}`);
+      console.error(`SHACL violations in ${label}:\n${out.slice(0, 2000)}`);
+      return true;
     }
+  };
+  for (const reg of entries) {
+    if (checked === -1) break;
+    const dataFile = join(DATA, reg, `${reg}.jsonld`);
+    if (!existsSync(dataFile)) continue;
+    checkShacl(reg, SHACL_SHAPES, dataFile);
+  }
+  // #108: recognized-entity items (re module) — the build's entities.jsonld,
+  // validated through the same harness against the re shapes sitting beside
+  // --shapes (re-shacl.ttl, the standalone concept-model slice).
+  const entityData = join(DATA, "entities.jsonld");
+  const reShapes = join(dirname(SHACL_SHAPES), "re-shacl.ttl");
+  if (checked !== -1 && existsSync(entityData) && existsSync(reShapes)) {
+    checkShacl("entities (re)", reShapes, entityData);
   }
   const result = checked === -1 ? "validator-unavailable" : violations > 0 ? "fail" : checked === 0 ? "not-run" : vacuous === checked ? "vacuous-pass" : "pass";
   if (result === "fail") { console.error("SHACL gate FAILED — aborting ingest"); process.exit(1); }
