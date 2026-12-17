@@ -7,8 +7,10 @@
 // any glossarist-server deployment passes these out of the box.
 // --suite full adds the reference deployment's tenant-specific cases.
 // --cases runs a named subset; unknown names are refused.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseWranglerConfig } from "./lib/deployment-config.mjs";
 
@@ -27,7 +29,36 @@ const MOUNT = (opt("mount") ?? dep.browserMount ?? "vocab").replace(/^\/+|\/+$/g
 const SUITE = opt("suite") ?? "core";
 const CASES = opt("cases")?.split(",").map((s) => s.trim()).filter(Boolean) ?? null;
 
-const spec = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "test", "golden-cases.json"), "utf8"));
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+// SHACL response-shape validation (server#38): the vendored concept-model
+// shapes (ontologies/gloss-shacl.ttl, re-shacl.ttl) validate a live API
+// response body with pyshacl when it is RDF (Turtle). A missing validator
+// fails the case loudly — never a silent pass.
+function shaclConforms(dataText, shapesPath, dataFormat = "turtle") {
+  if (!existsSync(shapesPath)) { console.log(`  missing shapes: ${shapesPath}`); return false; }
+  const dir = mkdtempSync(join(tmpdir(), "golden-shacl-"));
+  const dataPath = join(dir, "response.rdf");
+  writeFileSync(dataPath, dataText);
+  const py = [
+    "import sys",
+    "from rdflib import Graph",
+    "from pyshacl import validate",
+    "d = Graph().parse(sys.argv[1], format=sys.argv[2])",
+    "s = Graph().parse(sys.argv[3], format='turtle')",
+    "conforms, _, report = validate(d, shacl_graph=s, inference='rdfs')",
+    "print('CONFORMS' if conforms else 'VIOLATIONS')",
+    "print(str(report)[:2000])",
+  ].join("\n");
+  const out = spawnSync("python3", ["-c", py, dataPath, dataFormat, shapesPath], { encoding: "utf8", timeout: 120000 });
+  rmSync(dir, { recursive: true, force: true });
+  if (out.status !== 0) { console.log(`  shacl validator unavailable: ${String(out.stderr || out.stdout || out.error || "").trim().slice(0, 300)}`); return false; }
+  const ok = out.stdout.startsWith("CONFORMS");
+  if (!ok) console.log(out.stdout.slice(0, 1500));
+  return ok;
+}
+
+const spec = JSON.parse(readFileSync(join(ROOT, "test", "golden-cases.json"), "utf8"));
 let all = spec.cases;
 if (CASES) {
   const names = new Set(CASES);
@@ -139,6 +170,10 @@ for (const c of expanded) {
       if (!etag) { fail++; console.log(`FAIL ${c.name} (no etag on first response)`); continue; }
       const second = await fetch(base + c.path, { headers: { accept: c.accept ?? "application/json", "if-none-match": etag } });
       okExtra &&= second.status === 304;
+    }
+    if (c.expect["shacl-conforms"]) {
+      const shapesPath = join(ROOT, "ontologies", `${c.expect["shacl-conforms"]}.ttl`);
+      okExtra &&= shaclConforms(await readText(), shapesPath, c.expect["shacl-format"] ?? "turtle");
     }
     if (okStatus && okExtra) { pass++; console.log(`PASS ${c.name}`); }
     else { fail++; console.log(`FAIL ${c.name} (status ${res.status})`); }
