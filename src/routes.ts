@@ -23,6 +23,7 @@ import { naturalSortKey } from "./natural-sort.js";
 import { staticSite } from "./site.js";
 import { homePage } from "./home.js";
 import { docsEndpoint } from "./docs.js";
+import { cloudflareIssuesWebhook } from "./webhooks.js";
 
 /** GET /profile — the GLOSS SKOS profile (W3C Profiles Vocabulary), served
  *  from the site's public tree as Turtle. The file is the one published in
@@ -313,6 +314,7 @@ export const routes: Route[] = [
   ["GET", /^\/v1\/editions$/, editions],
   ["GET", /^\/v1\/sources\/.+$/, sourcesFor],
   ["GET", /^\/id\/[^/]+\/concept\/[^/]+$/, iriRoute],
+  ["POST", /^\/hooks\/cloudflare-issues$/, (req, env) => cloudflareIssuesWebhook(req, env)],
 ];
 
 export function dispatch(req: Request, env: Env, url: URL): Promise<Response> {

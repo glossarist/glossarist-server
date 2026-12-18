@@ -416,6 +416,20 @@ export function openapiDocument(origin: string): Record<string, unknown> {
           },
         },
       },
+      "/hooks/cloudflare-issues": {
+        post: {
+          summary: "Cloudflare Notifications webhook receiver (Workers Observability Issues)",
+          description: "Machine-to-machine receiver for Cloudflare Notifications webhooks about Workers Observability Issues. Authenticated by the destination's cf-webhook-auth shared secret (401 otherwise); deliveries are deduplicated by body hash over a 15-minute replay window (409 replayed_webhook); 503 webhook_unconfigured when the deployment has no CF_ISSUES_WEBHOOK_SECRET. The payload is logged (bounded) and acknowledged.",
+          tags: ["system"],
+          responses: {
+            "200": { description: "Delivery accepted" },
+            "400": problemResponse("Problem Details (invalid_json): the body must be a JSON object"),
+            "401": problemResponse("Problem Details (unauthorized): cf-webhook-auth missing or wrong"),
+            "409": problemResponse("Problem Details (replayed_webhook): the same delivery was already accepted within the 15-minute window"),
+            "503": problemResponse("Problem Details (webhook_unconfigured): CF_ISSUES_WEBHOOK_SECRET is not set on this deployment"),
+          },
+        },
+      },
       "/v1/sweep": {
         post: {
           summary: "Run the stale-proposal sweep on demand",
