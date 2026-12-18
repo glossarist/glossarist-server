@@ -1,0 +1,35 @@
+// GET /changelog — the API changelog and stability policy (2027 roadmap item).
+//
+// The policy: additive changes within /v1 are non-breaking and ship
+// continuously; field names are never reused; breaking changes need a new
+// API version (/v2) with an overlap window; deprecations are listed here
+// with a sunset date before removal.
+import { json } from "./http.js";
+
+export const API_STABILITY_POLICY =
+  "Additive changes within /v1 are non-breaking and ship continuously; breaking changes require a new API version (/v2) with an overlap window. Field names are never reused, and deprecations are listed here with a sunset date before removal.";
+
+export function changelogDocument(): Record<string, unknown> {
+  return {
+    api: "/v1",
+    policy: API_STABILITY_POLICY,
+    releases: [
+      {
+        version: "1.3.0",
+        date: "2026-12-18",
+        changes: [
+          { kind: "added", note: "GET /changelog — the public API changelog and stability policy." },
+          { kind: "added", note: "POST /v1/registers/{id}/verify resolves the issuer's credential status lists (W3C Bitstring Status List v1.0 or a JSON statuses map, 60 s KV cache); the summary adds suspended/revoked counters." },
+          { kind: "added", note: "GET /ontologies/re and /ontologies/re-shacl serve the recognized-entity (re) module ontology and SHACL shapes." },
+          { kind: "added", note: "POST /hooks/cloudflare-issues — Cloudflare Notifications webhook receiver (cf-webhook-auth secret, 15-minute body-hash replay window)." },
+          { kind: "changed", note: "Paged concept and item listings sort by the clause-aware natural key of the identifier; the opaque cursor is the last row's uuid." },
+          { kind: "changed", note: "OpenAPI 3.1 and AsyncAPI 3.0 documents are validated in CI; golden validates Turtle API responses against the vendored SHACL shapes." },
+        ],
+      },
+    ],
+  };
+}
+
+export async function changelogEndpoint(): Promise<Response> {
+  return json(changelogDocument());
+}

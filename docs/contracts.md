@@ -69,6 +69,10 @@ Statuses follow the standard meanings (400 bad request, 401 unauthenticated,
 422 semantic validation, 429 rate/budget limit, 502 upstream failure,
 503 unavailable/not configured).
 
+## API stability policy
+
+`/v1` is additive-only: new endpoints and new response fields ship continuously, field names are never reused, and deprecations carry a sunset date before removal. A breaking change requires a new API version (`/v2`) with an overlap window. The machine-readable changelog is served at `GET /changelog` (`{ api, policy, releases[] }`), alongside the versioned OpenAPI document (`GET /openapi.json`, currently 1.3.0).
+
 ## `?lang=` semantics
 
 `lang` names an ISO 639-2/T or 639-2/B code that matches the dataset's
