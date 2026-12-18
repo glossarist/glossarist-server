@@ -318,7 +318,7 @@ export function openapiDocument(origin: string): Record<string, unknown> {
     openapi: "3.1.0",
     info: {
       title: "Glossarist Vocab API",
-      version: "1.2.0",
+      version: "1.3.0",
       description: "Machine access to glossarist terminology registers. JSON-LD-first: every JSON response is also available as Turtle, TBX or CSV where meaningful (content negotiation; Accept header). RDF/TBX forms of concepts are 303 pointers to the published lossless artifacts. Errors are RFC 9457 Problem Details. Also here: /sparql (SPARQL 1.1 subset, read-only), /mcp (Model Context Protocol), /dcat, /prov, /ontologies, /conformance, /asyncapi.json (streaming + webhook surface). Editorial surface: per-register workflow specifications (GET/PUT /v1/registers/{id}/workflow), proposals wrapping one atomic concept change with an append-only event log and PR-bridge publication (/v1/proposals), and the stale-review sweep (POST /v1/sweep) — the write gates accept the ADMIN_TOKEN bearer or an OIDC bearer token (issuer in the OIDC_ISSUER var) whose subject the register's workflow spec declares for the required role (x-glossarist.identities.<role>); with OIDC_ISSUER unset they are admin-token-only. Generic items: GET /v1/item-classes is the public registry contract; GET /v1/items is the data plane, flag-gated per class.",
       contact: { name: "Glossarist", url: "https://glossarist.org" },
       license: { name: "BSD-2-Clause", identifier: "BSD-2-Clause" },
@@ -471,6 +471,14 @@ export function openapiDocument(origin: string): Record<string, unknown> {
       // --- System surface ---
       "/healthz": {
         get: { summary: "Liveness", tags: ["system"], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", required: ["ok"], properties: { ok: { type: "boolean" } } } } } } } },
+      },
+      "/changelog": {
+        get: {
+          summary: "API changelog and stability policy",
+          description: "The public /v1 changelog with the additive-only stability policy (breaking changes require a new API version; field names are never reused; deprecations carry sunset dates).",
+          tags: ["system"],
+          responses: { "200": { description: "Changelog document (api, policy, releases)", content: { "application/json": { schema: { type: "object", required: ["api", "policy", "releases"], properties: { api: { type: "string" }, policy: { type: "string" }, releases: { type: "array", items: { type: "object" } } } } } } } },
+        },
       },
       "/admin/embed": {
         get: {
