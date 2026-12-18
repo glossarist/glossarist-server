@@ -1,0 +1,42 @@
+name: watch-bipm-sirp
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  WATCH_REPO: TheBIPM/SI-Reference-Point-generation-scripts
+  LAST_SEEN_TAG: v1.0.0
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the SI Reference Point release feed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          latest=$(gh api "repos/${WATCH_REPO}/releases?per_page=1" --jq '.[0].tag_name // empty')
+          echo "latest=${latest:-none} last_seen=${LAST_SEEN_TAG}"
+          if [ -z "$latest" ] || [ "$latest" = "$LAST_SEEN_TAG" ]; then
+            echo "no new release"
+            exit 0
+          fi
+          title="BIPM SI Reference Point watch: new release ${latest}"
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$title in:title" --json number --jq 'length')
+          if [ "$open" != "0" ]; then
+            echo "issue already open for ${latest}"
+            exit 0
+          fi
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "$title" \
+            --body "The watched upstream ${WATCH_REPO} published a new release: ${latest} (last seen: ${LAST_SEEN_TAG}).
+
+          Review the changelog and decide whether the QUDT / SIRP interlinking policy or docs need an update — see glossarist-server#13.
+
+          https://github.com/${WATCH_REPO}/releases"
