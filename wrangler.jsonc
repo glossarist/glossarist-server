@@ -8,7 +8,7 @@
     "BROWSER_MOUNT": "vocab",
     "CANONICAL_ORIGIN": "https://vocab.oimlsmart.org"
   },
-  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "observability": { "enabled": true, "head_sampling_rate": 1, "traces": { "enabled": true, "head_sampling_rate": 1 } },
   "routes": [{ "pattern": "vocab.oimlsmart.org", "custom_domain": true }],
   "assets": { "directory": "./public", "binding": "ASSETS" },
   "d1_databases": [{ "binding": "DB", "database_name": "glossarist", "database_id": "19e11de1-b39c-4434-b93c-a4633ba0068f" }],
