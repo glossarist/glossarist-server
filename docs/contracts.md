@@ -43,6 +43,7 @@ and may change). Codes currently emitted by `src/`:
 | `query_required` | 400 | The `q` query parameter is required |
 | `query_too_long` | 400 | The question exceeds the 500-character cap |
 | `register_required` | 400 | The `register` query parameter is required |
+| `replayed_webhook` | 409 | The same webhook delivery was already accepted within the 15-minute replay window |
 | `source_required` | 400 | Where the attestation was obtained must be recorded (provenance) |
 | `sparql_cost` | 400 | Query exceeded the solution ceiling |
 | `sparql_error` | 400 | Query evaluation error (message in `title`) |
@@ -61,6 +62,7 @@ and may change). Codes currently emitted by `src/`:
 | `unknown_source` | 404 | No bibliography record for that URN |
 | `uuid_required` | 400 | The entry uuid is required |
 | `workflow_not_configured` | 409 | This register has no editorial workflow configured |
+| `webhook_unconfigured` | 503 | `CF_ISSUES_WEBHOOK_SECRET` is not set on this deployment |
 
 Statuses follow the standard meanings (400 bad request, 401 unauthenticated,
 403 unauthorised, 404 unknown, 406 unacceptable, 408 timeout, 409 conflict,

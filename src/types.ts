@@ -48,6 +48,8 @@ export interface Env {
    *  keys as a JSON secret {ed25519: JWK, mldsa?: JWK}. Unset → nothing is issued. */
   VC_ISSUER_ID?: string;
   VC_ISSUER_JWK?: string;
+  /** #34: the Cloudflare Notifications webhook destination's secret (sent in the cf-webhook-auth header). */
+  CF_ISSUES_WEBHOOK_SECRET?: string;
 }
 export type RouteHandler = (req: Request, env: Env, url: URL) => Promise<Response> | Response;
 export type Route = [method: string, pattern: RegExp, handler: RouteHandler];
