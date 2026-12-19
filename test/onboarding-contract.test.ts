@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { MCP_TOOL_SCHEMAS } from "glossarist-mcp";
 import { parseWranglerConfig } from "../scripts/lib/deployment-config.mjs";
 
 const ROOT = resolve(new URL("..", import.meta.url).pathname);
@@ -48,5 +49,13 @@ describe("onboarding contract", () => {
       const text = readFileSync(resolve(ROOT, "public", file), "utf8");
       expect(text, `public/${file} leaks tenant branding`).not.toMatch(forbidden);
     }
+  });
+
+  it("the MCP server card lists exactly the tools the embedded glossarist-mcp exposes", () => {
+    const card = JSON.parse(readFileSync(resolve(ROOT, "public/mcp-server-card.json"), "utf8"));
+    expect([...card.tools].sort()).toEqual(MCP_TOOL_SCHEMAS.map((t) => t.name).sort());
+    const embedded = JSON.parse(readFileSync(resolve(ROOT, "node_modules/glossarist-mcp/package.json"), "utf8"));
+    expect(card.version).toBe(embedded.version);
+    expect(card.package.version).toBe(embedded.version);
   });
 });
