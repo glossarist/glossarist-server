@@ -10,6 +10,7 @@ import type { Env } from "./types.js";
 import { problem } from "./http.js";
 import { pickFormat } from "./negotiate.js";
 import { clipText, embeddingText } from "./definition-text.js";
+import { assertWorkersAiModel } from "./egress.js";
 
 export const EMBED_MODEL = "@cf/baai/bge-m3";
 const MODEL = EMBED_MODEL;
@@ -19,7 +20,7 @@ const SEED_BATCH = 64;
 type DesignationRow = { register: string; uuid: string; lang: string; designation: string; definition: string | null; identifier: string | null; rowid: number };
 
 export async function embedQuery(env: Env, q: string): Promise<number[]> {
-  const res = await env.AI.run(MODEL, { text: [q] }) as { data: number[][] };
+  const res = await env.AI.run(assertWorkersAiModel(MODEL), { text: [q] }) as { data: number[][] };
   const vec = res.data?.[0];
   if (!vec || vec.length !== EMBED_DIMS) throw new Error(`embedding model returned ${vec?.length ?? 0} dims, expected ${EMBED_DIMS}`);
   return vec;
@@ -49,7 +50,7 @@ export async function adminEmbed(req: Request, env: Env, url: URL): Promise<Resp
   }
 
   const texts = batch.map((r) => clipText(embeddingText(r.designation, r.definition)));
-  const res = await env.AI.run(MODEL, { text: texts }) as { data: number[][] };
+  const res = await env.AI.run(assertWorkersAiModel(MODEL), { text: texts }) as { data: number[][] };
   const vectors = batch.map((r, i) => ({
     id: `${r.register}:${r.uuid}:${r.lang}`,
     values: res.data[i],

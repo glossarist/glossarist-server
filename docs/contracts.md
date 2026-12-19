@@ -144,3 +144,25 @@ live status list when the attestation carries a pointer
 - Implementation: `src/credential-status.ts` (resolution) → `verifyAttestation`
   (`src/recognized-entities/poc.ts`, suite-agnostic) → `credentials.ts`
   `verifyOne` for every verify route.
+
+## Egress controls on the Worker's AI/ask path (#219)
+
+The ask and embedding paths reach the network in exactly two ways:
+
+- **Cloudflare bindings** — `env.AI` (Workers AI), `env.VECTORIZE`, and
+  `env.ARTIFACTS` take no caller-supplied URL and resolve inside the account.
+  Every model id passed to `env.AI.run` (and the AI Search `ASK_MODEL`
+  override) MUST be a Workers AI model (`@cf/...`): `assertWorkersAiModel`
+  (`src/egress.ts`) refuses anything else before the call. `ASK_MODEL` is
+  therefore an override among Workers AI models, never an arbitrary endpoint.
+- **The concept-document fallback** in `src/ask.ts` — a URL fetch to the
+  register's configured static host (`uri_base`) when the R2 browser mount has
+  no document. It goes through `egressFetch`, which refuses any URL whose
+  origin is not allow-listed before a request leaves the Worker: the
+  deployment's `CANONICAL_ORIGIN`, the serving request's origin, and the
+  register's own `uri_base` origin — https only. A refused URL degrades to a
+  designation-only citation (stated, not hidden).
+
+`test/egress.test.ts` locks the controls: the allow-list rules, a refused
+fetch makes no network call, no raw `fetch(` call exists in `src/ask.ts` or
+`src/semantic.ts`, and every `env.AI.run` call on those files is guarded.
