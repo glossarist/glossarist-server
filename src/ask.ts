@@ -17,6 +17,7 @@
 import { json, problem } from "./http.js";
 import { EMBED_MODEL, embedQuery } from "./semantic.js";
 import { deployment, sitePrefix } from "./deployment.js";
+import { assertWorkersAiModel, egressAllowedOrigins, egressFetch } from "./egress.js";
 import type { Env } from "./types.js";
 
 type RawChunk = { id?: string; type?: string; score?: number; text?: string; item?: { key?: string } };
@@ -73,7 +74,7 @@ function definitionsOf(doc: Record<string, unknown>, lang: string | null): strin
 }
 
 /** The published concept document: the browser mount's site tree in R2, else the tenant's static host. */
-async function conceptDoc(env: Env, register: string, uuid: string, buildId: string | null): Promise<Record<string, unknown> | null> {
+async function conceptDoc(env: Env, register: string, uuid: string, buildId: string | null, requestOrigin: string): Promise<Record<string, unknown> | null> {
   try {
     const mount = deployment(env).browserMount;
     if (buildId && mount) {
@@ -82,8 +83,9 @@ async function conceptDoc(env: Env, register: string, uuid: string, buildId: str
     }
     const reg = await env.DB.prepare("SELECT uri_base FROM registers WHERE id = ?").bind(register).first() as { uri_base: string | null } | null;
     if (!reg?.uri_base) return null;
-    const res = await fetch(`${reg.uri_base}/data/${register}/concepts/${encodeURIComponent(uuid)}.json`, { signal: AbortSignal.timeout(4_000), headers: { accept: "application/json" } });
-    if (!res.ok) return null;
+    const allowed = egressAllowedOrigins(env, requestOrigin, [reg.uri_base]);
+    const res = await egressFetch(`${reg.uri_base}/data/${register}/concepts/${encodeURIComponent(uuid)}.json`, allowed, { signal: AbortSignal.timeout(4_000), headers: { accept: "application/json" } });
+    if (!res || !res.ok) return null;
     return (await res.json()) as Record<string, unknown>;
   } catch {
     return null; // the entry is cited by designation only — stated, not hidden
@@ -120,7 +122,7 @@ export async function askEndpoint(req: Request, env: Env, url: URL): Promise<Res
       }
       const chat = (await env.ASK_SEARCH.chatCompletions({
         messages: [{ role: "system", content: await systemPrompt(env) }, { role: "user", content: q }],
-        ...(env.ASK_MODEL ? { model: env.ASK_MODEL } : {}),
+        ...(env.ASK_MODEL ? { model: assertWorkersAiModel(env.ASK_MODEL) } : {}),
         ai_search_options: { retrieval: { max_num_results: limit } },
       })) as { choices?: { message?: { content?: string } }[]; chunks?: RawChunk[] };
       return json({ query: q, mode, backend: "ai-search", answer: chat.choices?.[0]?.message?.content ?? null, citations: citationsOf(chat.chunks ?? []) });
@@ -138,7 +140,7 @@ export async function askEndpoint(req: Request, env: Env, url: URL): Promise<Res
     // per concept, at most two per identical term so editions and sibling
     // recommendations do not crowd out the rest of the question.
     const terms = [...new Set(q.toLowerCase().replace(/[^\p{L}\p{N}\s'-]/gu, " ").split(/\s+/).filter((w) => w.length > 3 && !STOP_WORDS.has(w)))].slice(0, 4);
-    const embedded = (await env.AI.run(EMBED_MODEL, { text: [q, ...terms] })) as { data: number[][] };
+    const embedded = (await env.AI.run(assertWorkersAiModel(EMBED_MODEL), { text: [q, ...terms] })) as { data: number[][] };
     const weighted = new Map<string, { hit: Omit<Hit, "score">; score: number }>();
     for (const [i, vector] of embedded.data.entries()) {
       const queried = await env.VECTORIZE.query(vector, { topK: limit * 3, returnMetadata: "all", ...(lang ? { namespace: lang } : {}) });
@@ -163,9 +165,9 @@ export async function askEndpoint(req: Request, env: Env, url: URL): Promise<Res
     if (!(await takeBudget(env))) return problem(429, "ask_budget", "The daily answer budget is used up", "retrieval-only mode (mode=search) remains available");
 
     const build = await env.DB.prepare("SELECT value FROM meta WHERE key = 'build_id'").first() as { value: string } | null;
-    const entries = await Promise.all(hits.map(async (h) => ({ ...h, definitions: definitionsOf((await conceptDoc(env, h.register, h.uuid, build?.value ?? null)) ?? {}, lang) })));
+    const entries = await Promise.all(hits.map(async (h) => ({ ...h, definitions: definitionsOf((await conceptDoc(env, h.register, h.uuid, build?.value ?? null, url.origin)) ?? {}, lang) })));
     const context = entries.map((e) => `[${e.register} ${e.identifier ?? e.uuid}] ${e.designation} (${e.lang})` + (e.definitions.length ? ` — ${e.definitions.join(" / ")}` : " — (definition not available)")).join("\n");
-    const model = env.ASK_MODEL || GENERATION_MODEL;
+    const model = assertWorkersAiModel(env.ASK_MODEL || GENERATION_MODEL);
     const generated = (await env.AI.run(model, {
       messages: [
         { role: "system", content: await systemPrompt(env) },
