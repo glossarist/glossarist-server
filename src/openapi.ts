@@ -525,6 +525,19 @@ export function openapiDocument(origin: string): Record<string, unknown> {
           },
         },
       },
+      "/admin/events": {
+        post: {
+          summary: "Enqueue a product webhook event (out-of-band: the ingest's build publication)",
+          description: "Admin-token gated. Records one webhook_deliveries row per matching PRODUCT_WEBHOOKS subscriber; the scheduled handler delivers signed events with exponential-backoff retries for up to 24h.",
+          security: [{ adminToken: [] }],
+          tags: ["system"],
+          responses: {
+            "200": { description: "Event accepted", content: { "application/json": { schema: { type: "object", required: ["accepted", "event", "enqueued"], properties: { accepted: { type: "boolean" }, event: { type: "string" }, enqueued: { type: "number" } } } } } },
+            "400": problemResponse("Problem Details (invalid_event | invalid_payload | invalid_json)"),
+            "401": problemResponse("Problem Details (unauthorized): admin token required"),
+          },
+        },
+      },
       "/llms-full.txt": {
         get: { summary: "Extended AI-crawler index", tags: ["agents"], responses: { "200": { description: "text/plain; charset=utf-8", content: { "text/plain": {} } } } },
       },

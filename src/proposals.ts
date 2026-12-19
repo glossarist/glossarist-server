@@ -14,6 +14,7 @@ import { selectBridge } from "./bridge.js";
 import type { BridgeFile } from "./bridge.js";
 import { changesToFiles } from "./editor/changes.js";
 import type { EditorChange } from "./editor/changes.js";
+import { emitProductEvent } from "./product-webhooks.js";
 import type { Env } from "./types.js";
 
 type Stage = { id: string; transitions: string[]; byRole?: string };
@@ -131,6 +132,15 @@ export async function transitionProposal(req: Request, env: Env, url: URL): Prom
   const now = new Date().toISOString();
   await env.DB.prepare("UPDATE proposals SET state = ?, updated_at = ?, published_sha = COALESCE(?, published_sha) WHERE id = ?").bind(transition, now, publishedSha, id).run();
   await appendEvent(env, id, seq, transition, actor, publishedSha ? `PR merged; published ${publishedSha.slice(0, 10)}` : undefined);
+  await emitProductEvent(env, "proposal.state-changed", {
+    proposalId: id,
+    register: row.register,
+    from: row.state,
+    to: transition,
+    at: now,
+    actor,
+    ...(row.pr_url ? { pullRequestUrl: row.pr_url } : {}),
+  });
 
   return new Response(JSON.stringify({ id, state: transition, at: now }), {
     status: 200,

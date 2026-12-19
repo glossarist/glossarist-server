@@ -185,3 +185,33 @@ server (`authorization_servers: [OIDC_ISSUER]`), `bearer_methods_supported:
 With `OIDC_ISSUER` unset the document is not published — the route answers
 `404 oauth_not_configured` (MCP read tools require no auth; write gates are
 admin-token-only in that mode). `test/oauth-metadata.test.ts` locks both shapes.
+
+## Product webhooks (#215)
+
+Events (AsyncAPI 3.0 at `/asyncapi.json`):
+
+- `proposal.state-changed` — every ISO 19135 proposal transition:
+  `{proposalId, register, from, to, at, actor?, pullRequestUrl?}`
+- `register.build-published` — after a successful serving switch:
+  `{buildId, publishedAt, registers, dcat?, shaclPass?}`
+- `catalog.updated` — when the DCAT catalogue content changes:
+  `{buildId, updatedAt, dcat}`
+
+Subscriptions are deployment configuration in the `PRODUCT_WEBHOOKS` secret —
+a JSON array `[{id, url, secret, events?}]` (`events` omitted = all events;
+https URLs only). `emitProductEvent` records one outbox row per matching
+subscriber in `webhook_deliveries`; the scheduled handler (`*/5 * * * *`)
+delivers due rows. Failed deliveries retry with exponential backoff (60 s,
+5 min, 15 min, 1 h, 4 h, 12 h) until 24 h after creation, then stop.
+Out-of-band events (the ingest's build publication and catalog update) enter
+through the admin-token-gated `POST /admin/events`.
+
+Delivery request headers:
+
+- `X-Glossarist-Event: <event>`
+- `X-Glossarist-Delivery: <delivery id>` — the idempotency key
+- `X-Glossarist-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>`
+
+Replay protection: the signature covers the timestamp; receivers MUST reject
+timestamps outside ±300 s (`verifyWebhookSignature` in
+`src/product-webhooks.ts`) and deduplicate on `X-Glossarist-Delivery`.

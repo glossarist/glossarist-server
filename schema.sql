@@ -64,3 +64,21 @@ CREATE TABLE IF NOT EXISTS item_classes(id TEXT PRIMARY KEY, label TEXT, enabled
 CREATE TABLE IF NOT EXISTS items(register TEXT, uuid TEXT, class TEXT, identifier TEXT, status TEXT,
   valid_from TEXT, valid_to TEXT, uuid_sort TEXT, PRIMARY KEY(register, uuid, class));
 CREATE INDEX IF NOT EXISTS idx_items_reg ON items(register, class, identifier);
+
+-- Product webhooks (#215): the outbox. One row per (event, subscriber);
+-- the worker's scheduled handler delivers due rows with exponential backoff
+-- for up to 24h. Subscriptions + secrets live in the PRODUCT_WEBHOOKS
+-- secret, never in the database.
+CREATE TABLE IF NOT EXISTS webhook_deliveries(
+  id TEXT PRIMARY KEY,
+  subscription_id TEXT NOT NULL,
+  event TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  next_attempt_at TEXT,
+  delivered_at TEXT,
+  last_status INTEGER,
+  last_error TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_due ON webhook_deliveries(next_attempt_at);

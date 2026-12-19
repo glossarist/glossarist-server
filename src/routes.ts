@@ -26,6 +26,7 @@ import { docsEndpoint } from "./docs.js";
 import { cloudflareIssuesWebhook } from "./webhooks.js";
 import { changelogEndpoint } from "./changelog.js";
 import { protectedResourceMetadataEndpoint } from "./oauth-protected-resource.js";
+import { adminProductEvent } from "./product-webhooks.js";
 
 /** GET /profile — the GLOSS SKOS profile (W3C Profiles Vocabulary), served
  *  from the site's public tree as Turtle. The file is the one published in
@@ -285,6 +286,7 @@ export const routes: Route[] = [
   ["GET", /^\/profile$/, profile],
   ["GET", /^\/admin\/embed$/, adminEmbed],
   ["POST", /^\/admin\/upload$/, adminUpload],
+  ["POST", /^\/admin\/events$/, adminProductEvent],
   ["GET", /^\/ontologies\/[^/]+$/, ontologyDoc],
   ["GET", /^\/llms\.txt$/, llmsTxt],
   ["GET", /^\/llms-full\.txt$/, llmsFullTxt],

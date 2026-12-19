@@ -2,7 +2,7 @@
   "asyncapi": "3.0.0",
   "info": {
     "title": "Glossarist Vocab API — event and streaming surface",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "AsyncAPI description of the streaming and event-driven surfaces of the Glossarist vocabulary service. The REST surface is described separately (OpenAPI at /openapi.json).",
     "contact": { "name": "Glossarist", "url": "https://glossarist.org" },
     "license": { "name": "BSD-2-Clause" }
@@ -43,7 +43,7 @@
     },
     "registerBuildPublished": {
       "address": "/hooks/register.build-published",
-      "description": "Webhook (planned, editorial workflow milestone): fired when a new build is ingested and the served indexes + static site flip to it. Subscribers: federation harvesters (DCAT re-harvest), CI caches, downstream replicas. Delivery: HTTP POST, JSON body, HMAC-SHA256 signature header (X-Glossarist-Signature) against the subscriber's shared secret; at-least-once with exponential-backoff retries for 24h.",
+      "description": "Webhook: fired by the ingest after a successful serving switch (build ingested and the served indexes + static site flipped to it). Subscribers: federation harvesters (DCAT re-harvest), CI caches, downstream replicas. Delivery: HTTP POST, JSON body, headers X-Glossarist-Event, X-Glossarist-Delivery (idempotency key) and X-Glossarist-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, \"<t>.<raw body>\")>; receivers reject timestamps outside ±300 s; outbox delivery with exponential-backoff retries for 24h.",
       "messages": {
         "buildPublished": {
           "contentType": "application/json",
@@ -54,12 +54,23 @@
     },
     "proposalStateChanged": {
       "address": "/hooks/proposal.state-changed",
-      "description": "Webhook (planned, editorial workflow milestone): fired on every ISO 19135 proposal state transition (draft → submitted → under-review → accepted / rejected / withdrawn). Subscribers: proposal authors, control-body watchers, notification fan-out.",
+      "description": "Webhook: fired on every ISO 19135 proposal state transition (draft → submitted → under-review → accepted / rejected / withdrawn). Subscribers: proposal authors, control-body watchers, notification fan-out. Same signed delivery contract as register.build-published (X-Glossarist-Signature: t=…,v1=…, X-Glossarist-Delivery, ±300 s replay window, 24h retries).",
       "messages": {
         "proposalStateChange": {
           "contentType": "application/json",
           "title": "Proposal state changed",
           "payload": { "type": "object", "required": ["proposalId", "register", "from", "to", "at"], "properties": { "proposalId": { "type": "string" }, "register": { "type": "string" }, "from": { "type": "string" }, "to": { "type": "string" }, "at": { "type": "string", "format": "date-time" }, "actor": { "type": "string" }, "pullRequestUrl": { "type": "string", "description": "the git-SSOT round-trip PR" } } }
+        }
+      }
+    },
+    "catalogUpdated": {
+      "address": "/hooks/catalog.updated",
+      "description": "Webhook: fired when the DCAT catalogue content changes (a new build is published). Subscribers: catalogue harvesters and federation caches. Same signed delivery contract as register.build-published.",
+      "messages": {
+        "catalogUpdated": {
+          "contentType": "application/json",
+          "title": "Catalogue updated",
+          "payload": { "type": "object", "required": ["buildId", "updatedAt", "dcat"], "properties": { "buildId": { "type": "string" }, "updatedAt": { "type": "string", "format": "date-time" }, "dcat": { "type": "string" } } }
         }
       }
     }
@@ -83,6 +94,11 @@
       "action": "send",
       "channel": { "$ref": "#/channels/proposalStateChanged" },
       "messages": [{ "$ref": "#/channels/proposalStateChanged/messages/proposalStateChange" }]
+    },
+    "onCatalogUpdated": {
+      "action": "send",
+      "channel": { "$ref": "#/channels/catalogUpdated" },
+      "messages": [{ "$ref": "#/channels/catalogUpdated/messages/catalogUpdated" }]
     }
   }
 }
