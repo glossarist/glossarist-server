@@ -3,6 +3,7 @@
   "main": "src/index.ts",
   "workers_dev": true,
   "compatibility_date": "2026-11-01",
+  "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     "SITE_MOUNTS": "vocab,cie",
     "BROWSER_MOUNT": "vocab",

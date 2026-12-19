@@ -50,6 +50,8 @@ export interface Env {
   VC_ISSUER_JWK?: string;
   /** #34: the Cloudflare Notifications webhook destination's secret (sent in the cf-webhook-auth header). */
   CF_ISSUES_WEBHOOK_SECRET?: string;
+  /** #215: product-webhook subscriptions as a JSON array [{id, url, secret, events?}]. Unset → no product webhooks. */
+  PRODUCT_WEBHOOKS?: string;
 }
 export type RouteHandler = (req: Request, env: Env, url: URL) => Promise<Response> | Response;
 export type Route = [method: string, pattern: RegExp, handler: RouteHandler];

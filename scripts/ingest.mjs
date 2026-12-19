@@ -78,6 +78,21 @@ const ADMIN_TOKEN = opt("upload-token")
   ?? (R2_VIA ? (() => { try { return readFileSync(".dev.vars", "utf8").split("\n").find((l) => l.startsWith("ADMIN_TOKEN="))?.split("=")[1]?.trim().replace(/^"|"$/g, ""); } catch { return undefined; } })() : undefined);
 if (!PUSH) console.log("DRY RUN (pass --push to write)");
 
+/** #215: announce a product webhook event to the deployment (admin-gated); best-effort. */
+async function announceProductEvent(base, token, event, payload) {
+  try {
+    const res = await fetch(`${base}/admin/events`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ event, payload }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) console.warn(`webhook event ${event} not accepted: HTTP ${res.status}`);
+  } catch (e) {
+    console.warn(`webhook event ${event} not announced: ${String(e?.message ?? e).slice(0, 140)}`);
+  }
+}
+
 // The currently served build, read before anything writes: the switch's
 // parity gate compares the new build against it (a first deployment has none).
 let OLD_BUILD_ID = null;
@@ -302,6 +317,7 @@ if (ENABLE_CLASS) {
 // Best-effort: a missing validator is recorded honestly, not silently passed.
 const SHACL_SHAPES = opt("shapes") ? resolve(opt("shapes")) : null;
 const SHACL_HARNESS = opt("shacl-harness") ? resolve(opt("shacl-harness")) : null;
+let SHACL_RESULT = "not-run";
 if (SHACL_SHAPES && SHACL_HARNESS) {
   const { execFileSync: exec2 } = await import("node:child_process");
   let violations = 0, checked = 0, vacuous = 0;
@@ -336,6 +352,7 @@ if (SHACL_SHAPES && SHACL_HARNESS) {
     checkShacl("entities (re)", reShapes, entityData);
   }
   const result = checked === -1 ? "validator-unavailable" : violations > 0 ? "fail" : checked === 0 ? "not-run" : vacuous === checked ? "vacuous-pass" : "pass";
+  SHACL_RESULT = result;
   if (result === "fail") { console.error("SHACL gate FAILED — aborting ingest"); process.exit(1); }
   statements.push(`INSERT OR REPLACE INTO meta(key, value) VALUES ('shacl_pass', ${sql(result)});`);
   console.log(`shacl gate: ${result} (checked ${Math.max(checked, 0)}, vacuous ${vacuous})`);
@@ -539,6 +556,24 @@ if (SWITCH) {
     process.exit(1);
   }
   wr(["kv", "key", "put", "build_id", BUILD_ID, "--namespace-id", DEP.kvNamespace, "--remote"], { quiet: false });
+  // #215: the serving switch is the build-publication event. Announce to the
+  // deployment's admin events endpoint (the worker owns the webhook outbox).
+  const eventBase = R2_VIA || DEP.canonicalOrigin;
+  if (ADMIN_TOKEN && eventBase) {
+    const publishedAt = new Date().toISOString();
+    await announceProductEvent(eventBase, ADMIN_TOKEN, "register.build-published", {
+      buildId: BUILD_ID,
+      publishedAt,
+      registers: entries.map((id) => ({ id })),
+      dcat: `${eventBase}/dcat`,
+      shaclPass: SHACL_RESULT,
+    });
+    await announceProductEvent(eventBase, ADMIN_TOKEN, "catalog.updated", {
+      buildId: BUILD_ID,
+      updatedAt: publishedAt,
+      dcat: `${eventBase}/dcat`,
+    });
+  }
 }
 rmSync(dirOut, { recursive: true, force: true });
 console.log(`INGESTED${LOCAL ? " (local)" : NO_R2 ? " (D1-only)" : NO_SWITCH ? " (no-switch)" : ""} build ${BUILD_ID}: ${entries.length} registers, ${conceptRows} concepts, ${LOCAL || NO_R2 ? 0 : r2Keys.length} R2 objects`);
