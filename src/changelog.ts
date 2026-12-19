@@ -15,6 +15,13 @@ export function changelogDocument(): Record<string, unknown> {
     policy: API_STABILITY_POLICY,
     releases: [
       {
+        version: "1.3.1",
+        date: "2026-12-19",
+        changes: [
+          { kind: "added", note: "GET /.well-known/oauth-protected-resource and /.well-known/oauth-protected-resource/mcp — RFC 9728 OAuth Protected Resource Metadata for the MCP endpoint (authorization_servers = OIDC_ISSUER when configured; 404 oauth_not_configured otherwise)." },
+        ],
+      },
+      {
         version: "1.3.0",
         date: "2026-12-18",
         changes: [
