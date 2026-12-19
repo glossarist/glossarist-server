@@ -7,8 +7,10 @@ serving any terminology register:
 
 - **Vocab API** (`/v1/*`) — REST, JSON-LD-first content negotiation, with a
   zero-CDN interactive explorer at **`/docs`**
+- **API stability** (`/changelog`) — the public API changelog and `/v1` additive-change policy
 - **SPARQL endpoint** (`/sparql`) — read-only engine (glossarist-sparql)
 - **MCP** (`/mcp`) — glossarist-mcp tools over Streamable HTTP
+- **Trust** — `/conformance`, verifiable credentials with verify-time status-list resolution, recognized entities at `/ontologies/re`
 - **The site** — concept-browser static assets + `/id/*` IRIs, `/ontologies`, `/dcat`
 
 A deployment is **configuration, never source**: one wrangler config per
@@ -29,7 +31,7 @@ One command scaffolds a buildable `concept-browser` project (with a sample
 Glossarist v3 register), builds it, and boots the complete local server —
 front door, `/vocab/` browser, `/docs` API explorer, REST, SPARQL, MCP, DCAT,
 PROV, and bundled GLOSS ontologies — with no login, no account id, and no
-secrets. Add `--check` to finish with the 42-case golden suite as the verdict.
+secrets. Add `--check` to finish with the 58-case golden suite as the verdict.
 
 Already have a built `concept-browser` `dist/`? Run `npm run try-local -- <dist>` directly.
 
