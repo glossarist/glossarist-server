@@ -166,3 +166,22 @@ The ask and embedding paths reach the network in exactly two ways:
 `test/egress.test.ts` locks the controls: the allow-list rules, a refused
 fetch makes no network call, no raw `fetch(` call exists in `src/ask.ts` or
 `src/semantic.ts`, and every `env.AI.run` call on those files is guarded.
+
+## OAuth Protected Resource Metadata for MCP (#22)
+
+When `OIDC_ISSUER` is configured, the server publishes RFC 9728 OAuth
+Protected Resource Metadata for its MCP endpoint at both well-known locations:
+
+- `GET /.well-known/oauth-protected-resource/mcp` — the path-aware form for the
+  resource `https://<stable origin>/mcp`
+- `GET /.well-known/oauth-protected-resource` — the root form
+
+The document names the resource (`<stable origin>/mcp`, where stable origin is
+`CANONICAL_ORIGIN` when declared, else the request origin), the authorization
+server (`authorization_servers: [OIDC_ISSUER]`), `bearer_methods_supported:
+["header"]`, and `resource_documentation: <origin>/docs`. The MCP server card
+(`/mcp-server-card.json`) links it under `auth.resource_metadata`.
+
+With `OIDC_ISSUER` unset the document is not published — the route answers
+`404 oauth_not_configured` (MCP read tools require no auth; write gates are
+admin-token-only in that mode). `test/oauth-metadata.test.ts` locks both shapes.

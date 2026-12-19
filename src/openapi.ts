@@ -312,6 +312,15 @@ const created = (description: string) => ({ description, content: { "application
 const notFound = { description: "Problem Details", content: { "application/problem+json": {} } };
 const problemResponse = (description: string) => ({ description, content: { "application/problem+json": { schema: { "$ref": "#/components/schemas/Problem" } } } });
 const unauthorized = problemResponse("Problem Details (unauthorized): the editorial gates accept the ADMIN_TOKEN bearer or an OIDC bearer token issued by the configured OIDC_ISSUER whose subject is declared in the register's workflow config for the required role (x-glossarist.identities.<role>) — with OIDC_ISSUER unset the gates are admin-token-only");
+const protectedResourceMetadataOperation = {
+  summary: "OAuth Protected Resource Metadata (RFC 9728)",
+  description: "Published when OIDC_ISSUER is configured: the MCP endpoint's authorization server metadata for MCP OAuth clients (resource = <stable origin>/mcp). Answers 404 oauth_not_configured otherwise.",
+  tags: ["system"],
+  responses: {
+    "200": { description: "Protected Resource Metadata", content: { "application/json": { schema: { type: "object", required: ["resource", "authorization_servers"], properties: { resource: { type: "string" }, resource_name: { type: "string" }, authorization_servers: { type: "array", items: { type: "string" } }, bearer_methods_supported: { type: "array", items: { type: "string" } }, resource_documentation: { type: "string" } } } } } },
+    "404": problemResponse("Problem Details (oauth_not_configured): no OIDC_ISSUER is configured on this deployment"),
+  },
+};
 
 export function openapiDocument(origin: string): Record<string, unknown> {
   return {
@@ -480,6 +489,8 @@ export function openapiDocument(origin: string): Record<string, unknown> {
           responses: { "200": { description: "Changelog document (api, policy, releases)", content: { "application/json": { schema: { type: "object", required: ["api", "policy", "releases"], properties: { api: { type: "string" }, policy: { type: "string" }, releases: { type: "array", items: { type: "object" } } } } } } } },
         },
       },
+      "/.well-known/oauth-protected-resource": { get: protectedResourceMetadataOperation },
+      "/.well-known/oauth-protected-resource/mcp": { get: protectedResourceMetadataOperation },
       "/admin/embed": {
         get: {
           summary: "Seed entry vectors into Vectorize (chunked admin route)",

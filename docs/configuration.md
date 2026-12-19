@@ -29,7 +29,7 @@ mounts, the KV namespace id at the switch).
 |---|---|---|
 | `ADMIN_TOKEN` | yes | Admin/editorial gates; the batched upload route. |
 | `GH_TOKEN`, `GH_REPOS` | optional | Proposal publish-merge into the dataset repo (`{"repo": "owner/repo"}`). |
-| `OIDC_ISSUER` | optional | Editorial OIDC role binding (subjects declared per register). |
+| `OIDC_ISSUER` | optional | Editorial OIDC role binding (subjects declared per register); when set, also published as the authorization server in the MCP OAuth Protected Resource Metadata (`/.well-known/oauth-protected-resource/mcp`). |
 | `VC_ISSUER_ID`, `VC_ISSUER_JWK` | optional | Verifiable-credential issuance (issuer id; `{ed25519: JWK, mldsa?: JWK}`). |
 
 ## 3. The client's site-config — identity, content, brand
