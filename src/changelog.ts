@@ -15,6 +15,14 @@ export function changelogDocument(): Record<string, unknown> {
     policy: API_STABILITY_POLICY,
     releases: [
       {
+        version: "1.3.2",
+        date: "2026-12-19",
+        changes: [
+          { kind: "added", note: "POST /admin/events — admin-token-gated enqueue for product webhook events (register.build-published, catalog.updated)." },
+          { kind: "added", note: "Product webhooks — signed (X-Glossarist-Signature: t=…,v1=…) and replay-protected (±300 s timestamp window) delivery of proposal.state-changed, register.build-published, and catalog.updated from a D1 outbox with 24h exponential-backoff retries." },
+        ],
+      },
+      {
         version: "1.3.1",
         date: "2026-12-19",
         changes: [
