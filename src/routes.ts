@@ -25,6 +25,7 @@ import { homePage } from "./home.js";
 import { docsEndpoint } from "./docs.js";
 import { cloudflareIssuesWebhook } from "./webhooks.js";
 import { changelogEndpoint } from "./changelog.js";
+import { protectedResourceMetadataEndpoint } from "./oauth-protected-resource.js";
 
 /** GET /profile — the GLOSS SKOS profile (W3C Profiles Vocabulary), served
  *  from the site's public tree as Turtle. The file is the one published in
@@ -46,7 +47,7 @@ async function profile(req: Request, env: Env, url: URL): Promise<Response> {
 
 // Paths that must always answer with Problem Details JSON, never the HTML
 // site's 404 page. Everything else falls through to the R2-backed static site.
-const API_PATH = /^\/(v1|sparql|mcp|id|dcat|prov|ontologies|conformance|admin|healthz)(\/|$)|^\/(openapi\.json|llms\.txt|llms-full\.txt)$/;
+const API_PATH = /^\/(v1|sparql|mcp|id|dcat|prov|ontologies|conformance|admin|healthz|\.well-known)(\/|$)|^\/(openapi\.json|llms\.txt|llms-full\.txt)$/;
 
 // Content types for per-concept artifacts served by the tenant's static host.
 const ARTIFACT_EXT: Record<string, string> = {
@@ -272,6 +273,8 @@ export const routes: Route[] = [
   ["GET", /^\/$/, homePage],
   ["GET", /^\/healthz$/, () => json({ ok: true })],
   ["GET", /^\/changelog$/, changelogEndpoint],
+  ["GET", /^\/\.well-known\/oauth-protected-resource$/, protectedResourceMetadataEndpoint],
+  ["GET", /^\/\.well-known\/oauth-protected-resource\/mcp$/, protectedResourceMetadataEndpoint],
   ["GET", /^\/sparql$/, sparqlEndpoint],
   ["POST", /^\/sparql$/, sparqlEndpoint],
   ["POST", /^\/mcp$/, mcpEndpoint],

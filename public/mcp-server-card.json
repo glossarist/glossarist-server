@@ -18,7 +18,7 @@
     "resolve_entity",
     "ask_register"
   ],
-  "auth": { "status": "not-required-for-read-tools", "write": "ADMIN_TOKEN or OAuth via configured OIDC_ISSUER" },
+  "auth": { "status": "not-required-for-read-tools", "write": "ADMIN_TOKEN or OAuth via configured OIDC_ISSUER", "resource_metadata": "/.well-known/oauth-protected-resource/mcp" },
   "documentation": "https://www.glossarist.org/docs/software/glossarist-mcp",
   "rights": "Vocabulary content © the respective register owners; see /dcat and /llms-full.txt for deployment-specific notices",
   "package": { "registry": "npm", "name": "glossarist-mcp", "version": "0.3.2" },
