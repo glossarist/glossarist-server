@@ -17,7 +17,7 @@ plus the manifest **vars** the worker resolves at runtime:
 | `BROWSER_MOUNT` | The primary browser mount: ask retrieval's R2 concept documents, the item-classes' browser-surface URL templates, the root fallback. | The first `SITE_MOUNTS` entry. |
 | `CANONICAL_ORIGIN` | The origin minted into stable federation IRIs (DCAT dataset/service IRIs, credential issuer ids) even when served from a fallback host. | The serving request's origin. |
 | `ASK_ENABLED` | Set `"true"` to enable `/v1/ask` retrieval-augmented generation (pass `--enable-ask` to `new-deployment.mjs` and run `embed-walk.mjs` to populate vectors). | `/v1/ask` returns 409 `ask_disabled`. |
-| `ASK_MODEL` | Optional Workers AI model id override for `/v1/ask` answer generation. | `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. |
+| `ASK_MODEL` | Optional Workers AI model id override for `/v1/ask` answer generation. Must be a Workers AI model (`@cf/...`); any other id is refused by the egress guard (`assertWorkersAiModel`, `src/egress.ts`). | `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. |
 
 Resolved by `src/deployment.ts`; the ingest reads the same file (`--config`,
 default `wrangler.jsonc`) for its defaults (`--db` from the D1 binding, the
