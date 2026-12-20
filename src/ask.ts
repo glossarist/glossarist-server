@@ -18,6 +18,7 @@ import { json, problem } from "./http.js";
 import { EMBED_MODEL, embedQuery } from "./semantic.js";
 import { deployment, sitePrefix } from "./deployment.js";
 import { assertWorkersAiModel, egressAllowedOrigins, egressFetch } from "./egress.js";
+import { graphNeighbors } from "./ask-graph.js";
 import type { Env } from "./types.js";
 
 type RawChunk = { id?: string; type?: string; score?: number; text?: string; item?: { key?: string } };
@@ -112,6 +113,7 @@ export async function askEndpoint(req: Request, env: Env, url: URL): Promise<Res
   const mode = url.searchParams.get("mode") === "answer" ? "answer" : "search";
   const limit = Math.min(Math.max(Number(url.searchParams.get("limit") ?? 6), 1), 10);
   const lang = url.searchParams.get("lang");
+  const graphOn = url.searchParams.get("graph") !== "off";
 
   // Backend 1: Cloudflare AI Search, when an instance is bound (#37 trial).
   if (env.ASK_SEARCH) {
@@ -157,7 +159,12 @@ export async function askEndpoint(req: Request, env: Env, url: URL): Promise<Res
       .slice(0, limit)
       .map(({ hit, score }) => ({ ...hit, score: Number(score.toFixed(4)) }));
 
-    const citations = hits.map((h) => ({ register: h.register, uuid: h.uuid, identifier: h.identifier, designation: h.designation, lang: h.lang, score: h.score }));
+    type AskCitation = {
+      register: string; uuid: string; identifier: string | null; designation: string; lang: string; score: number | null;
+      definition?: string;
+      via?: { register: string; uuid: string; predicate: string; direction: "outgoing" | "incoming" };
+    };
+    const citations: AskCitation[] = hits.map((h) => ({ register: h.register, uuid: h.uuid, identifier: h.identifier, designation: h.designation, lang: h.lang, score: h.score }));
     if (mode === "search" || hits.length === 0) {
       return json({ query: q, mode, backend: "rag", model: null, answer: null, citations, note: hits.length === 0 ? "no register entry matched the question" : undefined });
     }
@@ -165,8 +172,15 @@ export async function askEndpoint(req: Request, env: Env, url: URL): Promise<Res
     if (!(await takeBudget(env))) return problem(429, "ask_budget", "The daily answer budget is used up", "retrieval-only mode (mode=search) remains available");
 
     const build = await env.DB.prepare("SELECT value FROM meta WHERE key = 'build_id'").first() as { value: string } | null;
-    const entries = await Promise.all(hits.map(async (h) => ({ ...h, definitions: definitionsOf((await conceptDoc(env, h.register, h.uuid, build?.value ?? null, url.origin)) ?? {}, lang) })));
-    const context = entries.map((e) => `[${e.register} ${e.identifier ?? e.uuid}] ${e.designation} (${e.lang})` + (e.definitions.length ? ` — ${e.definitions.join(" / ")}` : " — (definition not available)")).join("\n");
+    const hitDocs = await Promise.all(hits.map((h) => conceptDoc(env, h.register, h.uuid, build?.value ?? null, url.origin)));
+    const entries = hits.map((h, i) => ({ ...h, definitions: definitionsOf(hitDocs[i] ?? {}, lang) }));
+    // GraphRAG (#216): one hop over typed relations, edition lineage and n-ary
+    // hyperedge members. `graph=off` is the A/B control (the flat RAG).
+    const graph = graphOn ? await graphNeighbors(env, hits, hitDocs, { lang, perHit: 3, max: 6 }) : [];
+    const context = [
+      ...entries.map((e) => `[${e.register} ${e.identifier ?? e.uuid}] ${e.designation} (${e.lang})` + (e.definitions.length ? ` — ${e.definitions.join(" / ")}` : " — (definition not available)")),
+      ...graph.map((n) => `[${n.register} ${n.identifier ?? n.uuid}] ${n.designation} (${n.lang}) — ${n.definition ?? "(definition not available)"} (via ${n.via.predicate} from [${n.via.register} ${n.via.uuid}])`),
+    ].join("\n");
     const model = assertWorkersAiModel(env.ASK_MODEL || GENERATION_MODEL);
     const generated = (await env.AI.run(model, {
       messages: [
@@ -178,7 +192,14 @@ export async function askEndpoint(req: Request, env: Env, url: URL): Promise<Res
     const answer = typeof generated.response === "string" ? generated.response.trim() : null;
     for (const c of citations) {
       const e = entries.find((x) => x.register === c.register && x.uuid === c.uuid);
-      if (e?.definitions.length) (c as Record<string, unknown>).definition = e.definitions[0];
+      if (e?.definitions.length) c.definition = e.definitions[0];
+    }
+    for (const n of graph) {
+      citations.push({
+        register: n.register, uuid: n.uuid, identifier: n.identifier, designation: n.designation, lang: n.lang, score: null,
+        ...(n.definition ? { definition: n.definition } : {}),
+        via: n.via,
+      });
     }
     return json({ query: q, mode, backend: "rag", model, answer, citations });
   } catch (e) {

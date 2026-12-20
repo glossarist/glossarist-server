@@ -215,3 +215,19 @@ Delivery request headers:
 Replay protection: the signature covers the timestamp; receivers MUST reject
 timestamps outside ±300 s (`verifyWebhookSignature` in
 `src/product-webhooks.ts`) and deduplicate on `X-Glossarist-Delivery`.
+
+## Ask retrieval: GraphRAG one-hop expansion (#216)
+
+Answer mode follows one hop of the concept graph after the vector hits:
+typed relation rows (`relations`, IRI-matched through `src/concept-relations.ts`),
+edition `lineage`, and n-ary hyperedge members read from the hit's concept
+document (`gl:partitiveRelations` / `gl:genericRelations` / `gl:sequentialRelations`,
+for both the `gl:hasPartitive` and `gl:hasMember` wire shapes). Expansion is
+bounded to 3 neighbours per hit and 6 in total; it adds no generation calls and
+leaves the daily budget unchanged.
+
+Expanded entries join the prompt as
+`[register clause] designation (lang) — definition (via <predicate> from [hit])`
+and are returned in `citations` with `score: null` and
+`via: {register, uuid, predicate, direction}`. `?graph=off` is the A/B control
+(the flat RAG); `test/ask-graph.test.ts` compares both prompts and citations.
