@@ -4,9 +4,28 @@ import { createMcpHandler, MCP_TOOL_SCHEMAS, type Backend } from "glossarist-mcp
 import { embedQuery } from "./semantic.js";
 import { normalizeDesignation } from "./normalize-designation.js";
 import { askEndpoint } from "./ask.js";
+import { searchAll } from "./search-all.js";
 import { conceptRelations } from "./concept-relations.js";
 import { conceptLineage } from "./concept-lineage.js";
 import type { Env } from "./types.js";
+
+/** Server-owned MCP tool (beyond the embedded glossarist-mcp package tools):
+ *  the federated cross-corpus search gateway. Bounded schema, honest refusal
+ *  when q is missing. */
+export const SEARCH_ALL_TOOL = {
+  name: "search_all",
+  description: "Federated search across this deployment's configured corpora (SEARCH_CORPORA): queries every corpus search endpoint in parallel, normalizes and merges results with dedupe and deterministic ranking, and reports per-corpus status honestly",
+  inputSchema: {
+    type: "object",
+    required: ["q"],
+    additionalProperties: false,
+    properties: {
+      q: { type: "string", description: "search text" },
+      corpora: { type: "array", items: { type: "string" }, description: "restrict to corpus ids" },
+      limit: { type: "number", minimum: 1, maximum: 100, description: "max merged results (default 20)" },
+    },
+  },
+} as const;
 
 class D1Backend implements Backend {
   constructor(private readonly env: Env) {}
@@ -150,6 +169,71 @@ class D1Backend implements Backend {
   }
 }
 
+type JsonRpcEnvelope = { id?: unknown; method?: unknown; params?: unknown };
+
+function paramsOf(req: JsonRpcEnvelope): { name?: unknown; arguments?: unknown } {
+  return req.params && typeof req.params === "object"
+    ? req.params as { name?: unknown; arguments?: unknown }
+    : {};
+}
+
+/** Wrap the package MCP handler with the server-owned search_all tool:
+ *  tools/list advertises it and tools/call dispatches it to searchAll; every
+ *  other request passes through unchanged. */
+async function handleWithSearchAll(
+  body: unknown,
+  env: Env,
+  handle: (body: unknown) => Promise<Record<string, unknown> | null>,
+): Promise<Record<string, unknown> | null> {
+  const req = body as JsonRpcEnvelope | null;
+  if (req && typeof req === "object" && req.method === "tools/list") {
+    const response = await handle(body);
+    const result = response?.result as { tools?: unknown[] } | undefined;
+    if (result && Array.isArray(result.tools)) {
+      result.tools = [...result.tools, SEARCH_ALL_TOOL];
+    }
+    return response;
+  }
+  if (req && typeof req === "object" && req.method === "tools/call") {
+    const params = paramsOf(req);
+    if (params.name === "search_all") {
+      const rawArgs = params.arguments && typeof params.arguments === "object"
+        ? params.arguments as { q?: unknown; corpora?: unknown; limit?: unknown }
+        : {};
+      const q = typeof rawArgs.q === "string" ? rawArgs.q.trim() : "";
+      if (!q) {
+        return {
+          jsonrpc: "2.0",
+          id: req.id ?? null,
+          result: {
+            content: [{ type: "text", text: "search_all refused: q is required (a non-empty search string)" }],
+            isError: true,
+          },
+        };
+      }
+      const corpora = Array.isArray(rawArgs.corpora)
+        ? rawArgs.corpora.filter((v): v is string => typeof v === "string")
+        : undefined;
+      const limit = typeof rawArgs.limit === "number" && Number.isFinite(rawArgs.limit) ? rawArgs.limit : undefined;
+      try {
+        const out = await searchAll(env, { q, corpora, limit });
+        return {
+          jsonrpc: "2.0",
+          id: req.id ?? null,
+          result: { content: [{ type: "text", text: JSON.stringify(out, null, 2) }], isError: false },
+        };
+      } catch (e) {
+        return {
+          jsonrpc: "2.0",
+          id: req.id ?? null,
+          result: { content: [{ type: "text", text: (e as Error).message || String(e) }], isError: true },
+        };
+      }
+    }
+  }
+  return handle(body);
+}
+
 export async function mcpEndpoint(req: Request, env: Env): Promise<Response> {
   if (req.method !== "POST") {
     return new Response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: "POST with a JSON-RPC 2.0 body (initialize, tools/list, tools/call)" } }), {
@@ -164,7 +248,7 @@ export async function mcpEndpoint(req: Request, env: Env): Promise<Response> {
     return new Response(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }), { status: 400, headers: { "content-type": "application/json" } });
   }
   const handle = createMcpHandler(new D1Backend(env));
-  const response = await handle(body);
+  const response = await handleWithSearchAll(body, env, handle);
   if (response === null) return new Response(null, { status: 202 });
   return new Response(JSON.stringify(response), { headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
 }

@@ -16,6 +16,7 @@ import { conformanceEndpoint } from "./conformance.js";
 import { openapiEndpoint } from "./openapi.js";
 import { adminEmbed, semanticSearch } from "./semantic.js";
 import { askEndpoint } from "./ask.js";
+import { searchAllEndpoint } from "./search-all.js";
 import { adminUpload } from "./admin-upload.js";
 import { keysEndpoint, issueEntryCredential, issueEntityCredential, recordAttestation, verifyItem, listEntities, getEntity } from "./credentials.js";
 import { normalizeDesignation } from "./normalize-designation.js";
@@ -302,6 +303,7 @@ export const routes: Route[] = [
   ["GET", /^\/v1\/concepts\/[^/]+$/, concept],
   ["GET", /^\/v1\/concepts\/[^/]+\/relations$/, relationsFor],
   ["GET", /^\/v1\/concepts\/[^/]+\/lineage$/, lineageFor],
+  ["GET", /^\/v1\/search\/all$/, searchAllEndpoint],
   ["GET", /^\/v1\/search$/, search],
   ["GET", /^\/v1\/suggest$/, suggest],
   ["GET", /^\/v1\/ask$/, askEndpoint],

@@ -52,6 +52,10 @@ export interface Env {
   CF_ISSUES_WEBHOOK_SECRET?: string;
   /** #215: product-webhook subscriptions as a JSON array [{id, url, secret, events?}]. Unset → no product webhooks. */
   PRODUCT_WEBHOOKS?: string;
+  /** Unified search gateway (I2.1): cross-corpus descriptors as a JSON array
+   *  of [{id, name, url, searchPath?}]. Unset → /v1/search/all and MCP
+   *  search_all answer with no corpora configured. */
+  SEARCH_CORPORA?: string;
 }
 export type RouteHandler = (req: Request, env: Env, url: URL) => Promise<Response> | Response;
 export type Route = [method: string, pattern: RegExp, handler: RouteHandler];
