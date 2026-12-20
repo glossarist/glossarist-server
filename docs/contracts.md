@@ -71,7 +71,7 @@ Statuses follow the standard meanings (400 bad request, 401 unauthenticated,
 
 ## API stability policy
 
-`/v1` is additive-only: new endpoints and new response fields ship continuously, field names are never reused, and deprecations carry a sunset date before removal. A breaking change requires a new API version (`/v2`) with an overlap window. The machine-readable changelog is served at `GET /changelog` (`{ api, policy, releases[] }`), alongside the versioned OpenAPI document (`GET /openapi.json`, currently 1.3.3).
+`/v1` is additive-only: new endpoints and new response fields ship continuously, field names are never reused, and deprecations carry a sunset date before removal. A breaking change requires a new API version (`/v2`) with an overlap window. The machine-readable changelog is served at `GET /changelog` (`{ api, policy, releases[] }`), alongside the versioned OpenAPI document (`GET /openapi.json`, currently 1.3.4).
 
 ## `?lang=` semantics
 
