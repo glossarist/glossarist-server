@@ -5,6 +5,7 @@ import { embedQuery } from "./semantic.js";
 import { normalizeDesignation } from "./normalize-designation.js";
 import { askEndpoint } from "./ask.js";
 import { conceptRelations } from "./concept-relations.js";
+import { conceptLineage } from "./concept-lineage.js";
 import type { Env } from "./types.js";
 
 class D1Backend implements Backend {
@@ -105,11 +106,9 @@ class D1Backend implements Backend {
   }
 
   async getLineage(uuid: string, register: string) {
-    const rows = await this.env.DB.prepare(
-      "SELECT from_uuid, to_uuid, kind, note FROM lineage WHERE register = ? AND (from_uuid = ? OR to_uuid = ?)",
-    ).bind(register, uuid, uuid).all();
+    const lineage = await conceptLineage(this.env, register, uuid);
     const coverage = await this.env.DB.prepare("SELECT value FROM meta WHERE key = 'lineage_coverage'").first() as { value: string } | null;
-    return { lineage: rows.results, lineage_coverage: coverage?.value ?? "0", note: "lineage edges are the datasets' own modeled supersedes/equivalent edges; to_uuid is \"<register>:<concept id>\"" };
+    return { lineage, lineage_coverage: coverage?.value ?? "0", note: "lineage edges are the datasets' own modeled supersedes/equivalent edges; to_uuid is \"<register>:<concept id>\"" };
   }
 
   // #48 design note §6: resolve, never trust — the entity's attestation

@@ -6,6 +6,7 @@
 // One hop, bounded: at most `perHit` neighbours per hit and `max` in total;
 // the daily answer budget and the single generation call are unchanged.
 import { conceptRelations } from "./concept-relations.js";
+import { conceptLineage } from "./concept-lineage.js";
 import type { Env } from "./types.js";
 
 export interface AskHit {
@@ -119,21 +120,20 @@ export async function graphNeighbors(
       if (await pushNeighbor(neighbor.register, neighbor.uuid, { register: hit.register, uuid: hit.uuid, predicate: rel.predicate, direction })) added++;
     }
 
-    // 2. Edition lineage (modeled supersession edges).
-    const lineage = await env.DB.prepare(
-      "SELECT from_uuid, to_uuid, kind FROM lineage WHERE register = ? AND (from_uuid = ? OR to_uuid = ?)",
-    ).bind(hit.register, hit.uuid, hit.uuid).all() as { results?: { from_uuid: string; to_uuid: string; kind: string }[] };
-    for (const row of lineage.results ?? []) {
+    // 2. Edition lineage (modeled supersession edges, including incoming
+    //    edges recorded by newer editions against "<register>:<uuid>").
+    const lineage = await conceptLineage(env, hit.register, hit.uuid);
+    for (const row of lineage) {
       if (added >= perHit || out.length >= max) break;
       let neighbor: { register: string; uuid: string };
       let direction: "outgoing" | "incoming";
-      if (row.from_uuid === hit.uuid) {
+      if (row.register === hit.register && row.from_uuid === hit.uuid) {
         direction = "outgoing";
         const m = /^([^:]+):(.+)$/.exec(row.to_uuid);
         neighbor = m ? { register: m[1]!, uuid: m[2]! } : { register: hit.register, uuid: row.to_uuid };
       } else {
         direction = "incoming";
-        neighbor = { register: hit.register, uuid: row.from_uuid };
+        neighbor = { register: row.register, uuid: row.from_uuid };
       }
       if (await pushNeighbor(neighbor.register, neighbor.uuid, { register: hit.register, uuid: hit.uuid, predicate: row.kind, direction })) added++;
     }
