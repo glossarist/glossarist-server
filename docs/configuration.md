@@ -18,6 +18,7 @@ plus the manifest **vars** the worker resolves at runtime:
 | `CANONICAL_ORIGIN` | The origin minted into stable federation IRIs (DCAT dataset/service IRIs, credential issuer ids) even when served from a fallback host. | The serving request's origin. |
 | `ASK_ENABLED` | Set `"true"` to enable `/v1/ask` retrieval-augmented generation (pass `--enable-ask` to `new-deployment.mjs` and run `embed-walk.mjs` to populate vectors). | `/v1/ask` returns 409 `ask_disabled`. |
 | `ASK_MODEL` | Optional Workers AI model id override for `/v1/ask` answer generation. Must be a Workers AI model (`@cf/...`); any other id is refused by the egress guard (`assertWorkersAiModel`, `src/egress.ts`). | `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. |
+| `SEARCH_CORPORA` | Cross-corpus search descriptors as a JSON array of `{id, name, url, searchPath?}` for `GET /v1/search/all` and the MCP `search_all` tool (`searchPath` defaults to `/v1/search`; descriptor origins are the egress allow-list). | `/v1/search/all` searches no corpora and returns empty results with a note. |
 
 Resolved by `src/deployment.ts`; the ingest reads the same file (`--config`,
 default `wrangler.jsonc`) for its defaults (`--db` from the D1 binding, the

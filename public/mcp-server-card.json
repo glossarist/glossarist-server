@@ -16,7 +16,8 @@
     "list_editions",
     "resolve_citation",
     "resolve_entity",
-    "ask_register"
+    "ask_register",
+    "search_all"
   ],
   "auth": { "status": "not-required-for-read-tools", "write": "ADMIN_TOKEN or OAuth via configured OIDC_ISSUER", "resource_metadata": "/.well-known/oauth-protected-resource/mcp" },
   "documentation": "https://www.glossarist.org/docs/software/glossarist-mcp",

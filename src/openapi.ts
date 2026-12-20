@@ -86,6 +86,45 @@ const searchHits = {
   },
 };
 
+const unifiedSearchResult = {
+  type: "object",
+  required: ["corpus", "id", "title"],
+  properties: {
+    corpus: { type: "string", description: "Corpus descriptor id from SEARCH_CORPORA" },
+    id: { type: "string", description: "Canonical identifier within the corpus (vocab: <register>:<uuid>)" },
+    title: { type: "string" },
+    url: { type: "string", description: "Deep link to the item, when the corpus supplies one" },
+    snippet: { type: "string" },
+    citation: { type: "string", description: "Clause-level citation string, when available" },
+    score: { type: "number", description: "Relevance score when the corpus supplies one" },
+  },
+};
+
+const federatedSearchResponse = {
+  type: "object",
+  required: ["query", "corpora", "results", "count"],
+  properties: {
+    query: { type: "string" },
+    corpora: {
+      type: "array",
+      description: "Honest per-corpus status — one failing or timed-out corpus never fails the response",
+      items: {
+        type: "object",
+        required: ["id", "status", "count"],
+        properties: {
+          id: { type: "string" },
+          status: { type: "string", enum: ["ok", "error", "timeout", "unconfigured"] },
+          count: { type: "number" },
+          error: { type: "string" },
+        },
+      },
+    },
+    results: { type: "array", items: { "$ref": "#/components/schemas/UnifiedSearchResult" } },
+    count: { type: "number", description: "Number of merged results returned (<= limit)" },
+    note: { type: "string", description: "Honest note for configuration problems (missing/malformed SEARCH_CORPORA)" },
+  },
+};
+
 // #37 AI Search trial
 const askResult = {
   type: "object",
@@ -547,6 +586,22 @@ export function openapiDocument(origin: string): Record<string, unknown> {
       "/v1/concepts/{uuid}": { get: { summary: "Full concept entry (structured view)", parameters: [p("uuid", "path", true), p("register", "query", true)], responses: { ...ok("ConceptEntry"), "404": notFound } } },
       "/v1/concepts/{uuid}/lineage": { get: { summary: "Edition supersession chain (honest empty when unmodeled)", parameters: [p("uuid", "path", true), p("register", "query")], responses: ok("Lineage") } },
       "/v1/concepts/{uuid}/relations": { get: { summary: "Typed relations, incoming + outgoing", parameters: [p("uuid", "path", true), p("register", "query"), p("direction", "query", false, "either | outgoing | incoming")], responses: ok("Relations") } },
+      "/v1/search/all": {
+        get: {
+          summary: "Federated search across configured corpora (SEARCH_CORPORA)",
+          description: "Queries every selected corpus search endpoint in parallel with a bounded timeout, normalizes hits to UnifiedSearchResult, merges/dedupes/ranks deterministically, and reports per-corpus status honestly — a failing corpus never fails the response. With no corpora configured, returns empty results with a note.",
+          tags: ["search"],
+          parameters: [
+            p("q", "query", true),
+            p("corpora", "query", false, "comma-separated corpus ids to search (default: all configured)"),
+            p("limit", "query", false, "max merged results (1-100, default 20)"),
+          ],
+          responses: {
+            "200": { description: "FederatedSearchResponse", content: { "application/json": { schema: { "$ref": "#/components/schemas/FederatedSearchResponse" } } } },
+            "400": problemResponse("Problem Details (query_required): q is required"),
+          },
+        },
+      },
       "/v1/search": { get: { summary: "Term search (keyword; semantic when semantic=true, over designations and definitions)", parameters: [p("q", "query", true), p("semantic", "query", false, "true = vector search; cross-lingual when lang omitted"), p("lang", "query"), p("register", "query"), p("limit", "query")], responses: { ...ok("SearchHits"), "400": { description: "Problem Details (q required)" } } } },
       "/v1/suggest": { get: { summary: "Designation autocomplete", parameters: [p("q", "query", true)], responses: ok("Suggestions") } },
       "/v1/ask": { get: { summary: "Ask the register (AI Search trial, #37; flag-gated)", description: "Natural-language question answered from the AI Search instance bound to this deployment. Honest degradation: 409 ask_disabled when the trial flag is off, 503 ask_unconfigured when no instance is bound. mode=search returns scored chunks; mode=answer generates a cited answer.", parameters: [p("q", "query", true), p("mode", "query", false, "search (default) | answer"), p("limit", "query"), p("graph", "query", false, "on (default) | off — one-hop concept-graph expansion (typed relations, lineage, hyperedges)")], responses: { ...ok("AskResult"), "400": { description: "Problem Details (q required)" }, "409": { description: "Trial disabled on this deployment" }, "502": { description: "AI Search query failed" }, "503": { description: "No AI Search instance bound" } } } },
@@ -607,6 +662,8 @@ export function openapiDocument(origin: string): Record<string, unknown> {
         ConceptSummary: conceptSummary,
         ConceptEntry: conceptEntry,
         SearchHits: searchHits,
+        UnifiedSearchResult: unifiedSearchResult,
+        FederatedSearchResponse: federatedSearchResponse,
         AskResult: askResult,
         WorkflowSpec: workflowSpec,
         WorkflowEnvelope: workflowEnvelope,
