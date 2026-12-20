@@ -27,6 +27,7 @@ import { cloudflareIssuesWebhook } from "./webhooks.js";
 import { changelogEndpoint } from "./changelog.js";
 import { protectedResourceMetadataEndpoint } from "./oauth-protected-resource.js";
 import { adminProductEvent } from "./product-webhooks.js";
+import { conceptRelations } from "./concept-relations.js";
 
 /** GET /profile — the GLOSS SKOS profile (W3C Profiles Vocabulary), served
  *  from the site's public tree as Turtle. The file is the one published in
@@ -124,9 +125,7 @@ async function concept(req: Request, env: Env, url: URL): Promise<Response> {
   const designations = await env.DB.prepare(
     "SELECT lang, designation FROM designations WHERE register = ? AND uuid = ? ORDER BY lang",
   ).bind(register, uuid).all();
-  const relations = await env.DB.prepare(
-    "SELECT subject, predicate, object FROM relations WHERE register = ? AND (subject = ? OR object = ?)",
-  ).bind(register, uuid, uuid).all();
+  const relations = await conceptRelations(env, register, uuid);
   const sources = await env.DB.prepare(
     "SELECT urn, clause, kind FROM concept_sources WHERE register = ? AND uuid = ?",
   ).bind(register, uuid).all();
@@ -149,7 +148,7 @@ async function concept(req: Request, env: Env, url: URL): Promise<Response> {
     designations: Object.fromEntries(
       (designations.results as { lang: string; designation: string }[]).map((d) => [d.lang, d.designation]),
     ),
-    relations: relations.results,
+    relations,
     sources: sources.results,
     lineage: { entries: lineage.results, coverage_note: "edition supersession is recorded only where the dataset models it" },
     artifacts: reg?.uri_base
@@ -163,11 +162,9 @@ async function relationsFor(req: Request, env: Env, url: URL): Promise<Response>
   const register = url.searchParams.get("register");
   if (!register) return problem(400, "register_required", "The register query parameter is required");
   const direction = url.searchParams.get("direction") ?? "either";
-  const cond = direction === "outgoing" ? "subject = ?" : direction === "incoming" ? "object = ?" : "(subject = ? OR object = ?)";
-  const rows = await env.DB.prepare(
-    `SELECT subject, predicate, object FROM relations WHERE register = ? AND ${cond}`,
-  ).bind(register, ...(direction === "either" ? [uuid, uuid] : [uuid])).all();
-  return json({ register, uuid, direction, relations: rows.results });
+  const allowed = direction === "outgoing" || direction === "incoming" ? direction : "either";
+  const relations = await conceptRelations(env, register, uuid, allowed);
+  return json({ register, uuid, direction, relations });
 }
 
 async function lineageFor(req: Request, env: Env, url: URL): Promise<Response> {

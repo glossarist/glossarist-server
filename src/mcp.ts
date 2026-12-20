@@ -4,6 +4,7 @@ import { createMcpHandler, MCP_TOOL_SCHEMAS, type Backend } from "glossarist-mcp
 import { embedQuery } from "./semantic.js";
 import { normalizeDesignation } from "./normalize-designation.js";
 import { askEndpoint } from "./ask.js";
+import { conceptRelations } from "./concept-relations.js";
 import type { Env } from "./types.js";
 
 class D1Backend implements Backend {
@@ -82,9 +83,7 @@ class D1Backend implements Backend {
     const designations = await this.env.DB.prepare(
       "SELECT lang, designation FROM designations WHERE register = ? AND uuid = ?",
     ).bind(register, uuid).all();
-    const relations = await this.env.DB.prepare(
-      "SELECT subject, predicate, object FROM relations WHERE register = ? AND (subject = ? OR object = ?)",
-    ).bind(register, uuid, uuid).all();
+    const relations = await conceptRelations(this.env, register, uuid);
     const sources = await this.env.DB.prepare(
       "SELECT urn, clause, kind FROM concept_sources WHERE register = ? AND uuid = ?",
     ).bind(register, uuid).all();
@@ -95,7 +94,7 @@ class D1Backend implements Backend {
       identifier: (row.identifier as string) ?? null,
       status: (row.status as string) ?? "valid",
       designations: Object.fromEntries((designations.results as { lang: string; designation: string }[]).map((d) => [d.lang, d.designation])),
-      relations: relations.results as { subject: string; predicate: string; object: string }[],
+      relations,
       sources: sources.results as { urn: string; clause: string | null; kind: string | null }[],
       artifacts: reg?.uri_base ? {
         jsonld: `${reg.uri_base}/data/${register}/concepts/${uuid}.jsonld`,
