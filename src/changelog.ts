@@ -15,6 +15,14 @@ export function changelogDocument(): Record<string, unknown> {
     policy: API_STABILITY_POLICY,
     releases: [
       {
+        version: "1.3.3",
+        date: "2026-12-20",
+        changes: [
+          { kind: "fixed", note: "Relation lookups match stored concept IRIs (…/dataset/<register>/concept/<uuid>) as well as legacy bare uuids — /v1/concepts/{uuid}, /v1/concepts/{uuid}/relations and the MCP get_concept tool return the modeled relations again." },
+          { kind: "added", note: "GET /v1/ask answer mode follows one hop of the concept graph (typed relations, edition lineage, hyperedge members); graph-expanded citations carry score: null and via: {register, uuid, predicate, direction}. ?graph=off is the A/B control (flat RAG)." },
+        ],
+      },
+      {
         version: "1.3.2",
         date: "2026-12-19",
         changes: [
