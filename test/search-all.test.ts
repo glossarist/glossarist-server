@@ -29,6 +29,12 @@ function stubFetch(handler: (url: string, init?: RequestInit) => Response | Prom
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
+function isUrl(url: string, host: string, pathname?: string): boolean {
+  const parsed = new URL(url);
+  return parsed.protocol === "https:" && parsed.hostname === host &&
+    (pathname === undefined || parsed.pathname === pathname);
+}
+
 const DESCRIPTORS = [
   { id: "vocab", name: "Vocab", url: "https://vocab.example.org" },
   { id: "publications", name: "Publications", url: "https://pubs.example.org", searchPath: "/api/search" },
@@ -41,7 +47,7 @@ afterEach(() => {
 describe("searchAll — merge, rank, dedupe", () => {
   it("normalizes vocab and generic hits, dedupes by corpus+id, and ranks scored results first", async () => {
     const calls = stubFetch((url) => {
-      if (url.startsWith("https://vocab.example.org/v1/search")) {
+      if (isUrl(url, "vocab.example.org", "/v1/search")) {
         return jsonResponse({
           query: "quantity",
           hits: [
@@ -51,7 +57,7 @@ describe("searchAll — merge, rank, dedupe", () => {
           ],
         });
       }
-      if (url.startsWith("https://pubs.example.org/api/search")) {
+      if (isUrl(url, "pubs.example.org", "/api/search")) {
         return jsonResponse({
           results: [
             { id: "pub-1", title: "OIML D 1", url: "https://pubs.example.org/pub-1", snippet: "Guidance", citation: "OIML D 1:2020 §4", score: 0.8 },
@@ -99,7 +105,7 @@ describe("searchAll — merge, rank, dedupe", () => {
 
   it("interleaves unscored corpora round-robin, independent of completion order", async () => {
     stubFetch(async (url) => {
-      if (url.startsWith("https://vocab.example.org")) {
+      if (isUrl(url, "vocab.example.org")) {
         await new Promise((resolve) => setTimeout(resolve, 15));
         return jsonResponse({
           hits: [
@@ -121,7 +127,7 @@ describe("searchAll — merge, rank, dedupe", () => {
   });
 
   it("dedupes within a corpus but keeps the same id across different corpora", async () => {
-    stubFetch((url) => url.startsWith("https://vocab.example.org")
+    stubFetch((url) => isUrl(url, "vocab.example.org")
       ? jsonResponse({ results: [{ id: "shared", title: "from vocab" }, { id: "shared", title: "duplicate vocab" }] })
       : jsonResponse({ results: [{ id: "shared", title: "from pubs" }] }));
 
@@ -149,7 +155,7 @@ describe("searchAll — merge, rank, dedupe", () => {
 describe("searchAll — honest per-corpus failures", () => {
   it("reports an HTTP failure for one corpus while another returns results", async () => {
     stubFetch((url) => {
-      if (url.startsWith("https://vocab.example.org")) return new Response("boom", { status: 503 });
+      if (isUrl(url, "vocab.example.org")) return new Response("boom", { status: 503 });
       return jsonResponse({ results: [{ id: "p1", title: "ok" }] });
     });
 
@@ -164,7 +170,7 @@ describe("searchAll — honest per-corpus failures", () => {
 
   it("reports a timeout for one corpus while another returns results", async () => {
     stubFetch((url, init) => {
-      if (url.startsWith("https://vocab.example.org")) {
+      if (isUrl(url, "vocab.example.org")) {
         return new Promise<Response>((_resolve, reject) => {
           init?.signal?.addEventListener("abort", () => reject(init.signal!.reason), { once: true });
         });
@@ -201,7 +207,7 @@ describe("searchAll — honest per-corpus failures", () => {
 
   it("reports invalid JSON and unrecognized response shapes as per-corpus errors", async () => {
     stubFetch((url) => {
-      if (url.startsWith("https://vocab.example.org")) return new Response("not json", { status: 200 });
+      if (isUrl(url, "vocab.example.org")) return new Response("not json", { status: 200 });
       return jsonResponse({ something: "else" });
     });
     const out = await searchAll({}, { q: "x", descriptors: DESCRIPTORS });
@@ -238,7 +244,7 @@ describe("searchAll — configuration and filtering", () => {
 
   it("reads SEARCH_CORPORA from env, filters by corpus id, and flags unknown ids", async () => {
     const calls = stubFetch((url) => {
-      if (url.startsWith("https://pubs.example.org/api/search")) {
+      if (isUrl(url, "pubs.example.org", "/api/search")) {
         return jsonResponse({ results: [{ id: "p1", title: "ok" }] });
       }
       throw new Error(`unexpected ${url}`);
@@ -270,7 +276,7 @@ describe("searchAll — configuration and filtering", () => {
 describe("GET /v1/search/all route", () => {
   it("serves the federated JSON response through dispatch", async () => {
     const calls = stubFetch((url) => {
-      if (url.startsWith("https://vocab.example.org")) {
+      if (isUrl(url, "vocab.example.org")) {
         return jsonResponse({
           hits: [{ register: "vim-2012", uuid: "1.1", identifier: "1.1", designation: "quantity" }],
         });
@@ -377,7 +383,7 @@ describe("MCP search_all tool", () => {
 
   it("runs the federated search and returns the typed response", async () => {
     stubFetch((url) => {
-      if (url.startsWith("https://vocab.example.org")) {
+      if (isUrl(url, "vocab.example.org")) {
         return jsonResponse({ hits: [{ register: "vim-2012", uuid: "1.1", identifier: "1.1", designation: "quantity" }] });
       }
       return jsonResponse({ results: [{ id: "p1", title: "pub" }] });
