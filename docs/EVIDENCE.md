@@ -371,3 +371,8 @@ Unit and quantity classes render through the registry, verified locally (product
 ## GraphRAG: one-hop concept-graph expansion for /v1/ask (2026-12-20, worker `a3addeb8`; staging `f1ad8256`, #216)
 - **Change**: `src/ask-graph.ts` follows typed relations (IRI-matched), edition lineage and hyperedge members (`gl:hasPartitive` / `gl:hasMember` in the hit's concept doc) — 3 neighbours per hit, 6 total; answer mode appends expanded entries to the prompt and `citations` (`score: null`, `via {register,uuid,predicate,direction}`). `?graph=off` is the A/B control. OpenAPI `/v1/ask` `graph` parameter; `docs/contracts.md` GraphRAG section; changelog + OpenAPI 1.3.3.
 - **Verification**: `tsc --noEmit` clean; `test/ask-graph.test.ts` + `test/ask-endpoint.test.ts` 13 tests (relation/lineage/partitive context + citations, graph=off A/B, search flat, hasMember shape).
+
+## Inbound edition lineage across registers (2026-12-20, worker `c89b0ceb`; staging `af2a0a7a`)
+- **Defect**: lineage rows live on the newer edition's register with `to_uuid = "<older-register>:<id>"`; lookups matched only `register = ?`, so the older edition never saw its incoming supersession edge (verified live: `vim-2012/4.7 → vim-2007:4.7` was invisible from `vim-2007/4.7`).
+- **Change**: `src/concept-lineage.ts` returns own-register edges plus any register's edge with `to_uuid = "<register>:<uuid>"`; REST concept/lineage routes, MCP `get_lineage` and GraphRAG's lineage expansion use it (incoming neighbours keep the row's register).
+- **Verification**: `tsc --noEmit` clean; `test/concept-lineage.test.ts` 2 tests + ask-graph/ask-endpoint/concept-relations 19 passed; live `vim-2007/4.7` lineage returns 2 edges (to vim-1993:5.4 and from vim-2012:4.7).

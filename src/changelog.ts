@@ -15,6 +15,13 @@ export function changelogDocument(): Record<string, unknown> {
     policy: API_STABILITY_POLICY,
     releases: [
       {
+        version: "1.3.4",
+        date: "2026-12-20",
+        changes: [
+          { kind: "fixed", note: "Edition-lineage lookups include incoming edges recorded by newer editions (to_uuid = \"<register>:<uuid>\") — older editions' /v1/concepts/{uuid}/lineage, concept lineage and the MCP get_lineage tool show their successors again." },
+        ],
+      },
+      {
         version: "1.3.3",
         date: "2026-12-20",
         changes: [
