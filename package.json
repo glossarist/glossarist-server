@@ -13,6 +13,7 @@
     "ingest": "node scripts/ingest.mjs",
     "verify": "node scripts/verify-deployment.mjs",
     "golden": "node scripts/golden.mjs",
+    "benchmark": "node scripts/benchmark.mjs",
     "smoke": "node scripts/smoke.mjs",
     "embed": "node scripts/embed-walk.mjs",
     "teardown": "node scripts/teardown-deployment.mjs",
