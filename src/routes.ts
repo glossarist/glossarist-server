@@ -28,6 +28,7 @@ import { changelogEndpoint } from "./changelog.js";
 import { protectedResourceMetadataEndpoint } from "./oauth-protected-resource.js";
 import { adminProductEvent } from "./product-webhooks.js";
 import { conceptRelations } from "./concept-relations.js";
+import { conceptLineage } from "./concept-lineage.js";
 
 /** GET /profile — the GLOSS SKOS profile (W3C Profiles Vocabulary), served
  *  from the site's public tree as Turtle. The file is the one published in
@@ -129,9 +130,7 @@ async function concept(req: Request, env: Env, url: URL): Promise<Response> {
   const sources = await env.DB.prepare(
     "SELECT urn, clause, kind FROM concept_sources WHERE register = ? AND uuid = ?",
   ).bind(register, uuid).all();
-  const lineage = await env.DB.prepare(
-    "SELECT from_uuid, to_uuid, kind FROM lineage WHERE register = ? AND (from_uuid = ? OR to_uuid = ?)",
-  ).bind(register, uuid, uuid).all();
+  const lineage = (await conceptLineage(env, register, uuid)).map(({ from_uuid, to_uuid, kind }) => ({ from_uuid, to_uuid, kind }));
 
   const reg = await env.DB.prepare("SELECT uri_base, domain FROM registers WHERE id = ?").bind(register).first();
   const format = pickFormat(req.headers.get("accept"));
@@ -150,7 +149,7 @@ async function concept(req: Request, env: Env, url: URL): Promise<Response> {
     ),
     relations,
     sources: sources.results,
-    lineage: { entries: lineage.results, coverage_note: "edition supersession is recorded only where the dataset models it" },
+    lineage: { entries: lineage, coverage_note: "edition supersession is recorded only where the dataset models it" },
     artifacts: reg?.uri_base
       ? { jsonld: `${reg.uri_base}/data/${register}/concepts/${uuid}.jsonld`, ttl: `${reg.uri_base}/data/${register}/concepts/${uuid}.ttl`, tbx: `${reg.uri_base}/data/${register}/concepts/${uuid}.tbx` }
       : undefined,
@@ -170,15 +169,13 @@ async function relationsFor(req: Request, env: Env, url: URL): Promise<Response>
 async function lineageFor(req: Request, env: Env, url: URL): Promise<Response> {
   const uuid = url.pathname.split("/")[3];
   const register = url.searchParams.get("register") ?? "";
-  const rows = await env.DB.prepare(
-    "SELECT from_uuid, to_uuid, kind, note FROM lineage WHERE register = ? AND (from_uuid = ? OR to_uuid = ?)",
-  ).bind(register, uuid, uuid).all();
+  const lineage = await conceptLineage(env, register, uuid);
   const meta = await env.DB.prepare("SELECT value FROM meta WHERE key = 'lineage_coverage'").first() as { value: string } | null;
-  const empty = (rows.results as unknown[]).length === 0;
+  const empty = lineage.length === 0;
   const note = empty
     ? "empty lineage is reported honestly: edition supersession appears here only where the dataset models it"
     : "lineage edges are read from the datasets' own modeled supersedes/equivalent edges; to_uuid is \"<register>:<concept id>\" naming the concept in the other edition";
-  return json({ register, uuid, lineage: rows.results, lineage_coverage: meta?.value ?? "0", note });
+  return json({ register, uuid, lineage, lineage_coverage: meta?.value ?? "0", note });
 }
 
 async function search(req: Request, env: Env, url: URL): Promise<Response> {
