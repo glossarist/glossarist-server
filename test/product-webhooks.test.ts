@@ -7,7 +7,10 @@ import {
   parseProductWebhookSubscriptions,
   processDueWebhookDeliveries,
   signWebhook,
+  verifyWebhookMessageSignature,
   verifyWebhookSignature,
+  webhookContentDigest,
+  webhookMessageSignature,
   webhookSignatureHeader,
   WEBHOOK_BACKOFF_SECONDS,
   type WebhookDeliveryRow,
@@ -83,6 +86,7 @@ function makeEnv(db: MemDb | undefined, extra: Record<string, unknown> = {}): En
 
 function subscriptionEnv(db: MemDb): Env {
   return makeEnv(db, {
+    CANONICAL_ORIGIN: "https://vocab.example.org",
     PRODUCT_WEBHOOKS: JSON.stringify([
       { id: "all", url: SUB_URL, secret: SECRET },
       { id: "proposals", url: SUB_URL, secret: SECRET, events: ["proposal.state-changed"] },
@@ -171,18 +175,75 @@ describe("signed delivery, retries and the 24h window (#215)", () => {
     const headers = calls[0]!.init.headers as Record<string, string>;
     expect(headers["x-glossarist-event"]).toBe("proposal.state-changed");
     expect(headers["x-glossarist-delivery"]).toBe(db.rows[0]!.id);
+    const body = String(calls[0]!.init.body);
     const verified = await verifyWebhookSignature({
       secret: SECRET,
       header: headers["x-glossarist-signature"],
-      body: String(calls[0]!.init.body),
+      body,
       nowSeconds: Math.floor(at.getTime() / 1000),
     });
     expect(verified.ok).toBe(true);
+    expect(headers["ce-specversion"]).toBe("1.0");
+    expect(headers["ce-id"]).toBe(db.rows[0]!.id);
+    expect(headers["ce-source"]).toBe("https://vocab.example.org");
+    expect(headers["ce-type"]).toBe("proposal.state-changed");
+    expect(headers["ce-time"]).toBe("2026-12-19T00:00:00.000Z");
+    expect(headers["content-digest"]).toBe(await webhookContentDigest(body));
+    expect(await verifyWebhookMessageSignature({
+      secret: SECRET,
+      signatureInput: headers["signature-input"],
+      signature: headers["signature"],
+      method: "POST",
+      targetUri: calls[0]!.url,
+      headers,
+      body,
+      nowSeconds: Math.floor(at.getTime() / 1000),
+    })).toEqual({ ok: true });
     expect(db.rows.every((r) => r.delivered_at === at.toISOString() && r.attempts === 1)).toBe(true);
 
     const again = await processDueWebhookDeliveries(env, new Date("2026-12-19T01:00:00.000Z"), fetchImpl);
     expect(again.attempted).toBe(0);
     expect(calls).toHaveLength(2);
+  });
+
+  it("rejects tampered, stale and wrong-secret RFC 9421 message signatures", async () => {
+    const body = JSON.stringify({ proposalId: "p1" });
+    const created = Math.floor(new Date("2026-12-19T00:00:01.000Z").getTime() / 1000);
+    const headers: Record<string, string> = {
+      "content-digest": await webhookContentDigest(body),
+      "ce-id": "delivery-1",
+      "ce-type": "proposal.state-changed",
+    };
+    const signature = await webhookMessageSignature({
+      secret: SECRET,
+      keyId: "all",
+      method: "POST",
+      targetUri: SUB_URL,
+      headers,
+      created,
+      expires: created + 300,
+    });
+    headers["signature-input"] = signature["signature-input"];
+    headers["signature"] = signature.signature;
+    const verify = (overrides: Partial<Parameters<typeof verifyWebhookMessageSignature>[0]> = {}) =>
+      verifyWebhookMessageSignature({
+        secret: SECRET,
+        signatureInput: headers["signature-input"],
+        signature: headers["signature"],
+        method: "POST",
+        targetUri: SUB_URL,
+        headers,
+        body,
+        nowSeconds: created,
+        ...overrides,
+      });
+
+    expect(await verify()).toEqual({ ok: true });
+    expect(await verify({ secret: "wrong-secret" })).toEqual({ ok: false, reason: "signature mismatch" });
+    expect(await verify({ body: body + " " })).toEqual({ ok: false, reason: "content-digest mismatch" });
+    expect(await verify({ headers: { ...headers, "ce-id": "tampered" } })).toEqual({ ok: false, reason: "signature mismatch" });
+    expect(await verify({ nowSeconds: created + 301 })).toEqual({ ok: false, reason: "timestamp outside tolerance" });
+    expect(await verify({ nowSeconds: created + 301, toleranceSeconds: 600 })).toEqual({ ok: false, reason: "signature expired" });
   });
 
   it("reschedules a failed delivery with exponential backoff", async () => {

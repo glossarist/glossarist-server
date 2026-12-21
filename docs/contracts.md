@@ -206,15 +206,31 @@ delivers due rows. Failed deliveries retry with exponential backoff (60 s,
 Out-of-band events (the ingest's build publication and catalog update) enter
 through the admin-token-gated `POST /admin/events`.
 
-Delivery request headers:
+Delivery request headers (CloudEvents 1.0 binary content mode):
 
-- `X-Glossarist-Event: <event>`
-- `X-Glossarist-Delivery: <delivery id>` — the idempotency key
-- `X-Glossarist-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>`
+- `ce-specversion: 1.0`
+- `ce-id: <delivery id>` — the idempotency key (same value as `X-Glossarist-Delivery`)
+- `ce-source: <deployment CANONICAL_ORIGIN>` (falls back to `urn:glossarist:webhooks`)
+- `ce-type: <event>` — one of the catalog names above
+- `ce-time: <delivery created_at, RFC 3339>`
+- `Content-Digest: sha-256=:<base64 SHA-256 of the raw body>:` (RFC 9530)
+- `Signature-Input: glossarist=("@method" "@target-uri" "content-digest" "ce-id" "ce-type");created=<unix>;expires=<unix + 300>;keyid="<subscription id>";alg="hmac-sha256"`
+- `Signature: glossarist=:<base64 HMAC-SHA256(secret, signature base)>:` (RFC 9421)
 
-Replay protection: the signature covers the timestamp; receivers MUST reject
-timestamps outside ±300 s (`verifyWebhookSignature` in
-`src/product-webhooks.ts`) and deduplicate on `X-Glossarist-Delivery`.
+Legacy headers remain for compatibility: `X-Glossarist-Event`,
+`X-Glossarist-Delivery`, and
+`X-Glossarist-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>`.
+
+Receiver-side verification: check `Content-Digest` against the raw body, then verify
+the RFC 9421 message signature with the subscription secret
+(`verifyWebhookMessageSignature` in `src/product-webhooks.ts`; `@target-uri` is the
+subscribed URL). The legacy header can be checked with `verifyWebhookSignature`.
+Reject timestamps outside ±300 s and expired signatures.
+
+Replay instructions: delivery is at-least-once; retries reuse the same `ce-id` /
+`X-Glossarist-Delivery`, so deduplicate on that id. To recover a missed event, an
+operator re-emits it with `POST /admin/events` (admin token) and the same event name
+and payload; that creates a new delivery id, so consumers treat it as a new event.
 
 ## Ask retrieval: GraphRAG one-hop expansion (#216)
 
