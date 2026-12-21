@@ -66,6 +66,13 @@ describe("emitter↔reader version-key contract", () => {
     expect(sparql).toContain("key = 'build_id'");
   });
 
+  it("ingest uploads the GCR package artifact the exports/gcr route serves", () => {
+    const ingest = readFileSync(new URL("../scripts/ingest.mjs", import.meta.url), "utf8");
+    expect(ingest).toContain("`${reg}.gcr`");
+    const routes = readFileSync(new URL("../src/routes.ts", import.meta.url), "utf8");
+    expect(routes).toContain("gcr: `${register}.gcr`");
+  });
+
   it("the worker reads the build-version key from D1 only — never the eventually-consistent KV hint", () => {
     const src = fileURLToPath(new URL("../src", import.meta.url));
     const walk = (dir: string): string[] =>
