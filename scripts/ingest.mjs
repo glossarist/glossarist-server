@@ -285,7 +285,7 @@ for (const reg of entries) {
   }
 
   // R2 aggregates + manifest + chunks (per-concept files stay on static assets)
-  for (const f of [`${reg}.jsonld`, `${reg}.csv`, `${reg}.ttl`, "manifest.json", "bibliography.json", "index.json", "index-meta.json", "standards.json", "graph-nodes.json", "edges.json"]) {
+  for (const f of [`${reg}.jsonld`, `${reg}.csv`, `${reg}.ttl`, `${reg}.gcr`, "manifest.json", "bibliography.json", "index.json", "index-meta.json", "standards.json", "graph-nodes.json", "edges.json"]) {
     const p = join(dir, f);
     if (existsSync(p)) r2Keys.push([`builds/${BUILD_ID}/${reg}/${f}`, p]);
   }
