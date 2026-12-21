@@ -2,8 +2,8 @@
   "asyncapi": "3.0.0",
   "info": {
     "title": "Glossarist Vocab API — event and streaming surface",
-    "version": "1.2.0",
-    "description": "AsyncAPI description of the streaming and event-driven surfaces of the Glossarist vocabulary service. The REST surface is described separately (OpenAPI at /openapi.json).",
+    "version": "1.3.0",
+    "description": "AsyncAPI description of the streaming and event-driven surfaces of the Glossarist vocabulary service. The REST surface is described separately (OpenAPI at /openapi.json). Webhook deliveries use CloudEvents 1.0 binary content mode (ce-specversion, ce-id, ce-source, ce-type, ce-time) with RFC 9530 Content-Digest and RFC 9421 HTTP Message Signatures (hmac-sha256); see docs/contracts.md for verification and replay.",
     "contact": { "name": "Glossarist", "url": "https://glossarist.org" },
     "license": { "name": "BSD-2-Clause" }
   },
@@ -43,7 +43,7 @@
     },
     "registerBuildPublished": {
       "address": "/hooks/register.build-published",
-      "description": "Webhook: fired by the ingest after a successful serving switch (build ingested and the served indexes + static site flipped to it). Subscribers: federation harvesters (DCAT re-harvest), CI caches, downstream replicas. Delivery: HTTP POST, JSON body, headers X-Glossarist-Event, X-Glossarist-Delivery (idempotency key) and X-Glossarist-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, \"<t>.<raw body>\")>; receivers reject timestamps outside ±300 s; outbox delivery with exponential-backoff retries for 24h.",
+      "description": "Webhook: fired by the ingest after a successful serving switch (build ingested and the served indexes + static site flipped to it). Subscribers: federation harvesters (DCAT re-harvest), CI caches, downstream replicas. Delivery: HTTP POST, JSON body, CloudEvents 1.0 binary-mode headers (ce-specversion, ce-id, ce-source, ce-type, ce-time) plus Content-Digest (RFC 9530) and RFC 9421 Signature-Input/Signature (hmac-sha256); legacy headers X-Glossarist-Event, X-Glossarist-Delivery (idempotency key) and X-Glossarist-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, \"<t>.<raw body>\")> remain. Receivers reject timestamps outside ±300 s; outbox delivery with exponential-backoff retries for 24h.",
       "messages": {
         "buildPublished": {
           "contentType": "application/json",
@@ -54,7 +54,7 @@
     },
     "proposalStateChanged": {
       "address": "/hooks/proposal.state-changed",
-      "description": "Webhook: fired on every ISO 19135 proposal state transition (draft → submitted → under-review → accepted / rejected / withdrawn). Subscribers: proposal authors, control-body watchers, notification fan-out. Same signed delivery contract as register.build-published (X-Glossarist-Signature: t=…,v1=…, X-Glossarist-Delivery, ±300 s replay window, 24h retries).",
+      "description": "Webhook: fired on every ISO 19135 proposal state transition (draft → submitted → under-review → accepted / rejected / withdrawn). Subscribers: proposal authors, control-body watchers, notification fan-out. Same CloudEvents 1.0 + RFC 9421 signed delivery contract as register.build-published (plus legacy X-Glossarist-Signature: t=…,v1=…, X-Glossarist-Delivery, ±300 s replay window, 24h retries).",
       "messages": {
         "proposalStateChange": {
           "contentType": "application/json",
@@ -65,7 +65,7 @@
     },
     "catalogUpdated": {
       "address": "/hooks/catalog.updated",
-      "description": "Webhook: fired when the DCAT catalogue content changes (a new build is published). Subscribers: catalogue harvesters and federation caches. Same signed delivery contract as register.build-published.",
+      "description": "Webhook: fired when the DCAT catalogue content changes (a new build is published). Subscribers: catalogue harvesters and federation caches. Same CloudEvents 1.0 + RFC 9421 signed delivery contract as register.build-published.",
       "messages": {
         "catalogUpdated": {
           "contentType": "application/json",

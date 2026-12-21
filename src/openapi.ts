@@ -366,8 +366,8 @@ export function openapiDocument(origin: string): Record<string, unknown> {
     openapi: "3.1.0",
     info: {
       title: "Glossarist Vocab API",
-      version: "1.3.4",
-      description: "Machine access to glossarist terminology registers. JSON-LD-first: every JSON response is also available as Turtle, TBX or CSV where meaningful (content negotiation; Accept header). RDF/TBX forms of concepts are 303 pointers to the published lossless artifacts. Errors are RFC 9457 Problem Details. Also here: /sparql (SPARQL 1.1 subset, read-only), /mcp (Model Context Protocol), /dcat, /prov, /ontologies, /conformance, /asyncapi.json (streaming + webhook surface). Editorial surface: per-register workflow specifications (GET/PUT /v1/registers/{id}/workflow), proposals wrapping one atomic concept change with an append-only event log and PR-bridge publication (/v1/proposals), and the stale-review sweep (POST /v1/sweep) — the write gates accept the ADMIN_TOKEN bearer or an OIDC bearer token (issuer in the OIDC_ISSUER var) whose subject the register's workflow spec declares for the required role (x-glossarist.identities.<role>); with OIDC_ISSUER unset they are admin-token-only. Generic items: GET /v1/item-classes is the public registry contract; GET /v1/items is the data plane, flag-gated per class.",
+      version: "1.3.5",
+      description: "Machine access to glossarist terminology registers. JSON-LD-first: every JSON response is also available as Turtle, TBX or CSV where meaningful (content negotiation; Accept header). RDF/TBX forms of concepts are 303 pointers to the published lossless artifacts. Errors are RFC 9457 Problem Details. Also here: /sparql (SPARQL 1.1 subset, read-only), /mcp (Model Context Protocol), /dcat, /prov, /ontologies, /conformance, /asyncapi.json (streaming + webhook surface). Editorial surface: per-register workflow specifications (GET/PUT /v1/registers/{id}/workflow), proposals wrapping one atomic concept change with an append-only event log and PR-bridge publication (/v1/proposals), and the stale-review sweep (POST /v1/sweep) — the write gates accept the ADMIN_TOKEN bearer or an OIDC bearer token (issuer in the OIDC_ISSUER var) whose subject the register's workflow spec declares for the required role (x-glossarist.identities.<role>); with OIDC_ISSUER unset they are admin-token-only. Generic items: GET /v1/item-classes is the public registry contract; GET /v1/items is the data plane, flag-gated per class. Product webhook deliveries are CloudEvents 1.0 binary-mode messages with RFC 9421 HTTP Message Signatures and RFC 9530 Content-Digest.",
       contact: { name: "Glossarist", url: "https://glossarist.org" },
       license: { name: "BSD-2-Clause", identifier: "BSD-2-Clause" },
     },
@@ -567,7 +567,7 @@ export function openapiDocument(origin: string): Record<string, unknown> {
       "/admin/events": {
         post: {
           summary: "Enqueue a product webhook event (out-of-band: the ingest's build publication)",
-          description: "Admin-token gated. Records one webhook_deliveries row per matching PRODUCT_WEBHOOKS subscriber; the scheduled handler delivers signed events with exponential-backoff retries for up to 24h.",
+          description: "Admin-token gated. Records one webhook_deliveries row per matching PRODUCT_WEBHOOKS subscriber; the scheduled handler delivers CloudEvents 1.0 binary-mode events signed with RFC 9421 HTTP Message Signatures (Content-Digest RFC 9530) with exponential-backoff retries for up to 24h.",
           security: [{ adminToken: [] }],
           tags: ["system"],
           responses: {

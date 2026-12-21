@@ -15,6 +15,14 @@ export function changelogDocument(): Record<string, unknown> {
     policy: API_STABILITY_POLICY,
     releases: [
       {
+        version: "1.3.5",
+        date: "2026-12-21",
+        changes: [
+          { kind: "added", note: "Product webhook deliveries carry CloudEvents 1.0 binary-mode headers (ce-specversion, ce-id, ce-source, ce-type, ce-time) and RFC 9421 HTTP Message Signatures (hmac-sha256 over @method, @target-uri, content-digest, ce-id, ce-type) with RFC 9530 Content-Digest; legacy X-Glossarist-* headers remain." },
+          { kind: "added", note: "docs/contracts.md publishes the webhook event catalog, receiver verification helper (verifyWebhookMessageSignature) and replay instructions." },
+        ],
+      },
+      {
         version: "1.3.4",
         date: "2026-12-20",
         changes: [
