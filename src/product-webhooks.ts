@@ -161,6 +161,12 @@ export async function webhookContentDigest(body: string): Promise<string> {
   return `sha-256=:${toBase64(new Uint8Array(digest))}:`;
 }
 
+function withoutTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") end--;
+  return value.slice(0, end);
+}
+
 function headerFieldValue(headers: Record<string, string>, name: string): string | null {
   for (const [key, value] of Object.entries(headers)) {
     if (key.toLowerCase() === name.toLowerCase()) return value.trim();
@@ -374,7 +380,7 @@ export async function processDueWebhookDeliveries(
       "x-glossarist-signature": webhookSignatureHeader(timestamp, signature),
       "ce-specversion": "1.0",
       "ce-id": row.id,
-      "ce-source": env.CANONICAL_ORIGIN?.replace(/\/+$/, "") || "urn:glossarist:webhooks",
+      "ce-source": env.CANONICAL_ORIGIN ? withoutTrailingSlashes(env.CANONICAL_ORIGIN) : "urn:glossarist:webhooks",
       "ce-type": row.event,
       "ce-time": row.created_at,
     };
