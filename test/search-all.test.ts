@@ -435,3 +435,25 @@ describe("corpus envelope shapes", () => {
     expect(out.results.find((r) => r.corpus === "certificates")?.citation).toContain("R049/2006");
   });
 });
+
+describe("self vocabulary corpus", () => {
+  it("queries the local D1 when the descriptor origin is the canonical origin", async () => {
+    const calls = stubFetch(() => { throw new Error("network must not be used for the self corpus"); });
+    const db = {
+      prepare: () => ({
+        bind: () => ({
+          all: async () => ({ results: [{ register: "vim-2012", uuid: "1.1", lang: "eng", designation: "quantity", normative_status: "preferred" }] }),
+        }),
+      }),
+    };
+    const env = {
+      SEARCH_CORPORA: JSON.stringify([{ id: "vocab", name: "Vocab", url: "https://vocab.example.org" }]),
+      CANONICAL_ORIGIN: "https://vocab.example.org",
+      DB: db,
+    } as unknown as Pick<Env, "SEARCH_CORPORA"> & Partial<Pick<Env, "DB" | "CANONICAL_ORIGIN">>;
+    const out = await searchAll(env, { q: "quantity" });
+    expect(calls.length).toBe(0);
+    expect(out.corpora).toEqual([{ id: "vocab", status: "ok", count: 1 }]);
+    expect(out.results[0]).toMatchObject({ corpus: "vocab", id: "vim-2012:1.1", title: "quantity" });
+  });
+});
