@@ -10,6 +10,7 @@
 import type { Env } from "./types.js";
 import { json, problem } from "./http.js";
 import { egressFetch } from "./egress.js";
+import { normalizeDesignation } from "./normalize-designation.js";
 
 export interface SearchCorpusDescriptor {
   id: string;
@@ -311,13 +312,57 @@ type WorkOutcome =
   | { kind: "http"; status: number }
   | { kind: "body"; text: string };
 
+type SearchAllEnv = Pick<Env, "SEARCH_CORPORA"> &
+  Partial<Pick<Env, "DB" | "CANONICAL_ORIGIN">>;
+
+async function runSelfVocabularyCorpus(
+  env: SearchAllEnv,
+  id: string,
+  q: string,
+  limit: number,
+): Promise<CorpusRun | null> {
+  if (!env.DB || !env.CANONICAL_ORIGIN) return null;
+  const stripped = q.replace(/[%_]/g, "");
+  const like = `%${stripped}%`;
+  const normLike = `%${normalizeDesignation(stripped)}%`;
+  try {
+    const rows = await env.DB.prepare(
+      `SELECT register, uuid, lang, designation, normative_status FROM designations
+       WHERE (designation LIKE ? OR designation_norm LIKE ?)
+       ORDER BY designation LIMIT ?`,
+    ).bind(like, normLike, limit).all();
+    const normalized: UnifiedSearchResult[] = [];
+    for (const raw of rows.results) {
+      const item = normalizeResult(id, raw);
+      if (item) normalized.push(item);
+    }
+    const deduped = rankAndDedupe(normalized);
+    return { entry: { id, status: "ok", count: deduped.length }, results: deduped };
+  } catch (e) {
+    return failedCorpus(id, "error", e instanceof Error ? e.message : String(e));
+  }
+}
+
 async function runCorpus(
   descriptor: SearchCorpusDescriptor,
   q: string,
   limit: number,
   timeoutMs: number,
+  env?: SearchAllEnv,
 ): Promise<CorpusRun> {
   const id = descriptor.id;
+  if (env && (descriptor.searchPath ?? DEFAULT_SEARCH_PATH) === DEFAULT_SEARCH_PATH) {
+    try {
+      const descriptorOrigin = new URL(descriptor.url).origin;
+      const canonicalOrigin = env.CANONICAL_ORIGIN ? new URL(env.CANONICAL_ORIGIN).origin : null;
+      if (canonicalOrigin === descriptorOrigin) {
+        const selfRun = await runSelfVocabularyCorpus(env, id, q, limit);
+        if (selfRun) return selfRun;
+      }
+    } catch {
+      // Fall through to the network path for malformed descriptor URLs.
+    }
+  }
   const endpoint = buildEndpoint(descriptor, q, limit);
   if (!endpoint) return failedCorpus(id, "error", "invalid corpus url (an https url on one origin is required)");
   const allowed = new Set([new URL(descriptor.url).origin]);
@@ -365,7 +410,7 @@ async function runCorpus(
 }
 
 export async function searchAll(
-  env: Pick<Env, "SEARCH_CORPORA">,
+  env: SearchAllEnv,
   opts: SearchAllOptions,
 ): Promise<SearchAllResult> {
   const q = typeof opts?.q === "string" ? opts.q.trim() : "";
@@ -397,7 +442,7 @@ export async function searchAll(
     selected = descriptors;
   }
 
-  const runs = await Promise.all(selected.map((d) => runCorpus(d, q, limit, timeoutMs)));
+  const runs = await Promise.all(selected.map((d) => runCorpus(d, q, limit, timeoutMs, env)));
   const corpora: CorpusStatusEntry[] = [
     ...runs.map((r) => r.entry),
     ...unknown.map((id): CorpusStatusEntry => ({
