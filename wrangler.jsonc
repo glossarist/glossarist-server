@@ -7,7 +7,8 @@
   "vars": {
     "SITE_MOUNTS": "vocab,cie",
     "BROWSER_MOUNT": "vocab",
-    "CANONICAL_ORIGIN": "https://vocab.oimlsmart.org"
+    "CANONICAL_ORIGIN": "https://vocab.oimlsmart.org",
+    "SEARCH_CORPORA": "[{\"id\": \"vocab\", \"name\": \"OIML Vocabulary\", \"url\": \"https://vocab.oimlsmart.org\", \"searchPath\": \"/v1/search\"}, {\"id\": \"publications\", \"name\": \"OIML Publications\", \"url\": \"https://publications.oimlsmart.org\", \"searchPath\": \"/v1/publications\"}, {\"id\": \"certificates\", \"name\": \"OIML-CS Certificates\", \"url\": \"https://certificates.oimlsmart.org\", \"searchPath\": \"/v1/certificates\"}, {\"id\": \"resolutions\", \"name\": \"OIML Resolutions\", \"url\": \"https://resolutions.oimlsmart.org\", \"searchPath\": \"/v1/resolutions\"}, {\"id\": \"g18\", \"name\": \"OIML G 18 Term-Usage Registry\", \"url\": \"https://g18.oimlsmart.org\", \"searchPath\": \"/v1/terms\"}]"
   },
   "observability": { "enabled": true, "head_sampling_rate": 1, "traces": { "enabled": true, "head_sampling_rate": 1 } },
   "routes": [{ "pattern": "vocab.oimlsmart.org", "custom_domain": true }],

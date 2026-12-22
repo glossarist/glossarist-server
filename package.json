@@ -18,7 +18,8 @@
     "embed": "node scripts/embed-walk.mjs",
     "teardown": "node scripts/teardown-deployment.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "verify:search": "node scripts/search-all-smoke.mjs"
   },
   "devDependencies": {
     "@apidevtools/swagger-parser": "^13.1.0",
