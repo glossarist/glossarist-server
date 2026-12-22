@@ -168,7 +168,7 @@ function citationOf(row: Record<string, unknown>): string | undefined {
     const c = text(raw.text) ?? text(raw.label) ?? text(raw.title) ?? text(raw.urn) ?? text(raw.id);
     if (c) return c;
   }
-  const direct = text(row.urn) ?? text(row.ref) ?? text(row.reference);
+  const direct = text(row.urn) ?? text(row.ref) ?? text(row.reference) ?? text(row.num);
   if (direct) return direct;
   const register = text(row.register);
   const identifier = text(row.identifier);
@@ -182,7 +182,8 @@ function normalizeResult(corpus: string, raw: unknown): UnifiedSearchResult | nu
   if (!record(raw)) return null;
   const register = text(raw.register);
   const uuid = text(raw.uuid);
-  const id = text(raw.id)
+  const rawId = typeof raw.id === "number" && Number.isFinite(raw.id) ? String(raw.id) : text(raw.id);
+  const id = rawId
     ?? text(raw.concept_id)
     ?? text(raw.slug)
     ?? text(raw.urn)
@@ -190,18 +191,22 @@ function normalizeResult(corpus: string, raw: unknown): UnifiedSearchResult | nu
     ?? (register && uuid ? `${register}:${uuid}` : uuid ?? text(raw.identifier));
   if (!id) return null;
   const title = text(raw.title)
+    ?? text(raw.title_eng)
+    ?? text(raw.title_fra)
     ?? text(raw.designation)
     ?? text(raw.label)
     ?? text(raw.name)
     ?? text(raw.term)
     ?? text(raw.identifier)
     ?? id;
-  const url = text(raw.url) ?? text(raw.href) ?? text(raw.link) ?? text(raw.permalink);
+  const url = text(raw.url) ?? text(raw.browser_url) ?? text(raw.href) ?? text(raw.link) ?? text(raw.permalink);
   const snippet = text(raw.snippet)
     ?? text(raw.excerpt)
     ?? text(raw.definition)
     ?? text(raw.summary)
-    ?? text(raw.description);
+    ?? text(raw.description)
+    ?? text(raw.scope)
+    ?? text(raw.subject_eng);
   const citation = citationOf(raw);
   const score = numberish(raw.score);
   const result: UnifiedSearchResult = { corpus, id, title };
@@ -216,7 +221,10 @@ function normalizeResult(corpus: string, raw: unknown): UnifiedSearchResult | nu
 function extractItems(body: unknown): unknown[] | null {
   if (Array.isArray(body)) return body;
   if (!record(body)) return null;
-  for (const key of ["results", "hits", "items", "data", "documents"]) {
+  for (const key of [
+    "results", "hits", "items", "data", "documents",
+    "publications", "certificates", "terms", "resolutions", "meetings",
+  ]) {
     const value = body[key];
     if (Array.isArray(value)) return value;
   }

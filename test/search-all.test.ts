@@ -402,3 +402,36 @@ describe("MCP search_all tool", () => {
     expect(out.corpora).toEqual([{ id: "vocab", status: "ok", count: 1 }]);
   });
 });
+
+describe("corpus envelope shapes", () => {
+  it("extracts publications, certificates, terms and resolutions envelopes and aliases fields", async () => {
+    const descriptors = [
+      { id: "publications", name: "Publications", url: "https://pubs.example.org", searchPath: "/v1/publications" },
+      { id: "certificates", name: "Certificates", url: "https://certs.example.org", searchPath: "/v1/certificates" },
+      { id: "g18", name: "G18", url: "https://g18.example.org", searchPath: "/v1/terms" },
+      { id: "resolutions", name: "Resolutions", url: "https://res.example.org", searchPath: "/v1/resolutions" },
+    ];
+    stubFetch((url) => {
+      if (isUrl(url, "pubs.example.org", "/v1/publications")) {
+        return jsonResponse({ publications: [{ slug: "r60", title: "Load cells", url: "https://pubs.example.org/pub/r60", scope: "load cells", urn: "urn:oiml:pub:r:60" }] });
+      }
+      if (isUrl(url, "certs.example.org", "/v1/certificates")) {
+        return jsonResponse({ certificates: [{ id: 2689, num: "R049/2006-GB1-2009.01", name: "Water meters", url: "/v1/certificates/2689" }] });
+      }
+      if (isUrl(url, "g18.example.org", "/v1/terms")) {
+        return jsonResponse({ terms: [{ slug: "repeatability", name: "repeatability", identifier: "d22-1991-14" }] });
+      }
+      if (isUrl(url, "res.example.org", "/v1/resolutions")) {
+        return jsonResponse({ resolutions: [{ slug: "conf-resolution-17-01", urn: "urn:oiml:doc:conf:resolution:17.01", title_eng: "Adoption of the agenda", identifier: "Conference 2025/01" }] });
+      }
+      throw new Error(`unexpected ${url}`);
+    });
+    const env = { SEARCH_CORPORA: JSON.stringify(descriptors) };
+    const out = await searchAll(env, { q: "meters", limit: 10 });
+    expect(out.corpora.every((c) => c.status === "ok" && c.count === 1)).toBe(true);
+    expect(out.results.map((r) => r.corpus).sort()).toEqual(["certificates", "g18", "publications", "resolutions"]);
+    expect(out.results.find((r) => r.corpus === "resolutions")?.title).toBe("Adoption of the agenda");
+    expect(out.results.find((r) => r.corpus === "publications")?.snippet).toBe("load cells");
+    expect(out.results.find((r) => r.corpus === "certificates")?.citation).toContain("R049/2006");
+  });
+});
