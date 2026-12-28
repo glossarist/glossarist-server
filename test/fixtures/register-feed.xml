@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>https://vocab.example.org/data/vim-2012/feed.xml</id>
+  <title>International Vocabulary of Metrology</title>
+  <subtitle>Basic and general concepts &amp; terms</subtitle>
+  <updated>2026-12-28T01:47:30.000Z</updated>
+  <link rel="self" type="application/atom+xml" href="https://vocab.example.org/vocab/data/vim-2012/feed.xml"/>
+  <link rel="alternate" type="text/html" href="https://vocab.example.org/vocab/dataset/vim-2012"/>
+  <author>
+    <name>JCGM</name>
+  </author>
+  <entry>
+    <id>https://vocab.example.org/vim-2022/</id>
+    <title>Quantities &amp; units (2022)</title>
+    <updated>2026-12-01T00:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://vocab.example.org/vocab/dataset/vim-2022"/>
+    <summary>124 concepts · languages: eng, fra</summary>
+    <link rel="enclosure" type="text/csv" length="4096" href="https://vocab.example.org/vocab/data/vim-2022/vim-2022.csv"/>
+    <link rel="enclosure" type="text/turtle" length="1024" href="https://vocab.example.org/vocab/data/vim-2022/vim-2022.ttl"/>
+  </entry>
+  <entry>
+    <id>https://vocab.example.org/vim-2012/</id>
+    <title>International Vocabulary of Metrology (2012)</title>
+    <updated>2026-04-15T00:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://vocab.example.org/vocab/dataset/vim-2012"/>
+    <summary>120 concepts · languages: eng</summary>
+    <link rel="enclosure" type="application/ld+json" href="https://vocab.example.org/vocab/data/vim-2012/vim-2012.jsonld"/>
+  </entry>
+</feed>

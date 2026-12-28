@@ -31,13 +31,13 @@ export function cors(res: Response): Response {
   return new Response(res.body, { status: res.status, headers });
 }
 
-const CONDITIONAL_TYPES = ["application/json", "application/problem+json", "application/ld+json", "text/turtle"];
+const CONDITIONAL_TYPES = ["application/json", "application/problem+json", "application/ld+json", "text/turtle", "application/atom+xml"];
 const CONDITIONAL_MAX_CHARS = 1_000_000;
 
 /**
- * ETag + If-None-Match handling for buffered GET/HEAD 200 JSON/RDF responses
- * (the mission requires ETag+304+Vary on every route). Attachments (R2 bulk
- * exports) and oversized bodies are passed through unhashed.
+ * ETag + If-None-Match handling for buffered GET/HEAD 200 JSON/RDF/Atom
+ * responses (the mission requires ETag+304+Vary on every route). Attachments
+ * (R2 bulk exports) and oversized bodies are passed through unhashed.
  */
 export async function withConditional(res: Response, req: Request): Promise<Response> {
   if (req.method !== "GET" && req.method !== "HEAD") return res;

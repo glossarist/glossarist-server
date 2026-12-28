@@ -15,6 +15,14 @@ export function changelogDocument(): Record<string, unknown> {
     policy: API_STABILITY_POLICY,
     releases: [
       {
+        version: "1.3.6",
+        date: "2026-12-28",
+        changes: [
+          { kind: "added", note: "GET /v1/registers/{id}/feed — the register's Atom 1.0 change feed served from the ingested build (application/atom+xml; also application/xml, text/xml; Accept: application/json returns the parsed entries as {register, build, updated, entries}). Served byte-for-byte from data/<id>/feed.xml; ETag/304, Last-Modified, and Link: rel=\"alternate\" to the register's dataset page. A build produced before the feed emitter existed answers 404 feed-not-available naming the build id — a feed is never synthesized." },
+          { kind: "added", note: "The feed is advertised where the machine surfaces live: /dcat emits a dcat:distribution (dcat:mediaType application/atom+xml) for each register the build carries a feed for, /llms.txt lists one feed URL per register, and the MCP register_feed tool returns the parsed entries." },
+        ],
+      },
+      {
         version: "1.3.5",
         date: "2026-12-21",
         changes: [

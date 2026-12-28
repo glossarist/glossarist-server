@@ -75,6 +75,21 @@ deployment's **site-config** (D1 meta `site_config`, written at ingest from the
 build's `site-config.json` — the same file concept-browser accepts). The consumed
 keys are documented at the top of `src/home.ts`; see ADR 0006.
 
+## Register change feeds
+
+Every register serves its Atom 1.0 change feed at `GET /v1/registers/{id}/feed`
+— the `data/<id>/feed.xml` the concept-browser build emits (one entry per
+edition when the deployment models edition lineage, otherwise a single
+current-edition entry; bulk formats as enclosures, `updated` = build time),
+read from the same immutable build prefix the static site serves.
+`application/atom+xml` (also `application/xml`, `text/xml`) returns the feed,
+`application/json` returns the parsed entries, anything else is a 406;
+responses carry ETag/304, `Last-Modified`, and `Link: rel="alternate"` to the
+register's dataset page. A build produced before the emitter answers
+`404 feed-not-available` naming the build — a feed is never synthesized. The
+feed is also advertised in `/dcat` (`dcat:distribution`), `/llms.txt`, and
+the MCP `register_feed` tool.
+
 ## Reference deployment (OIML vocabularies)
 
 The first production deployment serves the OIML vocabularies at

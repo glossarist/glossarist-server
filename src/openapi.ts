@@ -35,6 +35,44 @@ const register = {
   },
 };
 
+// Register Atom change feed (#243): the JSON projection of the build's
+// data/<id>/feed.xml (Accept: application/json; the MCP register_feed tool
+// returns the same document).
+const registerFeed = {
+  type: "object",
+  required: ["register", "build", "entries"],
+  properties: {
+    register: { type: "string" },
+    build: { type: "string", description: "The ingested build id the feed was read from" },
+    updated: { type: ["string", "null"], description: "The feed's atom:updated — the build time" },
+    entries: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["id", "title", "updated", "alternate", "enclosures"],
+        properties: {
+          id: { type: ["string", "null"], description: "Stable edition URI, derived from the register's uriBase" },
+          title: { type: ["string", "null"] },
+          updated: { type: ["string", "null"], description: "RFC 3339 — the edition's last recorded change" },
+          alternate: { type: ["string", "null"], description: "The edition's dataset page" },
+          enclosures: {
+            type: "array",
+            description: "The edition's bulk formats, as the feed's rel=\"enclosure\" links",
+            items: {
+              type: "object",
+              properties: {
+                href: { type: ["string", "null"] },
+                type: { type: ["string", "null"] },
+                length: { type: ["number", "null"] },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
 const conceptSummary = {
   type: "object",
   required: ["uuid", "identifier", "status"],
@@ -366,8 +404,8 @@ export function openapiDocument(origin: string): Record<string, unknown> {
     openapi: "3.1.0",
     info: {
       title: "Glossarist Vocab API",
-      version: "1.3.5",
-      description: "Machine access to glossarist terminology registers. JSON-LD-first: every JSON response is also available as Turtle, TBX or CSV where meaningful (content negotiation; Accept header). RDF/TBX forms of concepts are 303 pointers to the published lossless artifacts. Errors are RFC 9457 Problem Details. Also here: /sparql (SPARQL 1.1 subset, read-only), /mcp (Model Context Protocol), /dcat, /prov, /ontologies, /conformance, /asyncapi.json (streaming + webhook surface). Editorial surface: per-register workflow specifications (GET/PUT /v1/registers/{id}/workflow), proposals wrapping one atomic concept change with an append-only event log and PR-bridge publication (/v1/proposals), and the stale-review sweep (POST /v1/sweep) — the write gates accept the ADMIN_TOKEN bearer or an OIDC bearer token (issuer in the OIDC_ISSUER var) whose subject the register's workflow spec declares for the required role (x-glossarist.identities.<role>); with OIDC_ISSUER unset they are admin-token-only. Generic items: GET /v1/item-classes is the public registry contract; GET /v1/items is the data plane, flag-gated per class. Product webhook deliveries are CloudEvents 1.0 binary-mode messages with RFC 9421 HTTP Message Signatures and RFC 9530 Content-Digest.",
+      version: "1.3.6",
+      description: "Machine access to glossarist terminology registers. JSON-LD-first: every JSON response is also available as Turtle, TBX or CSV where meaningful (content negotiation; Accept header). RDF/TBX forms of concepts are 303 pointers to the published lossless artifacts. Errors are RFC 9457 Problem Details. Also here: /sparql (SPARQL 1.1 subset, read-only), /mcp (Model Context Protocol), /dcat, /prov, /ontologies, /conformance, /asyncapi.json (streaming + webhook surface). Editorial surface: per-register workflow specifications (GET/PUT /v1/registers/{id}/workflow), proposals wrapping one atomic concept change with an append-only event log and PR-bridge publication (/v1/proposals), and the stale-review sweep (POST /v1/sweep) — the write gates accept the ADMIN_TOKEN bearer or an OIDC bearer token (issuer in the OIDC_ISSUER var) whose subject the register's workflow spec declares for the required role (x-glossarist.identities.<role>); with OIDC_ISSUER unset they are admin-token-only. Generic items: GET /v1/item-classes is the public registry contract; GET /v1/items is the data plane, flag-gated per class. Product webhook deliveries are CloudEvents 1.0 binary-mode messages with RFC 9421 HTTP Message Signatures and RFC 9530 Content-Digest. Register Atom change feeds: GET /v1/registers/{id}/feed serves the ingested build's per-register feed.xml (application/atom+xml; Accept: application/json for the parsed entries).",
       contact: { name: "Glossarist", url: "https://glossarist.org" },
       license: { name: "BSD-2-Clause", identifier: "BSD-2-Clause" },
     },
@@ -378,6 +416,26 @@ export function openapiDocument(origin: string): Record<string, unknown> {
       "/v1/registers/{id}": { get: { summary: "Register manifest + build metadata", parameters: [p("id", "path", true)], responses: { ...ok("Register + meta"), "404": notFound } } },
       "/v1/registers/{id}/concepts": {
         get: { summary: "Paged concept index", parameters: [p("id", "path", true), p("lang", "query", false, "filter: has designation in language"), p("status", "query"), p("cursor", "query", false, "opaque cursor from next_cursor"), p("limit", "query")], responses: { ...ok("Page + next_cursor"), "404": notFound } },
+      },
+      "/v1/registers/{id}/feed": {
+        get: {
+          summary: "The register's Atom 1.0 change feed (from the ingested build)",
+          description: "Serves the build's data/<id>/feed.xml exactly as concept-browser emitted it: one entry per edition when the deployment models edition lineage, otherwise a single current-edition entry; atom:id values come from the register's uriBase, updated is the build time, each entry links its dataset page (rel=\"alternate\") and lists its bulk formats as enclosures. Content negotiation: application/atom+xml (default; also application/xml and text/xml) returns the XML, application/json returns the parsed entries (RegisterFeed). The response carries ETag/If-None-Match (304), Last-Modified, and a Link: rel=\"alternate\" header naming the register's dataset page. A build produced before the feed emitter existed answers 404 feed-not-available naming the build id — a feed is never synthesized.",
+          tags: ["registers"],
+          parameters: [p("id", "path", true)],
+          responses: {
+            "200": {
+              description: "The register's Atom feed, or its entries as JSON (Accept: application/json)",
+              content: {
+                "application/atom+xml": { schema: { type: "string", description: "Atom 1.0 document" } },
+                "application/json": { schema: { "$ref": "#/components/schemas/RegisterFeed" } },
+              },
+            },
+            "404": problemResponse("Problem Details (unknown_register | feed-not-available): a build without data/{id}/feed.xml answers feed-not-available and names the build id — no feed is synthesized"),
+            "406": problemResponse("Problem Details (format_not_offered): the feed is offered as application/atom+xml (also application/xml, text/xml) or application/json"),
+            "503": problemResponse("Problem Details (not_ingested): no build ingested yet"),
+          },
+        },
       },
       // --- Editorial workflow (#45): config, proposals, sweep ---
       "/v1/registers/{id}/workflow": {
@@ -659,6 +717,7 @@ export function openapiDocument(origin: string): Record<string, unknown> {
       },
       schemas: {
         Register: register,
+        RegisterFeed: registerFeed,
         ConceptSummary: conceptSummary,
         ConceptEntry: conceptEntry,
         SearchHits: searchHits,

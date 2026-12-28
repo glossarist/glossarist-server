@@ -7,6 +7,7 @@ import { askEndpoint } from "./ask.js";
 import { searchAll } from "./search-all.js";
 import { conceptRelations } from "./concept-relations.js";
 import { conceptLineage } from "./concept-lineage.js";
+import { feedDocument, loadRegisterFeed } from "./register-feed.js";
 import type { Env } from "./types.js";
 
 /** Server-owned MCP tool (beyond the embedded glossarist-mcp package tools):
@@ -26,6 +27,28 @@ export const SEARCH_ALL_TOOL = {
     },
   },
 } as const;
+
+/** Server-owned MCP tool (beyond the embedded glossarist-mcp package tools):
+ *  a register's Atom 1.0 change feed, parsed — the same document
+ *  GET /v1/registers/{id}/feed serves for Accept: application/json. Answers
+ *  "what changed in this register" straight from the ingested build, and
+ *  refuses honestly when the build carries no feed (never synthesizes one). */
+export const REGISTER_FEED_TOOL = {
+  name: "register_feed",
+  description: "The register's Atom 1.0 change feed from the ingested build: one entry per edition when the deployment models edition lineage, otherwise a single current-edition entry, each with its stable edition id, updated timestamp, dataset page and bulk-format enclosures (answers \"what changed in this register\"); reports honestly when the build carries no feed",
+  inputSchema: {
+    type: "object",
+    required: ["register"],
+    additionalProperties: false,
+    properties: {
+      register: { type: "string", description: "register id (see list_registers)" },
+    },
+  },
+} as const;
+
+/** The server-owned tools advertised beside the package's (tools/list appends
+ *  all of them; each is dispatched below). */
+const SERVER_TOOLS = [SEARCH_ALL_TOOL, REGISTER_FEED_TOOL];
 
 class D1Backend implements Backend {
   constructor(private readonly env: Env) {}
@@ -177,10 +200,10 @@ function paramsOf(req: JsonRpcEnvelope): { name?: unknown; arguments?: unknown }
     : {};
 }
 
-/** Wrap the package MCP handler with the server-owned search_all tool:
- *  tools/list advertises it and tools/call dispatches it to searchAll; every
- *  other request passes through unchanged. */
-async function handleWithSearchAll(
+/** Wrap the package MCP handler with the server-owned tools (search_all,
+ *  register_feed): tools/list advertises them and tools/call dispatches them
+ *  here; every other request passes through unchanged. */
+async function handleWithServerTools(
   body: unknown,
   env: Env,
   handle: (body: unknown) => Promise<Record<string, unknown> | null>,
@@ -190,12 +213,29 @@ async function handleWithSearchAll(
     const response = await handle(body);
     const result = response?.result as { tools?: unknown[] } | undefined;
     if (result && Array.isArray(result.tools)) {
-      result.tools = [...result.tools, SEARCH_ALL_TOOL];
+      result.tools = [...result.tools, ...SERVER_TOOLS];
     }
     return response;
   }
   if (req && typeof req === "object" && req.method === "tools/call") {
     const params = paramsOf(req);
+    if (params.name === REGISTER_FEED_TOOL.name) {
+      const rawArgs = params.arguments && typeof params.arguments === "object"
+        ? params.arguments as { register?: unknown }
+        : {};
+      const register = typeof rawArgs.register === "string" ? rawArgs.register.trim() : "";
+      const reply = (text: string, isError: boolean) => ({
+        jsonrpc: "2.0",
+        id: req.id ?? null,
+        result: { content: [{ type: "text", text }], isError },
+      });
+      if (!register) return reply("register_feed refused: register is required (a register id — list_registers names them)", true);
+      const loaded = await loadRegisterFeed(env, register);
+      if (loaded.kind === "unknown_register") return reply(`register_feed: unknown register "${register}" — list_registers names the registers this deployment serves`, true);
+      if (loaded.kind === "not_ingested") return reply("register_feed: no build has been ingested yet", true);
+      if (loaded.kind === "feed_not_available") return reply(`register_feed: build ${loaded.build} carries no Atom feed for ${register} — no feed is synthesized; re-ingest a build that emits one`, true);
+      return reply(JSON.stringify(feedDocument(register, loaded), null, 2), false);
+    }
     if (params.name === "search_all") {
       const rawArgs = params.arguments && typeof params.arguments === "object"
         ? params.arguments as { q?: unknown; corpora?: unknown; limit?: unknown }
@@ -248,7 +288,7 @@ export async function mcpEndpoint(req: Request, env: Env): Promise<Response> {
     return new Response(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }), { status: 400, headers: { "content-type": "application/json" } });
   }
   const handle = createMcpHandler(new D1Backend(env));
-  const response = await handleWithSearchAll(body, env, handle);
+  const response = await handleWithServerTools(body, env, handle);
   if (response === null) return new Response(null, { status: 202 });
   return new Response(JSON.stringify(response), { headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
 }

@@ -199,7 +199,7 @@ ${fontCss}
             al.className = "fld";
             al.textContent = "Accept header";
             acceptSel = document.createElement("select");
-            ["application/json","application/ld+json","text/turtle","text/csv","text/plain"].forEach(function(mt){
+            ["application/json","application/ld+json","text/turtle","text/csv","text/plain","application/atom+xml"].forEach(function(mt){
               var o = document.createElement("option");
               o.value = mt; o.textContent = mt;
               acceptSel.appendChild(o);
