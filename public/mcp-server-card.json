@@ -2,7 +2,7 @@
   "$schema": "https://modelcontextprotocol.io/schemas/registry/server-card-1.json",
   "name": "glossarist-mcp",
   "display_name": "Glossarist Vocabulary Service",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Model Context Protocol server over Glossarist vocabulary registers: keyword and cross-lingual semantic search, concept retrieval, edition lineage, citation resolution, recognized-entity resolution, and cited register answers.",
   "endpoint": "/mcp",
   "transports": ["streamable-http"],
@@ -24,6 +24,7 @@
   "auth": { "status": "not-required-for-read-tools", "write": "ADMIN_TOKEN or OAuth via configured OIDC_ISSUER", "resource_metadata": "/.well-known/oauth-protected-resource/mcp" },
   "documentation": "https://www.glossarist.org/docs/software/glossarist-mcp",
   "rights": "Vocabulary content © the respective register owners; see /dcat and /llms-full.txt for deployment-specific notices",
-  "package": { "registry": "npm", "name": "glossarist-mcp", "version": "0.3.2" },
-  "repository": "https://github.com/glossarist/glossarist-mcp"
+  "package": { "registry": "npm", "name": "glossarist-mcp", "version": "0.3.3" },
+  "repository": "https://github.com/glossarist/glossarist-mcp",
+  "registry": { "name": "io.github.glossarist/glossarist-mcp", "url": "https://registry.modelcontextprotocol.io/v0/servers?search=io.github.glossarist%2Fglossarist-mcp" }
 }

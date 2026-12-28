@@ -31,7 +31,7 @@
     "wrangler": "^4"
   },
   "dependencies": {
-    "glossarist-mcp": "^0.3.2",
+    "glossarist-mcp": "^0.3.3",
     "glossarist-sparql": "^0.2.0"
   },
   "license": "MIT"
