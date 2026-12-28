@@ -8,6 +8,7 @@ import { searchAll } from "./search-all.js";
 import { conceptRelations } from "./concept-relations.js";
 import { conceptLineage } from "./concept-lineage.js";
 import { feedDocument, loadRegisterFeed } from "./register-feed.js";
+import { alignmentCandidates } from "./alignment.js";
 import type { Env } from "./types.js";
 
 /** Server-owned MCP tool (beyond the embedded glossarist-mcp package tools):
@@ -46,9 +47,32 @@ export const REGISTER_FEED_TOOL = {
   },
 } as const;
 
+/** Server-owned MCP tool (beyond the embedded glossarist-mcp package tools):
+ *  semantic cross-register alignment candidates (#244) — the same bounded,
+ *  read-only report GET /v1/alignment/candidates serves (label + vector arms
+ *  merged, label outranks vector-only, ready related entries and proposal
+ *  payloads). Never writes: accepted candidates go through POST /v1/proposals. */
+export const ALIGNMENT_CANDIDATES_TOOL = {
+  name: "alignment_candidates",
+  description: "Semantic cross-register alignment candidates between two registers: samples concepts from register a, runs a vector search against target register b and merges it with label matching on normalized designations (label matches outrank vector-only matches); returns the bounded, paginated report of GET /v1/alignment/candidates with paste-ready related entries and ready POST /v1/proposals payloads — read-only, never writes",
+  inputSchema: {
+    type: "object",
+    required: ["register", "target"],
+    additionalProperties: false,
+    properties: {
+      register: { type: "string", description: "source register id (see list_registers)" },
+      target: { type: "string", description: "target register id to align against" },
+      lang: { type: "string", description: "restrict to one ISO 639 language code" },
+      limit: { type: "number", minimum: 1, maximum: 50, description: "max candidates returned (default 20)" },
+      cursor: { type: "string", description: "opaque cursor from next_cursor (source sample offset)" },
+      min_score: { type: "number", description: "drop candidates below this score (default 0)" },
+    },
+  },
+} as const;
+
 /** The server-owned tools advertised beside the package's (tools/list appends
  *  all of them; each is dispatched below). */
-const SERVER_TOOLS = [SEARCH_ALL_TOOL, REGISTER_FEED_TOOL];
+const SERVER_TOOLS = [SEARCH_ALL_TOOL, REGISTER_FEED_TOOL, ALIGNMENT_CANDIDATES_TOOL];
 
 class D1Backend implements Backend {
   constructor(private readonly env: Env) {}
@@ -201,8 +225,9 @@ function paramsOf(req: JsonRpcEnvelope): { name?: unknown; arguments?: unknown }
 }
 
 /** Wrap the package MCP handler with the server-owned tools (search_all,
- *  register_feed): tools/list advertises them and tools/call dispatches them
- *  here; every other request passes through unchanged. */
+ *  register_feed, alignment_candidates): tools/list advertises them and
+ *  tools/call dispatches them here; every other request passes through
+ *  unchanged. */
 async function handleWithServerTools(
   body: unknown,
   env: Env,
@@ -268,6 +293,33 @@ async function handleWithServerTools(
           id: req.id ?? null,
           result: { content: [{ type: "text", text: (e as Error).message || String(e) }], isError: true },
         };
+      }
+    }
+    if (params.name === ALIGNMENT_CANDIDATES_TOOL.name) {
+      const rawArgs = params.arguments && typeof params.arguments === "object"
+        ? params.arguments as { register?: unknown; target?: unknown; lang?: unknown; limit?: unknown; cursor?: unknown; min_score?: unknown }
+        : {};
+      const reply = (text: string, isError: boolean) => ({
+        jsonrpc: "2.0",
+        id: req.id ?? null,
+        result: { content: [{ type: "text", text }], isError },
+      });
+      const register = typeof rawArgs.register === "string" ? rawArgs.register.trim() : "";
+      const target = typeof rawArgs.target === "string" ? rawArgs.target.trim() : "";
+      if (!register) return reply("alignment_candidates refused: register is required (a source register id — list_registers names them)", true);
+      if (!target) return reply("alignment_candidates refused: target is required (a target register id — list_registers names them)", true);
+      const lang = typeof rawArgs.lang === "string" ? rawArgs.lang : undefined;
+      const limit = typeof rawArgs.limit === "number" || typeof rawArgs.limit === "string" ? rawArgs.limit : undefined;
+      const cursor = typeof rawArgs.cursor === "number" || typeof rawArgs.cursor === "string" ? rawArgs.cursor : undefined;
+      const minScore = typeof rawArgs.min_score === "number" || typeof rawArgs.min_score === "string" ? rawArgs.min_score : undefined;
+      try {
+        const outcome = await alignmentCandidates(env, { register, target, lang, limit, cursor, minScore });
+        if (outcome.kind === "error") {
+          return reply(`alignment_candidates refused: ${outcome.code} — ${outcome.title}${outcome.detail ? ` (${outcome.detail})` : ""}`, true);
+        }
+        return reply(JSON.stringify(outcome.report, null, 2), false);
+      } catch (e) {
+        return reply((e as Error).message || String(e), true);
       }
     }
   }

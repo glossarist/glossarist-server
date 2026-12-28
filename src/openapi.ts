@@ -73,6 +73,58 @@ const registerFeed = {
   },
 };
 
+// Semantic cross-register alignment candidates (#244): the report
+// GET /v1/alignment/candidates and the MCP alignment_candidates tool return.
+const alignmentCandidate = {
+  type: "object",
+  required: [
+    "concept_a_uuid", "concept_a_id", "concept_b_uuid", "concept_b_id", "language",
+    "term", "term_a", "term_b", "score", "definition_similarity",
+    "suggested_type", "ambiguous", "source",
+  ],
+  properties: {
+    concept_a_uuid: { type: "string", description: "Source register concept id (the server's uuid — the dataset concept identifier)" },
+    concept_a_id: { type: ["string", "null"], description: "The source concept's identifier field" },
+    concept_b_uuid: { type: "string", description: "Target register concept id" },
+    concept_b_id: { type: ["string", "null"], description: "The target concept's identifier field" },
+    language: { type: "string", description: "Language of the candidate pair (shared label language for label matches; the matched target designation's language for vector-only matches)" },
+    term: { type: "string", description: "Shared normalized label key (label matches), or the normalized source designation (vector-only)" },
+    term_a: { type: "string", description: "Source designation as written" },
+    term_b: { type: "string", description: "Target designation as written" },
+    score: { type: "number", description: "Label matches: 1.0 exact / 0.9 qualifier-folded (the Ruby finder's scores); vector-only matches: the Vectorize cosine similarity" },
+    definition_similarity: { type: "number", description: "Definition token Jaccard 0..1" },
+    suggested_type: { type: "string", enum: ["exact_match", "close_match"], description: "exact_match when definition_similarity >= 0.6, else close_match" },
+    ambiguous: { type: "boolean", description: "true when the label maps to more than one concept on either side (homonym)" },
+    source: { type: "string", enum: ["label", "vector", "both"], description: "Which arm(s) produced the candidate" },
+    related_entry_a: { type: "object", description: "Paste-ready related entry for concept A, pointing at B (ref.source = the target register)" },
+    related_entry_b: { type: "object", description: "Paste-ready related entry for concept B, pointing at A (ref.source = the source register)" },
+    proposal_a: { type: "object", description: "Ready POST /v1/proposals body adding the related entry to concept A (a reviewer submits it — this route never writes)" },
+    proposal_b: { type: "object", description: "Ready POST /v1/proposals body adding the related entry to concept B" },
+  },
+};
+
+const alignmentCandidatesReport = {
+  type: "object",
+  required: [
+    "register", "target", "languages", "concept_count_a", "concept_count_b",
+    "candidates", "next_cursor", "sampled", "limit", "sample_cap", "candidates_total", "notes",
+  ],
+  properties: {
+    register: { type: "string", description: "Source register (a)" },
+    target: { type: "string", description: "Target register (b)" },
+    languages: { type: "array", items: { type: "string" }, description: "Languages present in the returned candidates" },
+    concept_count_a: { type: "number" },
+    concept_count_b: { type: "number" },
+    candidates: { type: "array", items: { "$ref": "#/components/schemas/AlignmentCandidate" } },
+    next_cursor: { type: ["string", "null"], description: "Opaque cursor for the next source sample; null when the register is exhausted" },
+    sampled: { type: "number", description: "Source concepts sampled for this page (at most sample_cap)" },
+    limit: { type: "number", description: "Candidate limit applied to this page" },
+    sample_cap: { type: "number", description: "Hard cap on source concepts sampled per request" },
+    candidates_total: { type: "number", description: "Candidates found for this sample before the limit slice" },
+    notes: { type: "array", items: { type: "string" }, description: "Honest notes: capped candidate list, capped label scan, capped definition lookup" },
+  },
+};
+
 const conceptSummary = {
   type: "object",
   required: ["uuid", "identifier", "status"],
@@ -404,8 +456,8 @@ export function openapiDocument(origin: string): Record<string, unknown> {
     openapi: "3.1.0",
     info: {
       title: "Glossarist Vocab API",
-      version: "1.3.6",
-      description: "Machine access to glossarist terminology registers. JSON-LD-first: every JSON response is also available as Turtle, TBX or CSV where meaningful (content negotiation; Accept header). RDF/TBX forms of concepts are 303 pointers to the published lossless artifacts. Errors are RFC 9457 Problem Details. Also here: /sparql (SPARQL 1.1 subset, read-only), /mcp (Model Context Protocol), /dcat, /prov, /ontologies, /conformance, /asyncapi.json (streaming + webhook surface). Editorial surface: per-register workflow specifications (GET/PUT /v1/registers/{id}/workflow), proposals wrapping one atomic concept change with an append-only event log and PR-bridge publication (/v1/proposals), and the stale-review sweep (POST /v1/sweep) — the write gates accept the ADMIN_TOKEN bearer or an OIDC bearer token (issuer in the OIDC_ISSUER var) whose subject the register's workflow spec declares for the required role (x-glossarist.identities.<role>); with OIDC_ISSUER unset they are admin-token-only. Generic items: GET /v1/item-classes is the public registry contract; GET /v1/items is the data plane, flag-gated per class. Product webhook deliveries are CloudEvents 1.0 binary-mode messages with RFC 9421 HTTP Message Signatures and RFC 9530 Content-Digest. Register Atom change feeds: GET /v1/registers/{id}/feed serves the ingested build's per-register feed.xml (application/atom+xml; Accept: application/json for the parsed entries).",
+      version: "1.3.7",
+      description: "Machine access to glossarist terminology registers. JSON-LD-first: every JSON response is also available as Turtle, TBX or CSV where meaningful (content negotiation; Accept header). RDF/TBX forms of concepts are 303 pointers to the published lossless artifacts. Errors are RFC 9457 Problem Details. Also here: /sparql (SPARQL 1.1 subset, read-only), /mcp (Model Context Protocol), /dcat, /prov, /ontologies, /conformance, /asyncapi.json (streaming + webhook surface). Editorial surface: per-register workflow specifications (GET/PUT /v1/registers/{id}/workflow), proposals wrapping one atomic concept change with an append-only event log and PR-bridge publication (/v1/proposals), and the stale-review sweep (POST /v1/sweep) — the write gates accept the ADMIN_TOKEN bearer or an OIDC bearer token (issuer in the OIDC_ISSUER var) whose subject the register's workflow spec declares for the required role (x-glossarist.identities.<role>); with OIDC_ISSUER unset they are admin-token-only. Generic items: GET /v1/item-classes is the public registry contract; GET /v1/items is the data plane, flag-gated per class. Product webhook deliveries are CloudEvents 1.0 binary-mode messages with RFC 9421 HTTP Message Signatures and RFC 9530 Content-Digest. Register Atom change feeds: GET /v1/registers/{id}/feed serves the ingested build's per-register feed.xml (application/atom+xml; Accept: application/json for the parsed entries). Semantic cross-register alignment candidates: GET /v1/alignment/candidates?register=a&target=b samples a register's concepts, runs a vector search against the target and merges it with normalized-label matching (and the MCP alignment_candidates tool returns the same report).",
       contact: { name: "Glossarist", url: "https://glossarist.org" },
       license: { name: "BSD-2-Clause", identifier: "BSD-2-Clause" },
     },
@@ -661,6 +713,28 @@ export function openapiDocument(origin: string): Record<string, unknown> {
         },
       },
       "/v1/search": { get: { summary: "Term search (keyword; semantic when semantic=true, over designations and definitions)", parameters: [p("q", "query", true), p("semantic", "query", false, "true = vector search; cross-lingual when lang omitted"), p("lang", "query"), p("register", "query"), p("limit", "query")], responses: { ...ok("SearchHits"), "400": { description: "Problem Details (q required)" } } } },
+      "/v1/alignment/candidates": {
+        get: {
+          summary: "Semantic cross-register alignment candidates (label + vector arms merged)",
+          description: "Proposes cross-register mapping edges between two registers, read-only: a bounded sample of source concepts (register a, up to 25 per request, deterministic natural-id order) is embedded and searched semantically against the target register (Vectorize, register-filtered, namespace = lang when given), and the result is merged with a label-match arm (designation normalization: NFKC, case, punctuation and whitespace folded; parenthetical qualifiers folded at score 0.9). A label match outranks a vector-only match; candidates carry the Ruby finder's fields (term, term_a, term_b, score, definition_similarity, suggested_type exact_match when definition_similarity >= 0.6 else close_match, ambiguous) plus source (label | vector | both), paste-ready related entries and ready POST /v1/proposals payloads (an accepted candidate becomes a related entry through the existing proposal API — this route never writes). Paginated by cursor = source offset; `limit` caps the returned candidates (default 20, hard max 50); rate-limited by the daily alignment budget (429 alignment_budget, like /v1/ask).",
+          tags: ["search"],
+          parameters: [
+            p("register", "query", true, "source register id (a)"),
+            p("target", "query", true, "target register id (b)"),
+            p("lang", "query", false, "restrict to one ISO 639 language code"),
+            p("limit", "query", false, "max candidates returned (1-50, default 20)"),
+            p("cursor", "query", false, "opaque cursor from next_cursor (source sample offset)"),
+            p("min_score", "query", false, "drop candidates below this score (default 0)"),
+          ],
+          responses: {
+            "200": { description: "AlignmentCandidatesReport", content: { "application/json": { schema: { "$ref": "#/components/schemas/AlignmentCandidatesReport" } } } },
+            "400": problemResponse("Problem Details (register_required | target_required | invalid_limit | invalid_cursor | invalid_min_score)"),
+            "404": problemResponse("Problem Details (unknown_register): the register or target is not a register this deployment serves"),
+            "429": problemResponse("Problem Details (alignment_budget): the daily alignment budget is used up (counter resets daily)"),
+            "502": problemResponse("Problem Details (alignment_failed): the embedding or vector query failed"),
+          },
+        },
+      },
       "/v1/suggest": { get: { summary: "Designation autocomplete", parameters: [p("q", "query", true)], responses: ok("Suggestions") } },
       "/v1/ask": { get: { summary: "Ask the register (AI Search trial, #37; flag-gated)", description: "Natural-language question answered from the AI Search instance bound to this deployment. Honest degradation: 409 ask_disabled when the trial flag is off, 503 ask_unconfigured when no instance is bound. mode=search returns scored chunks; mode=answer generates a cited answer.", parameters: [p("q", "query", true), p("mode", "query", false, "search (default) | answer"), p("limit", "query"), p("graph", "query", false, "on (default) | off — one-hop concept-graph expansion (typed relations, lineage, hyperedges)")], responses: { ...ok("AskResult"), "400": { description: "Problem Details (q required)" }, "409": { description: "Trial disabled on this deployment" }, "502": { description: "AI Search query failed" }, "503": { description: "No AI Search instance bound" } } } },
       "/v1/editions": { get: { summary: "Edition series (e.g. VIM 1984-2012)", parameters: [p("lineage", "query", false, "series id")], responses: ok("Series") } },
@@ -721,6 +795,8 @@ export function openapiDocument(origin: string): Record<string, unknown> {
         ConceptSummary: conceptSummary,
         ConceptEntry: conceptEntry,
         SearchHits: searchHits,
+        AlignmentCandidate: alignmentCandidate,
+        AlignmentCandidatesReport: alignmentCandidatesReport,
         UnifiedSearchResult: unifiedSearchResult,
         FederatedSearchResponse: federatedSearchResponse,
         AskResult: askResult,

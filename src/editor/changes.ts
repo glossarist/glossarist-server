@@ -104,6 +104,7 @@ const PASS_THROUGH_PREFIX = "gl:";
 const IDENTIFIER_WIRE_KEY = "gl:identifier";
 const LOCALIZED_CONCEPT_WIRE_KEY = "gl:localizedConcept";
 const CONCEPT_STATUS_WIRE_KEY = "gl:status";
+const RELATED_WIRE_KEY = "gl:related";
 const LANGUAGE_CODE_WIRE_KEY = "gl:languageCode";
 
 /** JSON-LD envelope keys — read-model artifacts, dropped. */
@@ -230,11 +231,15 @@ export function wireLocalizationToConceptDoc(uuid: string, data: unknown): Recor
  * language added to gl:localizedConcept). @id/@type/@context bookkeeping
  * is dropped; gl:identifier names the head doc's identifier; gl:status
  * moves to the head doc's document-level `status` (the V3::ManagedConcept
- * home); every other concept-level field — known concept keys without a
- * rendered home here (gl:source, gl:domain, gl:related, …) as well as
- * unknown future gl:* keys — passes through UNTOUCHED under its wire key
- * inside the head doc's data (the same preservation rule as the
- * localization renderer).
+ * home); gl:related moves to the head doc's top-level `related:` in the
+ * dataset relation shape (`{type, ref: {source, id}, content?, target?}` —
+ * the wire entry through the same de-prefix/snake_case conversion the
+ * localization renderer applies, e.g. gl:relationshipType → type,
+ * gl:ref.gl:source → ref.source, gl:ref.gl:id → ref.id); every other
+ * concept-level field — known concept keys without a rendered home here
+ * (gl:source, gl:domain, …) as well as unknown future gl:* keys — passes
+ * through UNTOUCHED under its wire key inside the head doc's data (the
+ * same preservation rule as the localization renderer).
  */
 export function wireConceptToConceptDoc(data: unknown): Record<string, unknown>[] {
   const wire = (data ?? {}) as Record<string, unknown>;
@@ -263,14 +268,27 @@ export function wireConceptToConceptDoc(data: unknown): Record<string, unknown>[
     localizedConcepts[lang] = identifier;
   }
 
+  // The concept-level relations (`gl:related`): an array renders as the
+  // head doc's top-level `related:` (the V3::ManagedConcept home) — the
+  // wire entry converted through the same de-prefix/snake_case pass as the
+  // localization entries. A non-array value stays a pass-through.
+  const relatedWire = Array.isArray(wire[RELATED_WIRE_KEY]) ? wire[RELATED_WIRE_KEY] as unknown[] : undefined;
+
   // Head-doc data: managed identity first, pass-throughs in wire order.
   const headData: Record<string, unknown> = { identifier, localized_concepts: localizedConcepts };
   for (const [key, value] of Object.entries(wire)) {
-    if (key === IDENTIFIER_WIRE_KEY || key === LOCALIZED_CONCEPT_WIRE_KEY || key === CONCEPT_STATUS_WIRE_KEY || ENVELOPE_KEYS.has(key)) continue;
+    if (
+      key === IDENTIFIER_WIRE_KEY ||
+      key === LOCALIZED_CONCEPT_WIRE_KEY ||
+      key === CONCEPT_STATUS_WIRE_KEY ||
+      (key === RELATED_WIRE_KEY && relatedWire !== undefined) ||
+      ENVELOPE_KEYS.has(key)
+    ) continue;
     headData[key] = value;
   }
   const head: Record<string, unknown> = { data: headData };
   if (CONCEPT_STATUS_WIRE_KEY in wire) head.status = wire[CONCEPT_STATUS_WIRE_KEY];
+  if (relatedWire !== undefined) head.related = relatedWire.map(convertManagedValue);
   head.schema_version = "3";
 
   return [head, ...localizationDocs];

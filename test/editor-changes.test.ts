@@ -246,12 +246,42 @@ describe("wireConceptToConceptDoc — whole-concept-doc rendering", () => {
   it("passes unknown concept-level gl:* fields through untouched under their wire key", () => {
     const payload = {
       ...WHOLE_CONCEPT_ADD_FRA,
-      "gl:related": [{ "gl:relationshipType": "supersedes", "gl:ref": { "gl:source": "VIM 3", "gl:id": "1.1" } }],
       "gl:someFutureField": { nested: [1, 2] },
     };
     const headData = wireConceptToConceptDoc(payload)[0]!.data as Record<string, unknown>;
-    expect(headData["gl:related"]).toEqual(payload["gl:related"]);
     expect(headData["gl:someFutureField"]).toEqual({ nested: [1, 2] });
+  });
+
+  it("lifts gl:related to the head doc's top-level related: in the v3 dataset relation shape", () => {
+    const payload = {
+      ...WHOLE_CONCEPT_ADD_FRA,
+      "gl:related": [
+        {
+          "@type": "gl:RelatedConcept",
+          "gl:relationshipType": "supersedes",
+          "gl:ref": { "@type": "gl:ConceptRef", "gl:source": "VIM 3", "gl:id": "1.1" },
+          "gl:content": { eng: "quantity" },
+        },
+      ],
+    };
+    const head = wireConceptToConceptDoc(payload)[0] as Record<string, unknown>;
+    const headData = head.data as Record<string, unknown>;
+    // the wire key no longer lingers inside data; the head carries `related:`.
+    expect(headData["gl:related"]).toBeUndefined();
+    expect(head.related).toEqual([
+      { type: "supersedes", ref: { source: "VIM 3", id: "1.1" }, content: { eng: "quantity" } },
+    ]);
+    // and it survives changesToFiles into the rendered dataset YAML.
+    const file = changesToFiles([{ op: "update", uuid: CONCEPT_ID, data: payload }])[0]!;
+    const [headDoc] = parseNaiveMultiDoc(file.content) as Record<string, unknown>[];
+    expect(headDoc!.related).toEqual([
+      { type: "supersedes", ref: { source: "VIM 3", id: "1.1" }, content: { eng: "quantity" } },
+    ]);
+  });
+
+  it("an explicit empty gl:related renders an empty related list on the head doc", () => {
+    const head = wireConceptToConceptDoc({ ...WHOLE_CONCEPT_ADD_FRA, "gl:related": [] })[0] as Record<string, unknown>;
+    expect(head.related).toEqual([]);
   });
 
   it("localization docs reuse the localization renderer's conventions (id = identifier, full data)", () => {

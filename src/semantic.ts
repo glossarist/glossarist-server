@@ -19,11 +19,21 @@ const SEED_BATCH = 64;
 
 type DesignationRow = { register: string; uuid: string; lang: string; designation: string; definition: string | null; identifier: string | null; rowid: number };
 
+/** Embed a batch of texts in one Workers AI call (same model as embedQuery). */
+export async function embedQueries(env: Env, texts: string[]): Promise<number[][]> {
+  if (texts.length === 0) return [];
+  const res = await env.AI.run(assertWorkersAiModel(MODEL), { text: texts }) as { data: number[][] };
+  const data = res.data ?? [];
+  if (data.length !== texts.length) throw new Error(`embedding model returned ${data.length} embeddings for ${texts.length} texts`);
+  return data.map((vec) => {
+    if (!vec || vec.length !== EMBED_DIMS) throw new Error(`embedding model returned ${vec?.length ?? 0} dims, expected ${EMBED_DIMS}`);
+    return vec;
+  });
+}
+
 export async function embedQuery(env: Env, q: string): Promise<number[]> {
-  const res = await env.AI.run(assertWorkersAiModel(MODEL), { text: [q] }) as { data: number[][] };
-  const vec = res.data?.[0];
-  if (!vec || vec.length !== EMBED_DIMS) throw new Error(`embedding model returned ${vec?.length ?? 0} dims, expected ${EMBED_DIMS}`);
-  return vec;
+  const [vec] = await embedQueries(env, [q]);
+  return vec!;
 }
 
 /** GET /admin/embed?cursor=0 — upserts SEED_BATCH entry vectors (designation + definition), returns the next cursor.

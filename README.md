@@ -90,6 +90,25 @@ register's dataset page. A build produced before the emitter answers
 feed is also advertised in `/dcat` (`dcat:distribution`), `/llms.txt`, and
 the MCP `register_feed` tool.
 
+## Semantic cross-register alignment candidates
+
+`GET /v1/alignment/candidates?register=a&target=b` proposes cross-register
+mapping edges between two registers that word the same concept differently:
+a bounded sample of `a`'s concepts (at most 25 per request, deterministic
+natural-id order, `cursor` = source offset) is embedded and searched
+semantically against `b`, and the result is merged with a label-match arm
+(designation normalization: NFKC, case, punctuation and whitespace folded;
+parenthetical qualifiers folded at score 0.9). A label match outranks a
+vector-only match. Candidates carry the Ruby finder's fields plus `source`
+(`label | vector | both`), paste-ready `related_entry_a`/`related_entry_b`
+and ready `POST /v1/proposals` payloads (`proposal_a`/`proposal_b`) — the
+route is read-only: an accepted candidate becomes a `related` entry only
+through the existing proposal API. `limit` caps the returned candidates
+(default 20, max 50); the daily budget (`ALIGNMENT_DAILY_BUDGET`, default
+300) answers `429 alignment_budget`. The same report is the MCP
+`alignment_candidates` tool. Contract details: `docs/contracts.md`
+("Semantic cross-register alignment candidates").
+
 ## Reference deployment (OIML vocabularies)
 
 The first production deployment serves the OIML vocabularies at

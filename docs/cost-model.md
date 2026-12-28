@@ -59,6 +59,12 @@ equivalent compute** — the paid plan's included allowance covers it.
 - **Semantic search** — one bge-m3 embedding + one Vectorize query per
   request, `limit` clamped to 25 (topK ≤ 3× at most), one language namespace
   per query.
+- **Alignment candidates** — one batched bge-m3 embedding for the sampled
+  source concepts (at most 25) + at most 25 Vectorize queries (`topK` 5) per
+  request, `limit` clamped to 50, `min_score` filtering, and a per-day
+  counter in D1 `meta` (`alignment_daily`) against `ALIGNMENT_DAILY_BUDGET`
+  (default **300 requests/day**, approximate across isolates) — the 301st
+  request returns `429 alignment_budget`.
 - **SPARQL** — engine-level cost ceiling (`sparql_cost`), wall-clock deadline
   (`sparql_timeout`) and a read-only engine; a whole-store scan is refused
   before it costs CPU.

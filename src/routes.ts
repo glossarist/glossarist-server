@@ -31,6 +31,7 @@ import { adminProductEvent } from "./product-webhooks.js";
 import { conceptRelations } from "./concept-relations.js";
 import { conceptLineage } from "./concept-lineage.js";
 import { registerFeedEndpoint } from "./register-feed.js";
+import { alignmentCandidatesEndpoint } from "./alignment.js";
 
 /** GET /profile — the GLOSS SKOS profile (W3C Profiles Vocabulary), served
  *  from the site's public tree as Turtle. The file is the one published in
@@ -307,6 +308,7 @@ export const routes: Route[] = [
   ["GET", /^\/v1\/concepts\/[^/]+\/lineage$/, lineageFor],
   ["GET", /^\/v1\/search\/all$/, searchAllEndpoint],
   ["GET", /^\/v1\/search$/, search],
+  ["GET", /^\/v1\/alignment\/candidates$/, alignmentCandidatesEndpoint],
   ["GET", /^\/v1\/suggest$/, suggest],
   ["GET", /^\/v1\/ask$/, askEndpoint],
   ["GET", /^\/v1\/keys$/, keysEndpoint],
