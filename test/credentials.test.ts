@@ -66,10 +66,20 @@ describe("credentials — keys", () => {
   it("publishes the public keys without private material", async () => {
     const res = await call("GET", "/v1/keys", undefined, "");
     expect(res.status).toBe(200);
-    const body = await res.json() as { issuer: string; keys: { kid: string; x?: string }[]; proofSuites: string[] };
+    const body = await res.json() as { issuer: string; keys: { kid: string; kty: string; x?: string; alg?: string; pub?: string }[]; proofSuites: string[] };
     expect(body.issuer).toBe(ISSUER);
     expect(body.keys.map((k) => k.kid)).toEqual(["key-1", ...(body.proofSuites.length > 1 ? ["key-2"] : [])]);
     expect(JSON.stringify(body)).not.toContain('"d"');
+    // An AKP (ML-DSA) key publishes its parameter set and raw public key —
+    // the fields an external verifier needs (key-2 was a bare kty before).
+    if (body.proofSuites.length > 1) {
+      const mldsa = body.keys.find((k) => k.kid === "key-2");
+      expect(mldsa?.kty).toBe("AKP");
+      expect(mldsa?.alg).toBe(MLDSA_DEFAULT_PARAM_SET);
+      expect(mldsa?.pub).toMatch(/^[A-Za-z0-9_-]+$/);
+      expect(mldsa?.pub).not.toContain("priv");
+      expect(JSON.stringify(body)).not.toContain('"priv"');
+    }
   });
 
   it("says so when no issuer key is configured", async () => {
