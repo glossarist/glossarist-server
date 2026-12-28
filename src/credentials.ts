@@ -57,6 +57,17 @@ async function issuerKeys(env: Env): Promise<IssuerKeys | null> {
   return keys.ed25519 || keys.mldsa ? keys : null;
 }
 
+/** The published view of one issuer public JWK: an OKP key carries its curve
+ *  and point (crv, x); an AKP (ML-DSA) key carries its parameter set (alg)
+ *  and raw public key (pub) — the fields the JWK actually has. Private
+ *  material never leaves the secret. */
+function publishedJwk(kid: string, jwk: JsonWebKey): Record<string, unknown> {
+  const base = { kid, kty: jwk.kty, use: "assertionMethod" };
+  return jwk.kty === "AKP"
+    ? { ...base, alg: jwk.alg, pub: jwk.pub }
+    : { ...base, crv: jwk.crv, x: jwk.x };
+}
+
 /** GET /v1/keys — the issuer's public verification material. */
 export async function keysEndpoint(req: Request, env: Env): Promise<Response> {
   const keys = await issuerKeys(env);
@@ -66,7 +77,7 @@ export async function keysEndpoint(req: Request, env: Env): Promise<Response> {
     proofSuites: [POC_CRYPTOSUITE, ...(keys?.mldsa ? [MLDSA_POC_CRYPTOSUITE] : [])],
     verificationMethod: issuer ? `${issuer}/v1/keys` : null,
     note: keys ? "credentials issued by this service verify against these keys; third-party attestations resolve their own verification method" : "no issuer key is configured on this deployment: nothing is issued here and recorded attestations still verify — set VC_ISSUER_ID + VC_ISSUER_JWK (`npx wrangler secret put`) to enable issuance",
-    keys: Object.entries(keys?.publicJwks ?? {}).map(([kid, jwk]) => ({ kid, kty: jwk.kty, crv: jwk.crv, x: jwk.x, use: "assertionMethod" })),
+    keys: Object.entries(keys?.publicJwks ?? {}).map(([kid, jwk]) => publishedJwk(kid, jwk)),
   }, 200, { "cache-control": "public, max-age=300" });
 }
 
