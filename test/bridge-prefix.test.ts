@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { GitHubBridge } from "../src/bridge.js";
 
-type Call = { url: string; method: string; body: unknown };
+type Call = { url: string; method: string; body: unknown; headers?: Record<string, string> };
 
 function fakeGitHub() {
   const calls: Call[] = [];
@@ -16,7 +16,7 @@ function fakeGitHub() {
     const url = String(input);
     const method = init?.method ?? "GET";
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-    calls.push({ url, method, body });
+    calls.push({ url, method, body, headers: (init?.headers ?? {}) as Record<string, string> });
     const ok = (obj: unknown) => new Response(JSON.stringify(obj), { status: 200, headers: { "content-type": "application/json" } });
     if (method === "GET" && /\/git\/ref\/heads\//.test(url)) return ok({ object: { sha: "base-sha" } });
     if (method === "POST" && url.endsWith("/git/refs")) return ok({});
@@ -25,6 +25,7 @@ function fakeGitHub() {
     if (method === "POST" && url.endsWith("/git/commits")) return ok({ sha: "commit-sha" });
     if (method === "PATCH" && /\/git\/refs\/heads\//.test(url)) return ok({});
     if (method === "POST" && url.endsWith("/pulls")) return ok({ html_url: "https://github.com/o/r/pull/1" });
+    if (method === "PUT" && /\/pulls\/\d+\/merge$/.test(url)) return ok({ sha: "merge-sha" });
     throw new Error(`fakeGitHub: unexpected ${method} ${url}`);
   }) as typeof fetch;
   return { calls, restore: () => { globalThis.fetch = original; } };
@@ -46,6 +47,7 @@ describe("GitHubBridge GH_REPOS mapping", () => {
     const tree = fake.calls.find((c) => c.method === "POST" && c.url.endsWith("/git/trees"));
     expect(tree?.url).toBe("https://api.github.com/repos/oimlsmart/vocab/git/trees");
     expect((tree?.body as { tree: { path: string }[] }).tree.map((t) => t.path)).toEqual(["datasets/vim-2012/concepts/1.1.yaml"]);
+    expect(tree?.headers?.["user-agent"]).toBe("glossarist-server");
 
     const pr = fake.calls.find((c) => c.method === "POST" && c.url.endsWith("/pulls"));
     expect((pr?.body as { body: string }).body).toContain("- `datasets/vim-2012/concepts/1.1.yaml`");
@@ -64,5 +66,18 @@ describe("GitHubBridge GH_REPOS mapping", () => {
     fake = fakeGitHub();
     const bridge = new GitHubBridge("tok", {});
     await expect(bridge.open(input)).rejects.toThrow(/no GitHub repo mapped for register vim-2012/);
+  });
+
+  it("merges the pull number parsed from the pr_url (not the proposal UUID)", async () => {
+    fake = fakeGitHub();
+    const bridge = new GitHubBridge("tok", { "vim-2012": "oimlsmart/vocab#datasets/vim-2012" });
+    const merged = await bridge.merge({
+      proposalId: "f871b2df-8e32-4a5b-8a7a-d340629e8f41",
+      register: "vim-2012",
+      branch: "https://github.com/oimlsmart/vocab/pull/123",
+    });
+    expect(merged.sha).toBe("merge-sha");
+    const put = fake.calls.find((c) => c.method === "PUT");
+    expect(put?.url).toBe("https://api.github.com/repos/oimlsmart/vocab/pulls/123/merge");
   });
 });
