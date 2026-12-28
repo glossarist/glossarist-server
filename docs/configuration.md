@@ -29,7 +29,7 @@ mounts, the KV namespace id at the switch).
 | Secret | Required | Purpose |
 |---|---|---|
 | `ADMIN_TOKEN` | yes | Admin/editorial gates; the batched upload route. |
-| `GH_TOKEN`, `GH_REPOS` | optional | Proposal publish-merge into the dataset repo (`{"repo": "owner/repo"}`). |
+| `GH_TOKEN`, `GH_REPOS` | optional | Proposal publish-merge into the dataset repo (`{"<register>": "owner/repo"}`; add a `#path/prefix` — `"owner/repo#datasets/vim-2012"` — when the register lives in a subdirectory of a shared dataset repository). |
 | `OIDC_ISSUER` | optional | Editorial OIDC role binding (subjects declared per register); when set, also published as the authorization server in the MCP OAuth Protected Resource Metadata (`/.well-known/oauth-protected-resource/mcp`). |
 | `VC_ISSUER_ID`, `VC_ISSUER_JWK` | optional | Verifiable-credential issuance (issuer id; `{ed25519: JWK, mldsa?: JWK}`). |
 | `PRODUCT_WEBHOOKS` | optional | Product-webhook subscriptions JSON `[{id, url, secret, events?}]`; signed deliveries from the `webhook_deliveries` outbox (see `docs/contracts.md`). |

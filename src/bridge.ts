@@ -36,13 +36,31 @@ function toBase64(text: string): string {
   return btoa(bin);
 }
 
+/** A mapped dataset repository: `owner/repo` (repository root) or
+ *  `owner/repo#path/prefix` — the register's directory inside a shared
+ *  dataset repository (e.g. `oimlsmart/vocab#datasets/vim-2012`: the
+ *  rendered `concepts/<uuid>.yaml` files land under that prefix). */
+type RepoTarget = { repo: string; prefix: string };
+
+function parseRepoTarget(raw: string): RepoTarget {
+  const hash = raw.indexOf("#");
+  if (hash < 0) return { repo: raw.trim(), prefix: "" };
+  return {
+    repo: raw.slice(0, hash).trim(),
+    prefix: raw.slice(hash + 1).trim().replace(/^\/+|\/+$/g, ""),
+  };
+}
+
 /** GitHub PR bridge — requires GH_TOKEN plus the per-register repo mapping (GH_REPOS). */
 export class GitHubBridge implements ProposalBridge {
   constructor(private readonly token: string, private readonly repoByRegister: Record<string, string>) {}
+  private targetFor(register: string): RepoTarget {
+    const raw = this.repoByRegister[register];
+    if (!raw) throw new Error(`bridge: no GitHub repo mapped for register ${register}`);
+    return parseRepoTarget(raw);
+  }
   private repoFor(register: string): string {
-    const repo = this.repoByRegister[register];
-    if (!repo) throw new Error(`bridge: no GitHub repo mapped for register ${register}`);
-    return repo;
+    return this.targetFor(register).repo;
   }
   private api(repo: string, path: string, init: RequestInit): Promise<Response> {
     return fetch(`https://api.github.com/repos/${repo}${path}`, {
@@ -105,15 +123,20 @@ export class GitHubBridge implements ProposalBridge {
   }
 
   async open(input: BridgeInput): Promise<BridgeOpen> {
-    const repo = this.repoFor(input.register);
+    const target = this.targetFor(input.register);
+    const repo = target.repo;
     const branch = `proposals/${input.proposalId}`;
-    if (input.files && input.files.length > 0) {
-      await this.prepareBranch(repo, branch, "main", input.files, `Proposal ${input.proposalId}: ${input.title}`);
+    const files = (input.files ?? []).map((f) => ({
+      path: target.prefix ? `${target.prefix}/${f.path}` : f.path,
+      content: f.content,
+    }));
+    if (files.length > 0) {
+      await this.prepareBranch(repo, branch, "main", files, `Proposal ${input.proposalId}: ${input.title}`);
     }
     // The change rendering (YAML diff on the branch) is the glossarist-ruby
     // bridge CLI's contract (#285); this call opens the PR for that branch.
-    const body = input.files && input.files.length > 0
-      ? JSON.stringify(input.changes, null, 2) + "\n\nRendered files:\n" + input.files.map((f) => `- \`${f.path}\``).join("\n")
+    const body = files.length > 0
+      ? JSON.stringify(input.changes, null, 2) + "\n\nRendered files:\n" + files.map((f) => `- \`${f.path}\``).join("\n")
       : JSON.stringify(input.changes, null, 2);
     const res = await this.api(repo, "/pulls", {
       method: "POST",
