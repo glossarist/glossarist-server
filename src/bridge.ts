@@ -78,7 +78,7 @@ export class GitHubBridge implements ProposalBridge {
    */
   private async prepareBranch(repo: string, branch: string, base: string, files: BridgeFile[], message: string): Promise<void> {
     const refRes = await this.api(repo, `/git/ref/heads/${base}`, { method: "GET" });
-    if (!refRes.ok) throw new Error(`bridge: cannot read base branch ${base} (${refRes.status})`);
+    if (!refRes.ok) throw new Error(`bridge: cannot read base branch ${base} (${refRes.status}: ${(await refRes.text()).slice(0, 200)})`);
     const ref = (await refRes.json()) as { object: { sha: string } };
     const baseSha = ref.object.sha;
 
