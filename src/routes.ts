@@ -30,6 +30,7 @@ import { protectedResourceMetadataEndpoint } from "./oauth-protected-resource.js
 import { adminProductEvent } from "./product-webhooks.js";
 import { conceptRelations } from "./concept-relations.js";
 import { conceptLineage } from "./concept-lineage.js";
+import { registerFeedEndpoint } from "./register-feed.js";
 
 /** GET /profile — the GLOSS SKOS profile (W3C Profiles Vocabulary), served
  *  from the site's public tree as Turtle. The file is the one published in
@@ -291,6 +292,7 @@ export const routes: Route[] = [
   ["GET", /^\/v1\/registers\/[^/]+$/, registerOne],
   ["GET", /^\/v1\/registers\/[^/]+\/workflow$/, workflowEndpoint],
   ["PUT", /^\/v1\/registers\/[^/]+\/workflow$/, workflowEndpoint],
+  ["GET", /^\/v1\/registers\/[^/]+\/feed$/, registerFeedEndpoint],
   ["POST", /^\/v1\/proposals$/, createProposal],
   ["GET", /^\/v1\/proposals$/, listProposals],
   ["GET", /^\/v1\/proposals\/[^/]+$/, getProposal],

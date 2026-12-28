@@ -25,6 +25,7 @@ and may change). Codes currently emitted by `src/`:
 | `ask_failed` | 502 | AI Search query failed |
 | `bad_batch` | 400 | The uploaded batch is not valid NDJSON / exceeds a batch limit |
 | `bridge_unavailable` | 503 | No PR bridge configured for this register |
+| `feed-not-available` | 404 | The ingested build carries no Atom feed for the register (`detail` names the build id) — no feed is synthesized |
 | `forbidden` | 403 | The authenticated subject lacks the required role |
 | `format_not_offered` | 406 | This document is offered as JSON-LD or Turtle only |
 | `internal` | 500 | Internal error |
@@ -71,7 +72,7 @@ Statuses follow the standard meanings (400 bad request, 401 unauthenticated,
 
 ## API stability policy
 
-`/v1` is additive-only: new endpoints and new response fields ship continuously, field names are never reused, and deprecations carry a sunset date before removal. A breaking change requires a new API version (`/v2`) with an overlap window. The machine-readable changelog is served at `GET /changelog` (`{ api, policy, releases[] }`), alongside the versioned OpenAPI document (`GET /openapi.json`, currently 1.3.4).
+`/v1` is additive-only: new endpoints and new response fields ship continuously, field names are never reused, and deprecations carry a sunset date before removal. A breaking change requires a new API version (`/v2`) with an overlap window. The machine-readable changelog is served at `GET /changelog` (`{ api, policy, releases[] }`), alongside the versioned OpenAPI document (`GET /openapi.json`, currently 1.3.6).
 
 ## `?lang=` semantics
 
@@ -247,3 +248,54 @@ Expanded entries join the prompt as
 and are returned in `citations` with `score: null` and
 `via: {register, uuid, predicate, direction}`. `?graph=off` is the A/B control
 (the flat RAG); `test/ask-graph.test.ts` compares both prompts and citations.
+
+## Register Atom change feed (`/v1/registers/{id}/feed`, #243)
+
+`GET /v1/registers/{id}/feed` serves the register's Atom 1.0 change feed
+straight from the ingested build: concept-browser emits
+`data/<register>/feed.xml` at build time (one entry per edition when the
+deployment models edition lineage, otherwise a single current-edition entry;
+`atom:id` values from the register's `uriBase`, `updated` = build time, each
+entry's `rel="alternate"` the edition's dataset page and its bulk formats as
+`rel="enclosure"` links) and the ingest uploads that tree to R2 under the
+same immutable build prefix the static site serves (`builds/<build_id>/
+site/<mount>/data/<id>/feed.xml`, the browser mount first, then the other
+declared mounts). The feed's bytes are served exactly as the build emitted
+them — never re-serialized, and never synthesized: a build produced before
+the emitter answers `404` with `type:
+https://glossarist.org/problems/feed-not-available` and a `detail` naming
+the build id; an unknown register answers the shared `unknown_register`
+problem; no ingested build answers `503 not_ingested`.
+
+Content negotiation: `application/atom+xml`, `application/xml` and `text/xml`
+(and a wildcard or absent `Accept`) return the XML as
+`application/atom+xml; charset=utf-8`; `application/json` returns the parsed
+projection `{register, build, updated, entries: [{id, title, updated,
+alternate, enclosures: [{href, type, length}]}]}`; anything else (e.g.
+`text/turtle`, `application/ld+json`) is refused with the API's `406
+format_not_offered`. Both representations carry `ETag`/`If-None-Match` (304),
+`Last-Modified` (the bucket object's write time, the build's `generated_at`
+when absent), `Vary: accept`, and `Link: <dataset page>; rel="alternate"`
+(the feed's own alternate link, else `/<mount>/dataset/<id>`).
+
+Discovery carries the same feed wherever the feed exists — presence is read
+from the bucket at request time, so an older build is reported as it is:
+`/dcat` emits a `dcat:distribution` (`dcat:mediaType application/atom+xml`,
+`dcat:accessURL` the feed URL) for each register the build has a feed for (no
+entry otherwise), `/llms.txt` lists one feed URL per such register, and the
+MCP `register_feed` tool (`{register}` → the same JSON projection, honest
+`isError` refusals otherwise) returns the parsed entries. OpenAPI documents
+the path (`RegisterFeed` schema) and `/docs` lists it with the rest of the
+register routes. `test/register-feed.test.ts` covers all of it against a
+fixture build carrying the emitter's feed.
+
+Manual golden check (the feed exists only on builds produced by a
+concept-browser release that emits it, so the deployment-agnostic core suite
+has no honest fixed expectation): on a deployment ingested from such a build,
+`curl -sI -H 'Accept: application/atom+xml' $BASE/v1/registers/<id>/feed`
+answers `200` with `content-type: application/atom+xml; charset=utf-8`, an
+`ETag`, and `Link: …; rel="alternate"`; repeating with `If-None-Match: <etag>`
+answers `304`; `-H 'Accept: application/json'` answers the `RegisterFeed`
+document; on an older build the same request answers `404` with
+`type: https://glossarist.org/problems/feed-not-available` naming the build.
+

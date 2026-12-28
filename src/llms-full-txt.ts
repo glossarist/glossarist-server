@@ -1,6 +1,7 @@
 // /llms-full.txt — the extended AI-crawler index: everything a model or agent
 // needs to consume the register without guessing. Companion to /llms.txt.
 import type { Env } from "./types.js";
+import { registersWithFeed } from "./register-feed.js";
 
 const CORS = {
   "access-control-allow-origin": "*",
@@ -20,6 +21,7 @@ export async function llmsFullTxt(_req: Request, env: Env): Promise<Response> {
   ).all();
   const meta = await env.DB.prepare("SELECT key, value FROM meta WHERE key IN ('build_id', 'generated_at', 'lineage_coverage', 'shacl_pass', 'site_config')").all();
   const m = Object.fromEntries((meta.results as { key: string; value: string }[]).map((r) => [r.key, r.value]));
+  const feedRegisters = new Set(await registersWithFeed(env, (regs.results as unknown as Record<string, string>[]).map((r) => r.id), m.build_id));
 
   let title = "Glossarist Vocabulary Service";
   try { title = JSON.parse(m.site_config || "{}").title || title; } catch { /* neutral */ }
@@ -34,7 +36,8 @@ export async function llmsFullTxt(_req: Request, env: Env): Promise<Response> {
     "- Concept identifiers: GET /id/{register}/concept/{uuid} — content-negotiated (JSON-LD default; Accept: text/turtle for Turtle).",
     "- Search: GET /v1/search?q=… (keyword) or &semantic=true (vector, cross-lingual when lang omitted).",
     "- Query: GET /sparql?query=… (SPARQL 1.1 subset, read-only; SELECT/ASK → SPARQL JSON, CONSTRUCT/DESCRIBE → Turtle; property paths incl. ^inverse and elt+/elt?).",
-    "- Agents: POST /mcp (Model Context Protocol; tools: list_registers, search_concepts, search_concepts_semantic, get_concept, get_lineage, list_editions, resolve_citation).",
+    "- Agents: POST /mcp (Model Context Protocol; tools: list_registers, search_concepts, search_concepts_semantic, get_concept, get_lineage, list_editions, resolve_citation, resolve_entity, ask_register, search_all, register_feed).",
+    "- Change feeds: GET /v1/registers/{id}/feed — the register's Atom 1.0 feed from the ingested build (application/atom+xml; Accept: application/json for the parsed entries); 404 feed-not-available names the build when it carries none.",
     "- Catalogue: GET /dcat (DCAT 3). Provenance: GET /prov (PROV-O). Ontology: GET /ontologies/gloss (+ SHACL shapes at /ontologies/gloss-shacl).",
     "- API reference: GET /openapi.json (OpenAPI 3.1; the full surface incl. editorial + items). Events/streaming: GET /asyncapi.json. Conformance: GET /conformance.",
     "- Editorial workflow (FERIN register procedure): GET /v1/item-classes (registry — glossary/unit/quantity; data plane per-class flag-gated), GET /v1/proposals + GET /v1/proposals/{id} (change requests with append-only event logs; lifecycle draft → submitted → under-review → accepted = PR merge to the dataset repo). Writes are proposals only — the server is a read-only projection of the git SSOT; identity gates are admin-token today, OAuth role binding pending.",
@@ -53,6 +56,7 @@ export async function llmsFullTxt(_req: Request, env: Env): Promise<Response> {
     lines.push(`### ${r.title} (${r.id})`);
     lines.push(`- edition ${r.edition ?? "—"} · series ${r.series ?? "—"} · ${r.concept_count} concepts · languages ${r.languages}`);
     lines.push(`- concept index: /v1/registers/${r.id}/concepts?limit=50`);
+    if (feedRegisters.has(r.id)) lines.push(`- change feed: /v1/registers/${r.id}/feed (Atom 1.0)`);
     lines.push(`- published artifacts: ${r.uri_base}`);
     lines.push("");
   }

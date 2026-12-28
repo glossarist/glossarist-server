@@ -7,6 +7,7 @@ import { iri, literal, type Quad, type Term } from "glossarist-sparql";
 import type { Env } from "./types.js";
 import { problem } from "./http.js";
 import { rdfResponse, PREFIXES } from "./linked-data.js";
+import { registersWithFeed } from "./register-feed.js";
 
 const EXPORT_FORMATS: { slug: string; media: string }[] = [
   { slug: "jsonld", media: "application/ld+json" },
@@ -79,7 +80,12 @@ export async function dcatEndpoint(req: Request, env: Env): Promise<Response> {
   }
 
   const datasetIris: Term[] = [];
-  for (const r of regs.results as unknown as RegRow[]) {
+  // A register's Atom change feed is a distribution too — but only where the
+  // ingested build actually carries one (older builds predate the emitter);
+  // presence is read from the bucket, never assumed.
+  const regRows = regs.results as unknown as RegRow[];
+  const feedRegisters = new Set(await registersWithFeed(env, regRows.map((r) => r.id), m.build_id));
+  for (const r of regRows) {
     const ds = datasetIri(r.id);
     datasetIris.push(ds);
     add(cat, iri(`${PREFIXES.dcat}dataset`), ds);
@@ -99,6 +105,16 @@ export async function dcatEndpoint(req: Request, env: Env): Promise<Response> {
       add(dist, iri(`${PREFIXES.dct}title`), lit(`${r.title} — ${f.slug} export`));
       add(dist, iri(`${PREFIXES.dct}format`), iri(`https://www.iana.org/assignments/media-types/${f.media}`));
       add(dist, iri(`${PREFIXES.dcat}accessURL`), iri(`${base}/v1/registers/${r.id}/exports/${f.slug}`));
+      add(dist, iri(`${PREFIXES.dct}rights`), lit(rights));
+    }
+    if (feedRegisters.has(r.id)) {
+      const dist = iri(`${base}/dcat#dist/${r.id}/feed`);
+      add(ds, iri(`${PREFIXES.dcat}distribution`), dist);
+      add(dist, iri(`${PREFIXES.rdf}type`), iri(`${PREFIXES.dcat}Distribution`));
+      add(dist, iri(`${PREFIXES.dct}title`), lit(`${r.title} — Atom change feed`));
+      add(dist, iri(`${PREFIXES.dct}format`), iri("https://www.iana.org/assignments/media-types/application/atom+xml"));
+      add(dist, iri(`${PREFIXES.dcat}mediaType`), literal("application/atom+xml"));
+      add(dist, iri(`${PREFIXES.dcat}accessURL`), iri(`${base}/v1/registers/${r.id}/feed`));
       add(dist, iri(`${PREFIXES.dct}rights`), lit(rights));
     }
   }
