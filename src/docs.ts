@@ -111,7 +111,7 @@ ${fontCss}
   var root = document.getElementById("ops");
   var GROUPS = [
     ["Registers & concepts", function(p){ return /^\\/v1\\/(registers|concepts|editions|sources|item)/.test(p) || p.indexOf("/id/")===0; }],
-    ["Search & Ask", function(p){ return /^\\/v1\\/(search|suggest|ask)/.test(p); }],
+    ["Search & Ask", function(p){ return /^\\/v1\\/(search|suggest|ask|alignment)/.test(p); }],
     ["SPARQL & linked data", function(p){ return /^\\/(sparql|dcat|prov|profile|ontologies)/.test(p); }],
     ["Agents & discovery", function(p){ return /^\\/(mcp|llms|openapi|asyncapi|docs|healthz|$)/.test(p) && p!=="/v1/proposals"; }],
     ["Trust & credentials", function(p){ return /^\\/v1\\/(keys|entities)/.test(p) || p==="/conformance" || p.indexOf("/credentials")>=0 || p.indexOf("/attestations")>=0 || p.indexOf("/verify")>=0; }],

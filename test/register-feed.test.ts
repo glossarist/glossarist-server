@@ -421,7 +421,11 @@ describe("OpenAPI + /docs carry the route", () => {
   it("the changelog carries the additive 1.3.6 entry", async () => {
     const res = await get(makeEnv(), "/changelog");
     const body = await res.json() as { releases: { version: string; changes: { note: string }[] }[] };
+    // the newest release tracks the OpenAPI version; the feed entry stays in
+    // the history after later additive releases
     expect(body.releases[0]!.version).toBe(doc.info.version);
-    expect(body.releases[0]!.changes.map((c) => c.note).join(" ")).toContain("/v1/registers/{id}/feed");
+    const entry = body.releases.find((r) => r.version === "1.3.6");
+    expect(entry).toBeDefined();
+    expect(entry!.changes.map((c) => c.note).join(" ")).toContain("/v1/registers/{id}/feed");
   });
 });

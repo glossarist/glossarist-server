@@ -15,6 +15,14 @@ export function changelogDocument(): Record<string, unknown> {
     policy: API_STABILITY_POLICY,
     releases: [
       {
+        version: "1.3.7",
+        date: "2026-12-28",
+        changes: [
+          { kind: "added", note: "GET /v1/alignment/candidates?register=a&target=b — semantic cross-register alignment candidates (glossarist-server#244): a bounded sample of register a's concepts (up to 25 per request, deterministic natural-id order) is embedded and searched semantically against target register b (Vectorize, register-filtered, namespace = lang when given) and merged with a label-match arm (designation normalization: NFKC, case, punctuation and whitespace folded; parenthetical qualifiers folded at score 0.9). A label match outranks a vector-only match. Candidate fields follow the Ruby finder — concept_a_uuid, concept_a_id, concept_b_uuid, concept_b_id, language, term, term_a, term_b, score, definition_similarity, suggested_type (exact_match when definition_similarity >= 0.6 else close_match), ambiguous — plus source (label | vector | both), paste-ready related entries (related_entry_a/b) and ready POST /v1/proposals payloads (proposal_a/b; accepted candidates become related entries through the existing proposal API — no direct writes). Paginated by cursor (source offset), limit capped at 50, daily budget 429 alignment_budget (ALIGNMENT_DAILY_BUDGET, default 300)." },
+          { kind: "added", note: "MCP tool alignment_candidates returns the same bounded report; the MCP server card lists it. OpenAPI documents the path and the AlignmentCandidate(sReport) schemas." },
+        ],
+      },
+      {
         version: "1.3.6",
         date: "2026-12-28",
         changes: [

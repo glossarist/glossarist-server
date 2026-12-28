@@ -20,6 +20,8 @@ and may change). Codes currently emitted by `src/`:
 
 | Code | Status | Meaning |
 |---|---|---|
+| `alignment_budget` | 429 | The daily alignment-candidate budget is used up (`ALIGNMENT_DAILY_BUDGET`, default 300; resets daily) |
+| `alignment_failed` | 502 | The embedding or vector query on the alignment route failed |
 | `ask_budget` | 429 | The daily answer budget is used up |
 | `ask_disabled` | 409 | Ask-the-register is not enabled on this deployment |
 | `ask_failed` | 502 | AI Search query failed |
@@ -30,7 +32,10 @@ and may change). Codes currently emitted by `src/`:
 | `format_not_offered` | 406 | This document is offered as JSON-LD or Turtle only |
 | `internal` | 500 | Internal error |
 | `invalid_attestation` | 400 | `attestation` must be the envelope `{credential (signed), proofSuite, validFrom?, validTo?, statusList?}` |
+| `invalid_cursor` | 400 | The alignment cursor is not a non-negative integer offset |
 | `invalid_json` | 400 | Request body must be JSON |
+| `invalid_limit` | 400 | The alignment `limit` is not a number (it is clamped 1..50) |
+| `invalid_min_score` | 400 | The alignment `min_score` is not a number |
 | `invalid_proposal` | 400 | `register` and `title` are required |
 | `invalid_transition` | 409 | The transition is not legal from the proposal's current state |
 | `invalid_workflow_spec` | 422 | Workflow specification failed validation |
@@ -51,6 +56,7 @@ and may change). Codes currently emitted by `src/`:
 | `sparql_syntax` | 400 | SPARQL syntax error |
 | `sparql_timeout` | 408 | Query exceeded the wall-clock deadline |
 | `suite_unavailable` | 409 | The requested proof suite is not available on this deployment |
+| `target_required` | 400 | The alignment route's `target` query parameter is required |
 | `unauthorized` | 401 | Authentication is required (admin token or OIDC bearer) |
 | `unknown_concept` | 404 | Unknown concept |
 | `unknown_entity` | 404 | Unknown entity |
@@ -72,7 +78,7 @@ Statuses follow the standard meanings (400 bad request, 401 unauthenticated,
 
 ## API stability policy
 
-`/v1` is additive-only: new endpoints and new response fields ship continuously, field names are never reused, and deprecations carry a sunset date before removal. A breaking change requires a new API version (`/v2`) with an overlap window. The machine-readable changelog is served at `GET /changelog` (`{ api, policy, releases[] }`), alongside the versioned OpenAPI document (`GET /openapi.json`, currently 1.3.6).
+`/v1` is additive-only: new endpoints and new response fields ship continuously, field names are never reused, and deprecations carry a sunset date before removal. A breaking change requires a new API version (`/v2`) with an overlap window. The machine-readable changelog is served at `GET /changelog` (`{ api, policy, releases[] }`), alongside the versioned OpenAPI document (`GET /openapi.json`, currently 1.3.7).
 
 ## `?lang=` semantics
 
@@ -298,4 +304,91 @@ answers `200` with `content-type: application/atom+xml; charset=utf-8`, an
 answers `304`; `-H 'Accept: application/json'` answers the `RegisterFeed`
 document; on an older build the same request answers `404` with
 `type: https://glossarist.org/problems/feed-not-available` naming the build.
+
+## Semantic cross-register alignment candidates (`/v1/alignment/candidates`, #244)
+
+`GET /v1/alignment/candidates?register=a&target=b[&lang=…][&limit=…][&cursor=…][&min_score=…]`
+is the server-side companion of the Ruby alignment finder
+(glossarist-ruby#325 slice 1, `glossarist align-candidates`): it proposes
+mapping edges between two registers that word the same concept differently
+(paraphrase) or in different languages. Read-only — nothing but the D1
+budget counter is written.
+
+**Bounded sampling.** Per request at most 25 source concepts of `register`
+(`sample_cap`, `ALIGNMENT_SAMPLE_CAP`) are sampled in deterministic
+natural-id order (`concepts.uuid_sort, uuid`); `cursor` is the opaque source
+offset taken from `next_cursor` (`null` when the register is exhausted).
+`sampled` is the sample size this page, `concept_count_a`/`concept_count_b`
+the register concept counts.
+
+**Two arms, merged.**
+
+- *Vector arm* — each sampled concept's designation + definition (in `lang`
+  when given, else `eng`, else the concept's first language) is embedded
+  with bge-m3 (one Workers AI call for the batch) and queried against the
+  target register's Vectorize namespace (`filter: { register: target }`,
+  `namespace: lang` when given, `topK = 5`
+  (`ALIGNMENT_VECTOR_TOP_K`)). For vector-only candidates `score` is the
+  Vectorize cosine similarity (rounded to 4 decimals).
+- *Label arm* — the Ruby `LabelNormalizer` ported to `src/alignment.ts`:
+  NFKC, lowercase, punctuation → space, whitespace collapsed; `fold`
+  additionally drops parenthetical qualifiers with a linear scan. A shared
+  normalized key scores `1.0` (exact label) or `0.9` (qualifier-folded); the
+  target register's designations are scanned for the sample's languages up
+  to `ALIGNMENT_LABEL_SCAN_CAP` (10,000) rows — a truncated scan is reported
+  in `notes`.
+- Merge: a pair matched by both arms becomes `source: "both"` (keeping the
+  label score); `source` is `"label"` or `"vector"` otherwise. A pair matched
+  by more than one shared label key (e.g. both the exact and the folded key)
+  is emitted once, the stronger score winning. Label matches
+  (label | both) outrank vector-only matches; within an arm the stronger
+  score first, then `language`, `term`, `concept_a_uuid`, `concept_b_uuid`.
+
+**Candidate shape** (the Ruby finder's fields plus `source` and the bridge
+fields): `concept_a_uuid`, `concept_a_id`, `concept_b_uuid`, `concept_b_id`,
+`language`, `term` (shared normalized key; the normalized source
+designation for vector-only matches), `term_a`, `term_b`, `score`,
+`definition_similarity` (definition token Jaccard 0..1),
+`suggested_type` (`exact_match` when `definition_similarity >= 0.6`, else
+`close_match`), `ambiguous` (homonym on either side), `source`
+(`label | vector | both`), `related_entry_a` / `related_entry_b` (the
+paste-ready `related` entry each side points at the other:
+`{type, content: {lang: term}, ref: {source: <other register>, id: <other
+concept uuid>}}`) and `proposal_a` / `proposal_b` (ready `POST /v1/proposals`
+bodies, see below). `min_score` drops candidates below the threshold.
+
+**Pagination and `limit`.** The response is the report shape
+`{register, target, languages, concept_count_a, concept_count_b,
+candidates, next_cursor, sampled, limit, sample_cap, candidates_total,
+notes}`. `limit` (default 20, hard cap 50) slices the sorted candidate list
+of that page; `candidates_total` is the count before the slice (and a note
+says how many were withheld). `next_cursor` advances the source sample.
+
+**Rate limit.** The same daily-budget mechanism as `/v1/ask`: D1 meta
+`alignment_daily` (`{day, n}`) against `ALIGNMENT_DAILY_BUDGET` (default
+300 requests/day, approximate across isolates); exhausted → `429
+alignment_budget`. Bad parameters answer `400` (`register_required`,
+`target_required`, `invalid_limit`, `invalid_cursor`, `invalid_min_score`);
+an unknown register or target answers the shared `404 unknown_register`;
+an embedding/vector failure answers `502 alignment_failed`.
+
+**Proposal bridge (no direct writes).** An accepted candidate becomes a
+`related` entry of type `exact_match`/`close_match` (external
+`ConceptReference`) only through the existing proposal API —
+`POST /v1/proposals` (identity-gated). `src/alignment-proposal.ts` builds
+the ready payload `{register, title: "Related: <term> ↔ <other id>",
+changes: [{op: "update", uuid, data}]}` where `data` is a whole-concept-doc
+wire payload carrying `gl:identifier`, `gl:localizedConcept` (a minimal
+seed of the change's language and designation) and `gl:related`;
+`changesToFiles` renders it to
+`concepts/<uuid>.yaml` with the related entry at the head doc's top-level
+`related:` in the v3 dataset shape (`{type, ref: {source, id}, content}`).
+The `proposal_a` / `proposal_b` fields of each candidate are exactly this
+payload for each side (post them as-is with the reviewer's credentials).
+
+**MCP.** `alignment_candidates` (`{register, target, lang?, limit?, cursor?,
+min_score?}`) returns the same report as JSON text; refusals are honest
+`isError: true` results. `test/alignment-candidates.test.ts` covers the
+route, both arms, merging, pagination, bounds, budgets, the MCP tool and the
+proposal bridge over real SQLite.
 

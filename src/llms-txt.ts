@@ -21,6 +21,7 @@ export async function llmsTxt(_req: Request, env: Env): Promise<Response> {
     "- [Interactive API explorer](/docs): try every GET endpoint and copy curl commands (backed by /openapi.json)",
     "- [Vocab API](/openapi.json): REST over registers, concepts, lineage, relations, sources, exports, item classes, editorial workflow",
     "- [Register change feeds](/v1/registers/{id}/feed): Atom 1.0 per register (application/atom+xml; Accept: application/json for the parsed entries)",
+    "- [Alignment candidates](/v1/alignment/candidates?register={a}&target={b}): semantic + label cross-register mapping candidates (bounded, paginated, read-only)",
     "- [SPARQL endpoint](/sparql): SPARQL 1.1 subset (read-only) — GET /sparql?query=…",
     "- [MCP](/mcp): Model Context Protocol over Streamable HTTP (JSON-RPC 2.0)",
     "- [Concept IRIs](/id/{register}/concept/{uuid}): dereferenceable, content-negotiated",
