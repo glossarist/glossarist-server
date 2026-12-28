@@ -119,6 +119,7 @@ const cfg = {
   main: "src/index.ts",
   workers_dev: !ROUTE,
   compatibility_date: "2026-11-01",
+  compatibility_flags: ["webcrypto_modern_algorithms"],
   observability: { enabled: true, head_sampling_rate: 1 },
   ...(ROUTE ? { routes: [{ pattern: ROUTE, custom_domain: true }] } : {}),
   assets: { directory: "./public", binding: "ASSETS" },

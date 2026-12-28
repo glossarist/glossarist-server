@@ -61,6 +61,7 @@ const cfg = {
   name: "glossarist-local",
   main: resolve(ROOT, "src/index.ts"),
   compatibility_date: "2026-11-01",
+  compatibility_flags: ["webcrypto_modern_algorithms"],
   assets: { directory: resolve(ROOT, "public"), binding: "ASSETS" },
   d1_databases: [{ binding: "DB", database_name: "glossarist-local", database_id: "00000000-0000-0000-0000-000000000000" }],
   r2_buckets: [{ binding: "ARTIFACTS", bucket_name: "glossarist-local-artifacts" }],
