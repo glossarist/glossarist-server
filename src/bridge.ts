@@ -65,7 +65,7 @@ export class GitHubBridge implements ProposalBridge {
   private api(repo: string, path: string, init: RequestInit): Promise<Response> {
     return fetch(`https://api.github.com/repos/${repo}${path}`, {
       ...init,
-      headers: { authorization: `Bearer ${this.token}`, "content-type": "application/json", accept: "application/vnd.github+json", ...(init.headers ?? {}) },
+      headers: { authorization: `Bearer ${this.token}`, "content-type": "application/json", accept: "application/vnd.github+json", "user-agent": "glossarist-server", ...(init.headers ?? {}) },
     });
   }
 
@@ -148,9 +148,12 @@ export class GitHubBridge implements ProposalBridge {
   }
   async merge(input: { proposalId: string; register: string; branch: string }): Promise<BridgeMerge> {
     const repo = this.repoFor(input.register);
-    const res = await fetch(`https://api.github.com/repos/${repo}/pulls/${input.proposalId}/merge`, {
+    // `branch` carries the proposal's pr_url (…/pull/<n>) from the proposal
+    // row; the merge endpoint takes the pull NUMBER, not the proposal UUID.
+    const prNumber = /\/pull\/(\d+)/.exec(input.branch)?.[1] ?? (/^\d+$/.test(input.branch) ? input.branch : input.proposalId);
+    const res = await fetch(`https://api.github.com/repos/${repo}/pulls/${prNumber}/merge`, {
       method: "PUT",
-      headers: { authorization: `Bearer ${this.token}`, "content-type": "application/json", accept: "application/vnd.github+json" },
+      headers: { authorization: `Bearer ${this.token}`, "content-type": "application/json", accept: "application/vnd.github+json", "user-agent": "glossarist-server" },
       body: JSON.stringify({ merge_method: "squash" }),
     });
     if (!res.ok) throw new Error(`bridge: GitHub merge failed (${res.status})`);
