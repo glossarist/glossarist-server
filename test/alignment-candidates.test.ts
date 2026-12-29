@@ -66,6 +66,57 @@ class MemVectorize {
   }
 }
 
+/** In-memory R2 stub over build site objects (the served concept wire docs). */
+class MemR2 {
+  objects = new Map<string, string>();
+  async get(key: string) {
+    const text = this.objects.get(key);
+    if (text === undefined) return null;
+    return { json: async () => JSON.parse(text), text: async () => text };
+  }
+}
+
+/** Seed the served wire documents (gl: JSON-LD) for every seeded concept from its designations. */
+function seedWireDocs(r2: MemR2, db: SqliteD1) {
+  const rows = db.db.prepare("SELECT register, uuid, lang, designation FROM designations ORDER BY register, uuid, lang").all() as {
+    register: string; uuid: string; lang: string; designation: string;
+  }[];
+  const byConcept = new Map<string, { register: string; uuid: string; langs: Record<string, unknown> }>();
+  for (const row of rows) {
+    const key = `${row.register}\u0000${row.uuid}`;
+    let c = byConcept.get(key);
+    if (!c) {
+      c = { register: row.register, uuid: row.uuid, langs: {} };
+      byConcept.set(key, c);
+    }
+    c.langs[row.lang] = {
+      "gl:languageCode": row.lang,
+      "gl:designation": [{ "@type": "gl:Expression", "gl:normativeStatus": "preferred", "gl:term": row.designation }],
+    };
+  }
+  for (const c of byConcept.values()) {
+    const doc = {
+      "@context": { gloss: "https://www.glossarist.org/ontologies/" },
+      "@type": "gl:Concept",
+      "gl:identifier": c.uuid,
+      "gl:localizedConcept": c.langs,
+    };
+    r2.objects.set(`builds/b1/site/vocab/data/${c.register}/concepts/${c.uuid}.json`, JSON.stringify(doc));
+  }
+}
+
+/** A minimal concept wire document (gl: JSON-LD) for direct alignmentProposal tests. */
+const wireOf = (uuid: string, lang: string, term: string) => ({
+  "@type": "gl:Concept",
+  "gl:identifier": uuid,
+  "gl:localizedConcept": {
+    [lang]: {
+      "gl:languageCode": lang,
+      "gl:designation": [{ "@type": "gl:Expression", "gl:normativeStatus": "preferred", "gl:term": term }],
+    },
+  },
+});
+
 const vmatch = (register: string, uuid: string, lang: string, designation: string, score: number, identifier = "") => ({
   id: `${register}:${uuid}:${lang}`,
   score,
@@ -122,12 +173,17 @@ function makeEnv(opts: EnvOptions = {}) {
   if (opts.seed) db.db.exec(opts.seed);
   const ai = new MemAI();
   const vectorize = new MemVectorize(opts.responder);
+  const r2 = new MemR2();
+  db.db.exec("INSERT OR REPLACE INTO meta(key, value) VALUES ('build_id', 'b1')");
+  seedWireDocs(r2, db);
   const env = {
     DB: db as unknown as Env["DB"],
     AI: ai as unknown as Env["AI"],
     VECTORIZE: vectorize as unknown as Env["VECTORIZE"],
+    ARTIFACTS: r2 as unknown as Env["ARTIFACTS"],
+    SITE_MOUNTS: "vocab",
   } as unknown as Env;
-  return { env, ai, vectorize, db };
+  return { env, ai, vectorize, db, r2 };
 }
 
 const get = (env: Env, qs: string) =>
@@ -522,7 +578,7 @@ describe("proposal bridge (alignmentProposal → changesToFiles)", () => {
   };
 
   it("builds side a's proposal: related entry points at the target register, renders through changesToFiles", () => {
-    const proposal = alignmentProposal(candidate, "a", { register: "vim-2012", target: "viml-2022" });
+    const proposal = alignmentProposal(candidate, "a", { register: "vim-2012", target: "viml-2022" }, undefined, wireOf("1.2", "eng", "safety"));
     expect(proposal.register).toBe("vim-2012");
     expect(proposal.title).toBe("Related: safety ↔ 1.03");
     expect(proposal.changes).toHaveLength(1);
@@ -557,7 +613,7 @@ describe("proposal bridge (alignmentProposal → changesToFiles)", () => {
   });
 
   it("builds side b's proposal: the change lands on the target register's concept", () => {
-    const proposal = alignmentProposal(candidate, "b", { register: "vim-2012", target: "viml-2022" });
+    const proposal = alignmentProposal(candidate, "b", { register: "vim-2012", target: "viml-2022" }, undefined, wireOf("1.03", "eng", "safety (of a device)"));
     expect(proposal.register).toBe("viml-2022");
     expect(proposal.title).toBe("Related: safety (of a device) ↔ 1.2");
     const change = proposal.changes[0]!;
@@ -598,6 +654,47 @@ describe("proposal bridge (alignmentProposal → changesToFiles)", () => {
     ]);
     const filesB = changesToFiles(safety.proposal_b.changes);
     expect(filesB[0]!.path).toBe("concepts/1.03.yaml");
+  });
+
+  it("starts from the served wire document and only appends the related entry (#256)", async () => {
+    const { env, r2 } = makeEnv();
+    const key = "builds/b1/site/vocab/data/vim-2012/concepts/1.2.json";
+    const wire = JSON.parse(r2.objects.get(key)!) as Record<string, unknown>;
+    wire["gl:status"] = "valid";
+    wire["gl:domain"] = [{ "@type": "gl:ConceptReference", "gl:conceptId": "section-1", "gl:source": "urn:oiml:pub:v:2:2012", "gl:refType": "section" }];
+    wire["gl:related"] = [{ "@type": "gl:RelatedConcept", "gl:relationshipType": "supersedes", "gl:ref": { "gl:source": "vim-2007", "gl:id": "1.2" } }];
+    r2.objects.set(key, JSON.stringify(wire));
+
+    const body = await (await get(env, "?register=vim-2012&target=viml-2022")).json() as {
+      candidates: {
+        concept_a_uuid: string;
+        proposal_a: { changes: { data: Record<string, unknown> }[] };
+      }[];
+    };
+    const safety = body.candidates.find((c) => c.concept_a_uuid === "1.2")!;
+    const data = safety.proposal_a.changes[0]!.data;
+    expect(data["gl:status"]).toBe("valid");
+    expect(data["gl:domain"]).toEqual(wire["gl:domain"]);
+    expect(data["gl:related"]).toHaveLength(2);
+
+    const files = changesToFiles(safety.proposal_a.changes);
+    const [head] = parseNaiveMultiDoc(files[0]!.content) as Record<string, unknown>[];
+    expect(head!.related).toEqual([
+      { type: "supersedes", ref: { source: "vim-2007", id: "1.2" } },
+      { type: "exact_match", ref: { source: "viml-2022", id: "1.03" }, content: { eng: "safety (of a device)" } },
+    ]);
+  });
+
+  it("omits proposal payloads (honestly, with a note) when the served wire document is missing", async () => {
+    const { env } = makeEnv();
+    delete (env as unknown as Record<string, unknown>).ARTIFACTS;
+    const body = await (await get(env, "?register=vim-2012&target=viml-2022")).json() as {
+      candidates: { concept_a_uuid: string; proposal_a?: unknown; proposal_b?: unknown }[];
+      notes: string[];
+    };
+    expect(body.candidates.length).toBeGreaterThan(0);
+    expect(body.candidates.every((c) => c.proposal_a === undefined && c.proposal_b === undefined)).toBe(true);
+    expect(body.notes.join(" ")).toContain("proposal payload(s) omitted");
   });
 });
 

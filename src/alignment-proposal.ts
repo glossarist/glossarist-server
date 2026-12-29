@@ -7,10 +7,13 @@
 // ({register, title, changes}) a reviewer posts to the editorial API. The
 // change is a whole-concept-doc wire payload (carries gl:localizedConcept)
 // because `gl:related` lives on the concept, not on a localization — the
-// same shape concept-browser's relations edit escalates to (#280). The
-// minimal localization seed names the change's language and designation so
-// src/editor/changes.ts renders the `related:` entry into the dataset file
-// (wireConceptToConceptDoc lifts gl:related to the head doc's `related`).
+// same shape concept-browser's relations edit escalates to (#280).
+//
+// The payload starts from the concept's CURRENT wire document — the served
+// `data/<register>/concepts/<uuid>.json` the editor itself loads — and only
+// appends the `gl:related` entry: changesToFiles renders the whole concept
+// document from the change data, so a minimal seed would replace the
+// dataset file and drop its content (#256).
 import type { AlignmentCandidateFields } from "./alignment.js";
 
 export interface AlignmentRegisters {
@@ -48,15 +51,20 @@ export interface AlignmentProposalPayload {
  * - side "b": the change lands on register b's concept_b_uuid and refs the
  *   register-a concept_a_uuid.
  *
- * `changesToFiles` (src/editor/changes.ts) renders the payload to
- * `concepts/<uuid>.yaml`; the related entry lands at the head doc's
- * top-level `related:` in the glossarist v3 dataset shape.
+ * `conceptWire` is the concept's current wire document (`gl:` JSON-LD — the
+ * served `data/<register>/concepts/<uuid>.json` the editor loads); the
+ * returned `data` is that document with the `related` entry appended (an
+ * existing identical entry is not duplicated). `changesToFiles`
+ * (src/editor/changes.ts) renders the payload to `concepts/<uuid>.yaml`;
+ * the related entry lands at the head doc's top-level `related:` in the
+ * glossarist v3 dataset shape.
  */
 export function alignmentProposal(
   candidate: AlignmentCandidateFields,
   side: "a" | "b",
   registers: AlignmentRegisters,
-  languages?: AlignmentTermLanguages,
+  languages: AlignmentTermLanguages | undefined,
+  conceptWire: Record<string, unknown>,
 ): AlignmentProposalPayload {
   const onA = side === "a";
   const self = {
@@ -79,22 +87,31 @@ export function alignmentProposal(
     "gl:content": { [other.language]: other.term },
   };
 
-  const data: Record<string, unknown> = {
-    "gl:identifier": self.uuid,
-    "gl:localizedConcept": {
-      [self.language]: {
-        "gl:languageCode": self.language,
-        "gl:designation": [
-          { "@type": "gl:Expression", "gl:normativeStatus": "preferred", "gl:term": self.term },
-        ],
-      },
-    },
-    "gl:related": [related],
-  };
+  const data = structuredClone(conceptWire) as Record<string, unknown>;
+  const identifier = String(data["gl:identifier"] ?? "").trim();
+  if (identifier !== self.uuid) {
+    throw new Error(
+      `alignmentProposal: concept wire gl:identifier "${identifier}" does not match concept ${self.uuid}`,
+    );
+  }
+  const relatedList = Array.isArray(data["gl:related"]) ? [...(data["gl:related"] as unknown[])] : [];
+  const present = relatedList.some((entry) => sameRelated(entry, related));
+  if (!present) relatedList.push(related);
+  data["gl:related"] = relatedList;
 
   return {
     register: self.register,
     title: `Related: ${self.term} ↔ ${other.uuid}`,
     changes: [{ op: "update", uuid: self.uuid, data }],
   };
+}
+
+/** True when `entry` is the same relationship (type + ref) as `related`. */
+function sameRelated(entry: unknown, related: Record<string, unknown>): boolean {
+  if (!entry || typeof entry !== "object") return false;
+  const e = entry as Record<string, unknown>;
+  return (
+    e["gl:relationshipType"] === related["gl:relationshipType"] &&
+    JSON.stringify(e["gl:ref"]) === JSON.stringify(related["gl:ref"])
+  );
 }
