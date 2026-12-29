@@ -377,14 +377,17 @@ an embedding/vector failure answers `502 alignment_failed`.
 `ConceptReference`) only through the existing proposal API —
 `POST /v1/proposals` (identity-gated). `src/alignment-proposal.ts` builds
 the ready payload `{register, title: "Related: <term> ↔ <other id>",
-changes: [{op: "update", uuid, data}]}` where `data` is a whole-concept-doc
-wire payload carrying `gl:identifier`, `gl:localizedConcept` (a minimal
-seed of the change's language and designation) and `gl:related`;
-`changesToFiles` renders it to
-`concepts/<uuid>.yaml` with the related entry at the head doc's top-level
-`related:` in the v3 dataset shape (`{type, ref: {source, id}, content}`).
-The `proposal_a` / `proposal_b` fields of each candidate are exactly this
-payload for each side (post them as-is with the reviewer's credentials).
+changes: [{op: "update", uuid, data}]}` where `data` is the concept's
+**served wire document** (`data/<register>/concepts/<uuid>.json` — the
+`gl:` JSON-LD the editor loads) with the new `gl:related` entry appended
+(existing relations are preserved; an identical entry is not duplicated).
+`changesToFiles` renders it to `concepts/<uuid>.yaml` with the related
+entry at the head doc's top-level `related:` in the v3 dataset shape
+(`{type, ref: {source, id}, content}`). The `proposal_a` / `proposal_b`
+fields of each candidate are exactly this payload for each side (post them
+as-is with the reviewer's credentials); when the served wire document is
+not found in the build the payload is **omitted** (and a note says so) —
+a minimal seed would render a lossy concept file (#256).
 
 **MCP.** `alignment_candidates` (`{register, target, lang?, limit?, cursor?,
 min_score?}`) returns the same report as JSON text; refusals are honest

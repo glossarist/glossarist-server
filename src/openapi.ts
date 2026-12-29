@@ -98,8 +98,8 @@ const alignmentCandidate = {
     source: { type: "string", enum: ["label", "vector", "both"], description: "Which arm(s) produced the candidate" },
     related_entry_a: { type: "object", description: "Paste-ready related entry for concept A, pointing at B (ref.source = the target register)" },
     related_entry_b: { type: "object", description: "Paste-ready related entry for concept B, pointing at A (ref.source = the source register)" },
-    proposal_a: { type: "object", description: "Ready POST /v1/proposals body adding the related entry to concept A (a reviewer submits it — this route never writes)" },
-    proposal_b: { type: "object", description: "Ready POST /v1/proposals body adding the related entry to concept B" },
+    proposal_a: { type: "object", description: "Ready POST /v1/proposals body adding the related entry to concept A (a reviewer submits it — this route never writes). Built from the concept's served wire document (data/<register>/concepts/<uuid>.json) with the related entry appended; present only when that document was found in the build" },
+    proposal_b: { type: "object", description: "Ready POST /v1/proposals body adding the related entry to concept B (same wire-document basis; present only when found)" },
   },
 };
 
