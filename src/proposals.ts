@@ -12,8 +12,9 @@ import { authenticateEditorial, authorizeRole } from "./auth/oidc.js";
 import { problem } from "./http.js";
 import { selectBridge } from "./bridge.js";
 import type { BridgeFile } from "./bridge.js";
-import { changesToFiles } from "./editor/changes.js";
-import type { EditorChange } from "./editor/changes.js";
+import { changesToFiles, conceptIdentityFromYaml } from "./editor/changes.js";
+import type { ConceptIdentity, EditorChange } from "./editor/changes.js";
+import { servedConceptWire, servedConceptYaml } from "./served-build.js";
 import { emitProductEvent } from "./product-webhooks.js";
 import type { Env } from "./types.js";
 
@@ -35,6 +36,57 @@ async function appendEvent(env: Env, id: string, seq: number, state: string, act
 async function eventsFor(env: Env, id: string) {
   const rows = await env.DB.prepare("SELECT seq, state, actor, at, note FROM proposal_events WHERE proposal_id = ? ORDER BY seq").bind(id).all();
   return rows.results;
+}
+
+/**
+ * Enrich submitted editor changes from the current build's served
+ * artifacts before rendering (#256):
+ *   - a single-localization payload (the editor's ordinary edit shape) is
+ *     merged into the concept's served wire document, so the rendered file
+ *     keeps every other localization and every concept-level field
+ *     (domains, sources, related, status);
+ *   - the concept's storage identities (managed doc id + localization doc
+ *     ids) are read from the served dataset YAML copy, so the rendered file
+ *     keeps the ids the dataset file already has.
+ * Without a served build (or the artifact absent) the changes pass through
+ * unchanged — the pure renderer's fallbacks apply.
+ */
+export async function prepareChangesForRender(
+  env: Env,
+  register: string,
+  changes: EditorChange[],
+): Promise<{ changes: EditorChange[]; identities?: Record<string, ConceptIdentity> }> {
+  if (!env.ARTIFACTS || !register) return { changes };
+  const identities: Record<string, ConceptIdentity> = {};
+  const prepared: EditorChange[] = [];
+  for (const change of changes) {
+    const data = change?.data;
+    const wire = data !== null && typeof data === "object" && !Array.isArray(data) ? data as Record<string, unknown> : {};
+    const uuid = String(change?.uuid ?? "").trim();
+    if (change?.op !== "update" || !uuid) {
+      prepared.push(change);
+      continue;
+    }
+    let nextData = data;
+    if (!("gl:localizedConcept" in wire) && typeof wire["gl:languageCode"] === "string") {
+      const served = await servedConceptWire(env, register, uuid);
+      if (served) {
+        const lang = wire["gl:languageCode"].trim();
+        const localized = served["gl:localizedConcept"];
+        const members = localized !== null && typeof localized === "object" && !Array.isArray(localized)
+          ? localized as Record<string, unknown>
+          : {};
+        nextData = { ...served, "gl:localizedConcept": { ...members, [lang]: wire } };
+      }
+    }
+    const yaml = await servedConceptYaml(env, register, uuid);
+    if (yaml) {
+      const identity = conceptIdentityFromYaml(yaml);
+      if (identity.id || identity.localizations) identities[uuid] = identity;
+    }
+    prepared.push({ ...change, data: nextData });
+  }
+  return { changes: prepared, identities: Object.keys(identities).length > 0 ? identities : undefined };
 }
 
 /** POST /v1/proposals — create a draft proposal (payload = atomic concept change). */
@@ -61,7 +113,8 @@ export async function createProposal(req: Request, env: Env): Promise<Response> 
   let files: BridgeFile[] | undefined;
   let rendered = "";
   try {
-    files = changesToFiles(body.changes as EditorChange[]);
+    const prepared = await prepareChangesForRender(env, register, body.changes as EditorChange[]);
+    files = changesToFiles(prepared.changes, { identities: prepared.identities });
     rendered = `${files.length} dataset file(s) rendered for the PR`;
   } catch (e) {
     rendered = `file rendering unavailable (${String((e as Error).message).slice(0, 120)}) — the proposal carries its raw changes only`;

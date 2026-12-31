@@ -22,7 +22,8 @@ import type { Env } from "./types.js";
 import { json, problem } from "./http.js";
 import { embedQueries } from "./semantic.js";
 import { embeddingText, plainDefinition } from "./definition-text.js";
-import { alignmentProposal, type AlignmentProposalPayload } from "./alignment-proposal.js";
+import { alignmentProposal, type AlignmentProposalPayload, type AlignmentRegisters } from "./alignment-proposal.js";
+import { servedConceptWire, servedRegisterDatasetUri } from "./served-build.js";
 
 export const ALIGNMENT_SAMPLE_CAP = 25;
 export const ALIGNMENT_DEFAULT_LIMIT = 20;
@@ -132,9 +133,9 @@ export interface AlignmentCandidateFields {
 }
 
 export interface AlignmentCandidate extends AlignmentCandidateFields {
-  /** Paste-ready related entry FOR concept A, pointing at B (references the target register). */
+  /** Paste-ready related entry FOR concept A, pointing at B (ref.source = the target register's publication URN from its manifest, else the register id). */
   related_entry_a: AlignmentRelatedEntry;
-  /** Paste-ready related entry FOR concept B, pointing at A (references the source register). */
+  /** Paste-ready related entry FOR concept B, pointing at A (ref.source = the source register's publication URN from its manifest, else the register id). */
   related_entry_b: AlignmentRelatedEntry;
   /** Ready POST /v1/proposals body adding the related entry to concept A —
    *  present only when the concept's served wire document was found. */
@@ -320,31 +321,12 @@ export function compareAlignmentCandidates(a: AlignmentCandidateFields, b: Align
 }
 
 /**
- * The concept's served wire document (`gl:` JSON-LD) from the build's site
- * tree: `builds/<build_id>/site/<mount>/data/<register>/concepts/<uuid>.json`
+ * The concept's served wire document (`gl:` JSON-LD) comes from the build's
+ * site tree: `builds/<build_id>/site/<mount>/data/<register>/concepts/<uuid>.json`
  * — the same document the editor loads (`data/<register>/concepts/<uuid>.json`).
- * Tries every declared mount (SITE_MOUNTS, else BROWSER_MOUNT); returns null
- * when the artifact is absent (the caller then omits the proposal payload —
- * a minimal seed would render a lossy concept file, #256).
+ * See src/served-build.ts. When it is absent the caller omits the proposal
+ * payload — a minimal seed would render a lossy concept file (#256).
  */
-async function conceptWireFor(env: Env, register: string, uuid: string): Promise<Record<string, unknown> | null> {
-  if (!env.ARTIFACTS) return null;
-  try {
-    const build = await env.DB.prepare("SELECT value FROM meta WHERE key = 'build_id'").first() as { value: string } | null;
-    const buildId = build?.value;
-    if (!buildId) return null;
-    const mounts = (env.SITE_MOUNTS ?? env.BROWSER_MOUNT ?? "vocab")
-      .split(",").map((s) => s.trim()).filter(Boolean);
-    for (const mount of mounts) {
-      const key = `builds/${buildId}/site/${mount}/data/${register}/concepts/${encodeURIComponent(uuid)}.json`;
-      const obj = await env.ARTIFACTS.get(key);
-      if (!obj) continue;
-      const doc = await obj.json();
-      if (doc && typeof doc === "object" && !Array.isArray(doc)) return doc as Record<string, unknown>;
-    }
-  } catch { /* wire unavailable — the candidate omits its proposal payload */ }
-  return null;
-}
 
 export async function alignmentCandidates(env: Env, params: AlignmentParams): Promise<AlignmentOutcome> {
   const register = String(params.register ?? "").trim();
@@ -665,6 +647,21 @@ export async function alignmentCandidates(env: Env, params: AlignmentParams): Pr
     notes.push(`${total - page.length} candidate(s) beyond limit=${limit} for this sample were not returned; page through with cursor`);
   }
 
+  // The related ref source is the OTHER side's publication URN (the served
+  // register manifest's datasetUri — the dataset convention for
+  // cross-dataset refs); the register id is the fallback when a manifest
+  // declares none.
+  const registers: AlignmentRegisters = { register, target };
+  if (page.length > 0) {
+    const [uriA, uriB] = await Promise.all([
+      servedRegisterDatasetUri(env, register),
+      servedRegisterDatasetUri(env, target),
+    ]);
+    registers.datasetUri = { a: uriA, b: uriB };
+  }
+  const sourceA = registers.datasetUri?.a || register;
+  const sourceB = registers.datasetUri?.b || target;
+
   const candidates: AlignmentCandidate[] = [];
   let missingWire = 0;
   for (const { candidate, termLangA, termLangB } of page) {
@@ -673,21 +670,21 @@ export async function alignmentCandidates(env: Env, params: AlignmentParams): Pr
       related_entry_a: {
         type: candidate.suggested_type,
         content: { [termLangB]: candidate.term_b },
-        ref: { source: target, id: candidate.concept_b_uuid },
+        ref: { source: sourceB, id: candidate.concept_b_uuid },
       },
       related_entry_b: {
         type: candidate.suggested_type,
         content: { [termLangA]: candidate.term_a },
-        ref: { source: register, id: candidate.concept_a_uuid },
+        ref: { source: sourceA, id: candidate.concept_a_uuid },
       },
     };
     // The proposal payload starts from the concept's served wire document
     // (#256) — without it the payload would be a lossy seed, so it is omitted.
-    const wireA = await conceptWireFor(env, register, candidate.concept_a_uuid);
-    const wireB = await conceptWireFor(env, target, candidate.concept_b_uuid);
-    if (wireA) entry.proposal_a = alignmentProposal(candidate, "a", { register, target }, { a: termLangA, b: termLangB }, wireA);
+    const wireA = await servedConceptWire(env, register, candidate.concept_a_uuid);
+    const wireB = await servedConceptWire(env, target, candidate.concept_b_uuid);
+    if (wireA) entry.proposal_a = alignmentProposal(candidate, "a", registers, { a: termLangA, b: termLangB }, wireA);
     else missingWire++;
-    if (wireB) entry.proposal_b = alignmentProposal(candidate, "b", { register, target }, { a: termLangA, b: termLangB }, wireB);
+    if (wireB) entry.proposal_b = alignmentProposal(candidate, "b", registers, { a: termLangA, b: termLangB }, wireB);
     else missingWire++;
     candidates.push(entry);
   }

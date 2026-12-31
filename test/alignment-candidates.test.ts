@@ -105,6 +105,13 @@ function seedWireDocs(r2: MemR2, db: SqliteD1) {
   }
 }
 
+/** Seed the register manifests: datasetUri is each register's publication URN
+ *  (the dataset convention for cross-dataset related-ref sources). */
+function seedManifests(r2: MemR2) {
+  r2.objects.set("builds/b1/site/vocab/data/vim-2012/manifest.json", JSON.stringify({ id: "vim-2012", datasetUri: "urn:oiml:pub:v:2:2012" }));
+  r2.objects.set("builds/b1/site/vocab/data/viml-2022/manifest.json", JSON.stringify({ id: "viml-2022", datasetUri: "urn:oiml:pub:v:1:2022" }));
+}
+
 /** A minimal concept wire document (gl: JSON-LD) for direct alignmentProposal tests. */
 const wireOf = (uuid: string, lang: string, term: string) => ({
   "@type": "gl:Concept",
@@ -176,6 +183,7 @@ function makeEnv(opts: EnvOptions = {}) {
   const r2 = new MemR2();
   db.db.exec("INSERT OR REPLACE INTO meta(key, value) VALUES ('build_id', 'b1')");
   seedWireDocs(r2, db);
+  seedManifests(r2);
   const env = {
     DB: db as unknown as Env["DB"],
     AI: ai as unknown as Env["AI"],
@@ -281,12 +289,13 @@ describe("GET /v1/alignment/candidates — label arm + report shape", () => {
       ambiguous: false, source: "label",
     });
 
-    // paste-ready related entries point at the OTHER register, Ruby shape
+    // paste-ready related entries point at the OTHER register (its publication
+    // URN from the served manifest — the dataset cross-reference convention)
     expect(safety.related_entry_a).toEqual({
-      type: "exact_match", content: { eng: "safety (of a device)" }, ref: { source: "viml-2022", id: "1.03" },
+      type: "exact_match", content: { eng: "safety (of a device)" }, ref: { source: "urn:oiml:pub:v:1:2022", id: "1.03" },
     });
     expect(safety.related_entry_b).toEqual({
-      type: "exact_match", content: { eng: "safety" }, ref: { source: "vim-2012", id: "1.2" },
+      type: "exact_match", content: { eng: "safety" }, ref: { source: "urn:oiml:pub:v:2:2012", id: "1.2" },
     });
     // ready proposal payloads ride the candidate (register of the side they change)
     expect(safety.proposal_a.register).toBe("vim-2012");
@@ -639,6 +648,8 @@ describe("proposal bridge (alignmentProposal → changesToFiles)", () => {
     const body = await (await get(env, "?register=vim-2012&target=viml-2022")).json() as {
       candidates: {
         concept_a_uuid: string; suggested_type: string; source: string;
+        related_entry_a: { ref: { source: string; id: string } };
+        related_entry_b: { ref: { source: string; id: string } };
         proposal_a: { register: string; title: string; changes: { op: string; uuid: string; data: Record<string, unknown> }[] };
         proposal_b: { register: string; title: string; changes: { op: string; uuid: string; data: Record<string, unknown> }[] };
       }[];
@@ -646,14 +657,22 @@ describe("proposal bridge (alignmentProposal → changesToFiles)", () => {
     const safety = body.candidates.find((c) => c.concept_a_uuid === "1.2")!;
     expect(safety.proposal_a.register).toBe("vim-2012");
     expect(safety.proposal_b.register).toBe("viml-2022");
+    // Cross-dataset related refs use the other register's publication URN
+    // (the manifest's datasetUri — what the dataset validators resolve).
+    expect(safety.related_entry_a.ref).toEqual({ source: "urn:oiml:pub:v:1:2022", id: "1.03" });
+    expect(safety.related_entry_b.ref).toEqual({ source: "urn:oiml:pub:v:2:2012", id: "1.2" });
     const filesA = changesToFiles(safety.proposal_a.changes);
     expect(filesA[0]!.path).toBe("concepts/1.2.yaml");
     const [headA] = parseNaiveMultiDoc(filesA[0]!.content) as Record<string, unknown>[];
     expect(headA!.related).toEqual([
-      { type: "exact_match", ref: { source: "viml-2022", id: "1.03" }, content: { eng: "safety (of a device)" } },
+      { type: "exact_match", ref: { source: "urn:oiml:pub:v:1:2022", id: "1.03" }, content: { eng: "safety (of a device)" } },
     ]);
     const filesB = changesToFiles(safety.proposal_b.changes);
     expect(filesB[0]!.path).toBe("concepts/1.03.yaml");
+    const [headB] = parseNaiveMultiDoc(filesB[0]!.content) as Record<string, unknown>[];
+    expect(headB!.related).toEqual([
+      { type: "exact_match", ref: { source: "urn:oiml:pub:v:2:2012", id: "1.2" }, content: { eng: "safety" } },
+    ]);
   });
 
   it("starts from the served wire document and only appends the related entry (#256)", async () => {
@@ -681,7 +700,32 @@ describe("proposal bridge (alignmentProposal → changesToFiles)", () => {
     const [head] = parseNaiveMultiDoc(files[0]!.content) as Record<string, unknown>[];
     expect(head!.related).toEqual([
       { type: "supersedes", ref: { source: "vim-2007", id: "1.2" } },
-      { type: "exact_match", ref: { source: "viml-2022", id: "1.03" }, content: { eng: "safety (of a device)" } },
+      { type: "exact_match", ref: { source: "urn:oiml:pub:v:1:2022", id: "1.03" }, content: { eng: "safety (of a device)" } },
+    ]);
+  });
+
+  it("falls back to the register id as the related ref source when no manifest declares a datasetUri", async () => {
+    const { env, r2 } = makeEnv();
+    r2.objects.delete("builds/b1/site/vocab/data/viml-2022/manifest.json");
+    const body = await (await get(env, "?register=vim-2012&target=viml-2022")).json() as {
+      candidates: { concept_a_uuid: string; related_entry_a: { ref: { source: string } } }[];
+    };
+    const safety = body.candidates.find((c) => c.concept_a_uuid === "1.2")!;
+    expect(safety.related_entry_a.ref.source).toBe("viml-2022");
+  });
+
+  it("alignmentProposal uses the other side's datasetUri when given (repository convention: URN ref source)", () => {
+    const proposal = alignmentProposal(
+      candidate, "a",
+      { register: "vim-2012", target: "viml-2022", datasetUri: { a: "urn:oiml:pub:v:2:2012", b: "urn:oiml:pub:v:1:2022" } },
+      undefined, wireOf("1.2", "eng", "safety"),
+    );
+    const related = (proposal.changes[0]!.data["gl:related"] as Record<string, unknown>[])[0]!;
+    expect(related["gl:ref"]).toEqual({ "gl:source": "urn:oiml:pub:v:1:2022", "gl:id": "1.03" });
+    const files = changesToFiles(proposal.changes);
+    const [head] = parseNaiveMultiDoc(files[0]!.content) as Record<string, unknown>[];
+    expect(head!.related).toEqual([
+      { type: "exact_match", ref: { source: "urn:oiml:pub:v:1:2022", id: "1.03" }, content: { eng: "safety (of a device)" } },
     ]);
   });
 
