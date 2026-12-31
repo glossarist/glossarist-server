@@ -599,7 +599,9 @@ function blockLiteral(s: string, indent: number): string | null {
   const header = s.endsWith("\n") ? "|" : "|-";
   const body = s.endsWith("\n") ? lines.slice(0, -1) : lines;
   const pad = " ".repeat(indent + 2);
-  return [header, ...body.map((l) => pad + l)].join("\n");
+  // Blank lines stay truly empty — padding them would leave trailing
+  // whitespace in the dataset file (and in every diff touching the block).
+  return [header, ...body.map((l) => (l === "" ? "" : pad + l))].join("\n");
 }
 
 function yamlScalar(value: unknown, indent: number): string {
