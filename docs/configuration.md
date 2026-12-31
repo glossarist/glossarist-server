@@ -19,6 +19,15 @@ plus the manifest **vars** the worker resolves at runtime:
 | `ASK_ENABLED` | Set `"true"` to enable `/v1/ask` retrieval-augmented generation (pass `--enable-ask` to `new-deployment.mjs` and run `embed-walk.mjs` to populate vectors). | `/v1/ask` returns 409 `ask_disabled`. |
 | `ASK_MODEL` | Optional Workers AI model id override for `/v1/ask` answer generation. Must be a Workers AI model (`@cf/...`); any other id is refused by the egress guard (`assertWorkersAiModel`, `src/egress.ts`). | `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. |
 | `SEARCH_CORPORA` | Cross-corpus search descriptors as a JSON array of `{id, name, url, searchPath?}` for `GET /v1/search/all` and the MCP `search_all` tool (`searchPath` defaults to `/v1/search`; descriptor origins are the egress allow-list). | `/v1/search/all` searches no corpora and returns empty results with a note. |
+| `SWEEP_EMAIL_FROM` | Sender address for the stale-proposal sweep email (an address on the account's onboarded Email Sending domain, e.g. `sweep@oimlsmart.org`). Requires the `send_email` binding `EMAIL` in the wrangler config. | The sweep sends no email; its `email` field says `not-configured (…)`. |
+| `SWEEP_EMAIL_TO` | Comma-separated recipients of the sweep email. | Same — no email is sent. |
+
+Bindings: besides `DB`, `ARTIFACTS`, `VERSIONS`, `AI`, `VECTORIZE` and the
+`REVIEW_QUEUE` Durable Object, the config declares the Cloudflare Email
+Service sending binding `"send_email": [{ "name": "EMAIL" }]` — the sweep
+emails its report through it when `SWEEP_EMAIL_FROM` and `SWEEP_EMAIL_TO`
+are also set (schedule: at most once per UTC day; `POST /v1/sweep` emails on
+demand).
 
 Resolved by `src/deployment.ts`; the ingest reads the same file (`--config`,
 default `wrangler.jsonc`) for its defaults (`--db` from the D1 binding, the

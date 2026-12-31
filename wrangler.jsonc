@@ -22,5 +22,6 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ReviewQueueDurableObject"] }],
   "ai": { "binding": "AI" },
-  "vectorize": [{ "binding": "VECTORIZE", "index_name": "glossarist-semantic" }]
+  "vectorize": [{ "binding": "VECTORIZE", "index_name": "glossarist-semantic" }],
+  "send_email": [{ "name": "EMAIL" }]
 }

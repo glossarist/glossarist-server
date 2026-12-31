@@ -2,8 +2,11 @@
 // workflow. Runs on a schedule (cron) or on demand (admin-gated or
 // OIDC registerOwner-gated POST /v1/sweep): finds under-review proposals
 // whose control-body window has expired per the register's workflow config,
-// and reports them (email dispatch wires in when the Email binding is
-// configured — the send step is stubbed and honest about it).
+// and reports them. Email dispatch goes through the Cloudflare Email
+// Service binding (`EMAIL`) when the deployment configures the sender
+// (SWEEP_EMAIL_FROM) and recipients (SWEEP_EMAIL_TO); every unset piece is
+// reported honestly in the response's `email` field — nothing is sent
+// without all of them.
 import { windowExpired } from "./review-queue-logic.js";
 import { getWorkflowConfig, type WorkflowSpec } from "./workflow.js";
 import { authenticateEditorial, authorizeRole, subjectHoldsRole } from "./auth/oidc.js";
@@ -55,6 +58,61 @@ export async function runSweep(env: Env, now = new Date()): Promise<{ items: Swe
   return { items, report: renderNotification(items) };
 }
 
+/** D1 meta key recording the UTC day the scheduled sweep last emailed its report. */
+export const SWEEP_EMAIL_DAY_KEY = "sweep_email_day";
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/**
+ * Send the stale-proposal report by email through the Cloudflare Email
+ * Service binding (`EMAIL`). Requires the deployment's sender
+ * (`SWEEP_EMAIL_FROM`, an address on the account's onboarded sending domain)
+ * and recipients (`SWEEP_EMAIL_TO`, comma-separated). Returns an honest
+ * status line for the sweep response: nothing is sent without a stale item
+ * and all three settings. With `daily: true` (the cron schedule) the report
+ * is emailed at most once per UTC day (D1 meta `sweep_email_day`), so a
+ * five-minute cron does not repeat the same reminder.
+ */
+export async function notifySweep(
+  env: Env,
+  items: SweepItem[],
+  report: string,
+  opts: { daily?: boolean; now?: Date } = {},
+): Promise<string> {
+  if (items.length === 0) return "skipped (no stale proposals)";
+  const from = env.SWEEP_EMAIL_FROM?.trim() ?? "";
+  const to = (env.SWEEP_EMAIL_TO ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const missing = [
+    env.EMAIL ? null : "EMAIL binding",
+    from ? null : "SWEEP_EMAIL_FROM",
+    to.length > 0 ? null : "SWEEP_EMAIL_TO",
+  ].filter((m): m is string => m !== null);
+  if (missing.length > 0) return `not-configured (${missing.join(", ")} unset)`;
+  const day = (opts.now ?? new Date()).toISOString().slice(0, 10);
+  if (opts.daily) {
+    const row = await env.DB.prepare("SELECT value FROM meta WHERE key = ?").bind(SWEEP_EMAIL_DAY_KEY).first() as { value: string } | null;
+    if (row?.value === day) return `skipped (already sent today, ${day})`;
+  }
+  try {
+    const sent = await env.EMAIL!.send({
+      from,
+      to,
+      subject: `Glossarist sweep: ${items.length} proposal(s) past the review window`,
+      text: report,
+      html: `<pre>${escapeHtml(report)}</pre>`,
+    });
+    if (opts.daily) {
+      await env.DB.prepare("INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)").bind(SWEEP_EMAIL_DAY_KEY, day).run();
+    }
+    const messageId = typeof sent?.messageId === "string" ? sent.messageId : null;
+    return messageId ? `sent (messageId=${messageId})` : "sent";
+  } catch (e) {
+    return `failed (${String((e as Error).message).slice(0, 160)})`;
+  }
+}
+
 /** POST /v1/sweep — on-demand sweep, registerOwner action: the admin token
  *  (backward compat) or an OIDC subject declared registerOwner in ANY
  *  workflow-configured register (the sweep spans every register, so the
@@ -75,5 +133,6 @@ export async function sweepEndpoint(req: Request, env: Env): Promise<Response> {
     if (denied) return denied;
   }
   const { items, report } = await runSweep(env);
-  return json({ sweptAt: new Date().toISOString(), stale: items, report, email: "not-configured (Email Service binding is owner-gated)" });
+  const email = await notifySweep(env, items, report);
+  return json({ sweptAt: new Date().toISOString(), stale: items, report, email });
 }

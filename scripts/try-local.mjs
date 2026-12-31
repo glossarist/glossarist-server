@@ -68,6 +68,7 @@ const cfg = {
   kv_namespaces: [{ binding: "VERSIONS", id: "00000000000000000000000000000000" }],
   durable_objects: { bindings: [{ name: "REVIEW_QUEUE", class_name: "ReviewQueueDurableObject" }] },
   migrations: [{ tag: "v1", new_sqlite_classes: ["ReviewQueueDurableObject"] }],
+  send_email: [{ name: "EMAIL" }],
   vars: { SITE_MOUNTS: mount, BROWSER_MOUNT: mount, CANONICAL_ORIGIN: ORIGIN },
 };
 writeFileSync(CFG_PATH, JSON.stringify(cfg, null, 2) + "\n");

@@ -399,7 +399,7 @@ const sweepReport = {
     sweptAt: { type: "string", format: "date-time" },
     stale: { type: "array", description: "under-review proposals past their register's control-body window (x-glossarist.minReviewWindowDays, default 14)", items: { "$ref": "#/components/schemas/SweepItem" } },
     report: { type: "string", description: "the human-readable notification text the cron schedule logs" },
-    email: { type: "string", description: "email dispatch honesty field: not-configured until the Email Service binding is set (owner-gated)" },
+    email: { type: "string", description: "email dispatch status: sent (messageId=…) / skipped (no stale proposals | already sent today) / not-configured (EMAIL binding, SWEEP_EMAIL_FROM, SWEEP_EMAIL_TO unset) / failed (…)" },
   },
 };
 
@@ -591,7 +591,7 @@ export function openapiDocument(origin: string): Record<string, unknown> {
       "/v1/sweep": {
         post: {
           summary: "Run the stale-proposal sweep on demand",
-          description: "registerOwner action, gated on the admin token or an OIDC subject declared registerOwner in any workflow-configured register (the sweep spans every register — report-only, it mutates nothing). Finds under-review proposals past their register's control-body window (x-glossarist.minReviewWindowDays, default 14) and returns them plus the notification text the cron schedule logs. Email dispatch is not configured (Email Service binding is owner-gated) — stated in the response.",
+          description: "registerOwner action, gated on the admin token or an OIDC subject declared registerOwner in any workflow-configured register (the sweep spans every register — it changes no proposal or register data). Finds under-review proposals past their register's control-body window (x-glossarist.minReviewWindowDays, default 14) and returns them plus the notification text the cron schedule logs. When the deployment configures the Cloudflare Email Service binding (EMAIL) with SWEEP_EMAIL_FROM and SWEEP_EMAIL_TO, the report is emailed and the response's `email` field says so; the cron schedule sends at most once per UTC day.",
           security: [{ adminToken: [] }],
           tags: ["editorial"],
           responses: {
