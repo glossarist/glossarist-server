@@ -297,7 +297,7 @@ export const routes: Route[] = [
   ["POST", /^\/v1\/proposals$/, createProposal],
   ["GET", /^\/v1\/proposals$/, listProposals],
   ["GET", /^\/v1\/proposals\/[^/]+$/, getProposal],
-  ["POST", /^\/v1\/proposals\/[^/]+\/(submit|accept|reject|withdraw)$/, transitionProposal],
+  ["POST", /^\/v1\/proposals\/[^/]+\/[^/]+$/, transitionProposal],
   ["POST", /^\/v1\/sweep$/, sweepEndpoint],
   ["GET", /^\/v1\/item-classes$/, itemClassesEndpoint],
   ["GET", /^\/v1\/items$/, itemsEndpoint],
