@@ -3,7 +3,7 @@
 // → glossarist v3 concept-document hashes → multi-doc dataset YAML.
 // Pure module, pure tests: real fixtures, no doubles, no network.
 import { describe, expect, it } from "vitest";
-import { wireLocalizationToConceptDoc, wireConceptToConceptDoc, changesToFiles, yamlDocument, multiDocumentYaml } from "../src/editor/changes.js";
+import { wireLocalizationToConceptDoc, wireConceptToConceptDoc, changesToFiles, conceptIdentityFromYaml, yamlDocument, multiDocumentYaml } from "../src/editor/changes.js";
 import { parseNaiveYaml, parseNaiveMultiDoc } from "./fixtures/naive-yaml.js";
 import { VIM_1_1_ENG } from "./fixtures/vim-1-1-eng.js";
 
@@ -17,10 +17,11 @@ describe("wireLocalizationToConceptDoc on the real vim-2012 1.1 eng fixture", ()
   const doc = wireLocalizationToConceptDoc(CONCEPT_ID, VIM_1_1_ENG);
   const data = doc.data as Record<string, unknown>;
 
-  it("stamps the v3 concept-document envelope", () => {
+  it("stamps the v3 localization document envelope (data, date_accepted, id — no schema_version)", () => {
     expect(doc.id).toBe(CONCEPT_ID);
-    expect(doc.schema_version).toBe("3");
-    expect(Object.keys(doc)).toEqual(["data", "id", "schema_version"]);
+    expect(doc.date_accepted).toBe("2012-01-01T00:00:00+00:00");
+    expect(Object.keys(doc)).toEqual(["data", "date_accepted", "id"]);
+    expect(doc.schema_version).toBeUndefined();
   });
 
   it("maps language and entry status into data (snake_case)", () => {
@@ -56,8 +57,8 @@ describe("wireLocalizationToConceptDoc on the real vim-2012 1.1 eng fixture", ()
     expect(data["gl:languageCode"]).toBeUndefined();
   });
 
-  it("passes gl:references (derived-only projection) through untouched", () => {
-    expect(data["gl:references"]).toEqual(VIM_1_1_ENG["gl:references"]);
+  it("drops gl:references (the derived-only projection has no dataset home)", () => {
+    expect(data["gl:references"]).toBeUndefined();
   });
 
   it("is a pure function — the wire input is not mutated", () => {
@@ -181,7 +182,7 @@ describe("wireLocalizationToConceptDoc field coverage beyond the 1.1 fixture", (
 
   it("tolerates a missing data payload (empty data mapping)", () => {
     const doc = wireLocalizationToConceptDoc("e", undefined);
-    expect(doc).toEqual({ data: {}, id: "e", schema_version: "3" });
+    expect(doc).toEqual({ data: {}, id: "e" });
   });
 });
 
@@ -288,9 +289,10 @@ describe("wireConceptToConceptDoc — whole-concept-doc rendering", () => {
     const [, engDoc, fraDoc] = docs as Record<string, unknown>[];
     for (const doc of [engDoc, fraDoc]) {
       expect(doc!.id).toBe("1.1");
-      expect(doc!.schema_version).toBe("3");
-      expect(Object.keys(doc!)).toEqual(["data", "id", "schema_version"]);
+      expect(doc!.schema_version).toBeUndefined();
     }
+    expect(Object.keys(engDoc!)).toEqual(["data", "date_accepted", "id"]);
+    expect(Object.keys(fraDoc!)).toEqual(["data", "id"]);
     // The eng member went through the same translation as the direct path.
     expect((engDoc!.data as Record<string, unknown>).terms).toEqual([{ type: "expression", normative_status: "preferred", designation: "quantity" }]);
     expect((fraDoc!.data as Record<string, unknown>).terms).toEqual([{ type: "expression", normative_status: "preferred", designation: "grandeur" }]);
@@ -337,9 +339,104 @@ describe("wireConceptToConceptDoc — whole-concept-doc rendering", () => {
     expect(head!.data).toEqual({ identifier: "1.1", localized_concepts: { eng: "1.1", fra: "1.1" } });
     expect(head!.status).toBe("valid");
     expect((engDoc!.data as Record<string, unknown>).language_code).toBe("eng");
-    expect((engDoc!.data as Record<string, unknown>)["gl:references"]).toEqual(VIM_1_1_ENG["gl:references"]);
+    expect((engDoc!.data as Record<string, unknown>)["gl:references"]).toBeUndefined();
     expect((fraDoc!.data as Record<string, unknown>).language_code).toBe("fra");
     expect((fraDoc!.data as Record<string, unknown>).terms).toEqual([{ type: "expression", normative_status: "preferred", designation: "grandeur" }]);
+  });
+
+  it("maps gl:domain → data.domains in the dataset reference shape", () => {
+    const payload = {
+      ...WHOLE_CONCEPT_ADD_FRA,
+      "gl:domain": [{ "@type": "gl:ConceptReference", "gl:conceptId": "section-1", "gl:source": "urn:oiml:pub:v:2:2012", "gl:refType": "section" }],
+    };
+    const head = wireConceptToConceptDoc(payload)[0] as Record<string, unknown>;
+    const headData = head.data as Record<string, unknown>;
+    expect(headData.domains).toEqual([{ concept_id: "section-1", source: "urn:oiml:pub:v:2:2012", ref_type: "section" }]);
+    expect(headData["gl:domain"]).toBeUndefined();
+  });
+
+  it("maps concept-level gl:source → data.sources and consumes gl:schemaVersion into schema_version", () => {
+    const payload = {
+      ...WHOLE_CONCEPT_ADD_FRA,
+      "gl:schemaVersion": "3",
+      "gl:source": [{
+        "@type": "gl:ConceptSource",
+        "gl:sourceType": "authoritative",
+        "gl:origin": {
+          "@type": "gl:Citation",
+          "gl:ref": { "@type": "gl:Ref", "gl:source": "OIML V 2-200:2012" },
+          "gl:locality": { "gl:localityType": "clause", "gl:referenceFrom": "1.16" },
+        },
+      }],
+    };
+    const head = wireConceptToConceptDoc(payload)[0] as Record<string, unknown>;
+    const headData = head.data as Record<string, unknown>;
+    expect(headData.sources).toEqual([
+      { type: "authoritative", origin: { ref: { source: "OIML V 2-200:2012" }, locality: { type: "clause", reference_from: "1.16" } } },
+    ]);
+    expect(headData["gl:source"]).toBeUndefined();
+    expect(headData["gl:schemaVersion"]).toBeUndefined();
+    expect(head.schema_version).toBe("3");
+  });
+
+  it("lifts gl:partitiveRelations / gl:genericRelations to the head doc's top-level relation lists", () => {
+    const payload = {
+      ...WHOLE_CONCEPT_ADD_FRA,
+      "gl:partitiveRelations": [{
+        "@type": "gl:PartitiveRelation",
+        "gl:comprehensive": { "@type": "gl:ConceptRef", "gl:source": "urn:oiml:pub:v:2:2010", "gl:id": "1.3" },
+        "gl:hasPartitive": [{
+          "@type": "gl:PartitiveMember",
+          "gl:ref": { "@type": "gl:ConceptRef", "gl:source": "urn:oiml:pub:v:2:2010", "gl:id": "1.22" },
+          "gl:presence": "required",
+          "gl:count": "exactly_one",
+        }],
+        "gl:hasPlurality": { "@type": "gl:TypeSharedPlurality", "gl:isShared": true, "gl:isUncertain": true },
+      }],
+      "gl:genericRelations": [{
+        "@type": "gl:GenericRelation",
+        "gl:comprehensive": { "@type": "gl:ConceptRef", "gl:source": "urn:oiml:pub:v:2:2012", "gl:id": "1.9" },
+        "gl:hasGeneric": [{
+          "@type": "gl:GenericMember",
+          "gl:ref": { "@type": "gl:ConceptRef", "gl:text": "in-system measurement unit", "gl:external": true },
+          "gl:presence": "required",
+          "gl:count": "at_least_one",
+          "gl:delimitingCharacteristic": { eng: "in-system measurement unit" },
+        }],
+        "gl:criterion": { eng: "by system membership" },
+        "gl:completeness": "complete",
+      }],
+    };
+    const head = wireConceptToConceptDoc(payload)[0] as Record<string, unknown>;
+    const headData = head.data as Record<string, unknown>;
+    expect(headData["gl:partitiveRelations"]).toBeUndefined();
+    expect(headData["gl:genericRelations"]).toBeUndefined();
+    expect(head.partitive_relations).toEqual([{
+      comprehensive: { source: "urn:oiml:pub:v:2:2010", id: "1.3" },
+      partitives: [{ ref: { source: "urn:oiml:pub:v:2:2010", id: "1.22" }, presence: "required", count: "exactly_one" }],
+      plurality: { is_shared: true, is_uncertain: true },
+    }]);
+    expect(head.generic_relations).toEqual([{
+      comprehensive: { source: "urn:oiml:pub:v:2:2012", id: "1.9" },
+      members: [{
+        ref: { text: "in-system measurement unit", external: true },
+        presence: "required",
+        count: "at_least_one",
+        delimiting_characteristic: { eng: "in-system measurement unit" },
+      }],
+      criterion: { eng: "by system membership" },
+      completeness: "complete",
+    }]);
+  });
+
+  it("carries the concept identity: head id, localized_concepts values, localization doc ids", () => {
+    const identity = { id: "head-uuid", localizations: { eng: "eng-uuid", fra: "fra-uuid" } };
+    const rendered = wireConceptToConceptDoc(WHOLE_CONCEPT_ADD_FRA, identity);
+    const head = rendered[0] as Record<string, unknown>;
+    expect(head.id).toBe("head-uuid");
+    expect(head.data).toMatchObject({ identifier: "1.1", localized_concepts: { eng: "eng-uuid", fra: "fra-uuid" } });
+    expect(rendered[1]!.id).toBe("eng-uuid");
+    expect(rendered[2]!.id).toBe("fra-uuid");
   });
 });
 
@@ -378,7 +475,7 @@ describe("the minimal YAML serializer", () => {
       expect(notes[i]!.content).toBe(note["gl:content"]);
     });
     expect(data.dates).toEqual([{ type: "accepted", date: "2012-01-01T00:00:00+00:00" }]);
-    expect(data["gl:references"]).toEqual(VIM_1_1_ENG["gl:references"]);
+    expect(data["gl:references"]).toBeUndefined();
   });
 
   it("keeps number-like and date-like strings quoted (plain 1.1 would parse as a float)", () => {
@@ -453,7 +550,21 @@ describe("changesToFiles", () => {
     expect(conceptDoc!.schema_version).toBe("3");
     expect((localizationDoc!.data as Record<string, unknown>).language_code).toBe("eng");
     expect(localizationDoc!.id).toBe("1.1");
-    expect(localizationDoc!.schema_version).toBe("3");
+    expect(localizationDoc!.schema_version).toBeUndefined();
+  });
+
+  it("carries the identities from options.identities (whole-concept and localization payloads)", () => {
+    const identities = { [CONCEPT_ID]: { id: "concept-uuid", localizations: { eng: "eng-uuid", fra: "fra-uuid" } } };
+    const whole = parseNaiveMultiDoc(changesToFiles([{ op: "update", uuid: CONCEPT_ID, data: WHOLE_CONCEPT_ADD_FRA }], { identities })[0]!.content) as Record<string, unknown>[];
+    expect(whole[0]!.id).toBe("concept-uuid");
+    expect(whole[0]!.data).toMatchObject({ identifier: "1.1", localized_concepts: { eng: "eng-uuid", fra: "fra-uuid" } });
+    expect(whole[1]!.id).toBe("eng-uuid");
+    expect(whole[2]!.id).toBe("fra-uuid");
+
+    const single = parseNaiveMultiDoc(changesToFiles([{ op: "update", uuid: CONCEPT_ID, data: VIM_1_1_ENG }], { identities })[0]!.content) as Record<string, unknown>[];
+    expect(single[0]!.id).toBe("concept-uuid");
+    expect(single[0]!.data).toMatchObject({ localized_concepts: { eng: "eng-uuid" } });
+    expect(single[1]!.id).toBe("eng-uuid");
   });
 
   it("throws honestly on unsupported ops, missing uuids, and missing language codes", () => {
@@ -496,5 +607,94 @@ describe("changesToFiles", () => {
   it("refuses unknown shapes loudly (no concept map, no language code, non-object data)", () => {
     expect(() => changesToFiles([{ op: "update", uuid: "9.9", data: {} }])).toThrow(/gl:languageCode/);
     expect(() => changesToFiles([{ op: "update", uuid: "9.9", data: "garbage" }])).toThrow(/gl:languageCode/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// conceptIdentityFromYaml — the stored document ids from the served dataset
+// YAML source (the existing v3 concept file the build ships verbatim)
+// ---------------------------------------------------------------------------
+
+describe("conceptIdentityFromYaml", () => {
+  it("reads the managed id and each localization id keyed by language_code", () => {
+    const yaml = `---
+data:
+  identifier: '1.16'
+  localized_concepts:
+    eng: 2d18389c-b377-4a36-a635-d965f1e0e1c1
+    fra: a835ac49-3816-4f1d-a448-9102e2697aaf
+  domains:
+  - concept_id: section-1
+    source: urn:oiml:pub:v:2:2012
+    ref_type: section
+status: valid
+id: 5fb6a994-545a-4e8f-a27a-4d498389baa6
+related:
+- type: compare
+  ref:
+    source: urn:oiml:pub:v:1:2022
+    id: '0.02'
+schema_version: '3'
+---
+data:
+  dates:
+  - date: '2012-01-01T00:00:00+00:00'
+    type: accepted
+  definition:
+  - content: |-
+      The SI is founded on the seven base quantities.
+      id: not-a-document-id
+      language_code: not-a-language
+  id: 1.16-eng
+  language_code: eng
+  notes: []
+id: 2d18389c-b377-4a36-a635-d965f1e0e1c1
+---
+data:
+  language_code: fra
+  terms: []
+id: a835ac49-3816-4f1d-a448-9102e2697aaf
+`;
+    expect(conceptIdentityFromYaml(yaml)).toEqual({
+      id: "5fb6a994-545a-4e8f-a27a-4d498389baa6",
+      localizations: { eng: "2d18389c-b377-4a36-a635-d965f1e0e1c1", fra: "a835ac49-3816-4f1d-a448-9102e2697aaf" },
+    });
+  });
+
+  it("reads the older dataset layout (localization doc termid, id at the end, nested language_code)", () => {
+    const yaml = `---
+data:
+  identifier: 17-1
+  domains:
+  - concept_id: section-22
+    source: urn:cie:ilv:cie-2011
+    ref_type: section
+related: []
+sources: []
+status: valid
+id: 714119df-497d-5b17-9b00-bb7cea11dfd4
+---
+data:
+  definition:
+  - content: change in hue
+    type: intensional
+  examples: []
+  notes: []
+  terms: []
+  language_code: eng
+  annotations: []
+termid: 17-1
+id: 930d9f41-53e7-5054-917f-b91963a806ac
+`;
+    expect(conceptIdentityFromYaml(yaml)).toEqual({
+      id: "714119df-497d-5b17-9b00-bb7cea11dfd4",
+      localizations: { eng: "930d9f41-53e7-5054-917f-b91963a806ac" },
+    });
+  });
+
+  it("unquotes quoted ids and tolerates a document without an id; empty input → no identity", () => {
+    expect(conceptIdentityFromYaml("---\ndata:\n  identifier: '1.1'\nid: 'abc-uuid'\n")).toEqual({ id: "abc-uuid" });
+    expect(conceptIdentityFromYaml("---\ndata:\n  identifier: '1.1'\n")).toEqual({});
+    expect(conceptIdentityFromYaml("")).toEqual({});
   });
 });

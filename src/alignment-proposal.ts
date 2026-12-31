@@ -21,6 +21,13 @@ export interface AlignmentRegisters {
   register: string;
   /** Target register of side b (see AlignmentReport.target). */
   target: string;
+  /** The publication URNs (dataset URIs, e.g. `urn:oiml:pub:v:2:2012`) of
+   *  each side, read from the served register manifests. The related ref
+   *  source (`gl:ref.gl:source`) is the dataset convention — the other
+   *  register's publication URN — so the entry resolves as a cross-dataset
+   *  reference; the register id is the fallback when a manifest declares no
+   *  datasetUri. */
+  datasetUri?: { a?: string | null; b?: string | null };
 }
 
 /** The languages term_a / term_b are written in; defaults to the candidate's `language`. */
@@ -80,10 +87,15 @@ export function alignmentProposal(
     language: (onA ? languages?.b : languages?.a) ?? candidate.language,
   };
 
+  // The ref source is the OTHER register's publication URN (dataset
+  // convention for cross-dataset `related` refs — the dataset validators
+  // accept a ref outside the dataset only with a `urn:…` source), falling
+  // back to the register id when the manifest declares no datasetUri.
+  const otherSource = onA ? registers.datasetUri?.b : registers.datasetUri?.a;
   const related = {
     "@type": "gl:RelatedConcept",
     "gl:relationshipType": candidate.suggested_type,
-    "gl:ref": { "gl:source": other.register, "gl:id": other.uuid },
+    "gl:ref": { "gl:source": otherSource || other.register, "gl:id": other.uuid },
     "gl:content": { [other.language]: other.term },
   };
 

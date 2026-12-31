@@ -353,9 +353,13 @@ designation for vector-only matches), `term_a`, `term_b`, `score`,
 `close_match`), `ambiguous` (homonym on either side), `source`
 (`label | vector | both`), `related_entry_a` / `related_entry_b` (the
 paste-ready `related` entry each side points at the other:
-`{type, content: {lang: term}, ref: {source: <other register>, id: <other
-concept uuid>}}`) and `proposal_a` / `proposal_b` (ready `POST /v1/proposals`
-bodies, see below). `min_score` drops candidates below the threshold.
+`{type, content: {lang: term}, ref: {source: <other register's publication
+URN>, id: <other concept uuid>}}` — the source is the other register's
+`datasetUri` from its served manifest, e.g. `urn:oiml:pub:v:1:2022`, the
+dataset convention for cross-dataset `related` refs; the register id is
+the fallback when the manifest declares none) and `proposal_a` /
+`proposal_b` (ready `POST /v1/proposals` bodies, see below). `min_score`
+drops candidates below the threshold.
 
 **Pagination and `limit`.** The response is the report shape
 `{register, target, languages, concept_count_a, concept_count_b,
@@ -380,14 +384,32 @@ the ready payload `{register, title: "Related: <term> ↔ <other id>",
 changes: [{op: "update", uuid, data}]}` where `data` is the concept's
 **served wire document** (`data/<register>/concepts/<uuid>.json` — the
 `gl:` JSON-LD the editor loads) with the new `gl:related` entry appended
-(existing relations are preserved; an identical entry is not duplicated).
-`changesToFiles` renders it to `concepts/<uuid>.yaml` with the related
-entry at the head doc's top-level `related:` in the v3 dataset shape
-(`{type, ref: {source, id}, content}`). The `proposal_a` / `proposal_b`
-fields of each candidate are exactly this payload for each side (post them
-as-is with the reviewer's credentials); when the served wire document is
-not found in the build the payload is **omitted** (and a note says so) —
-a minimal seed would render a lossy concept file (#256).
+(existing relations are preserved; an identical entry is not duplicated;
+the ref source is the other register's publication URN from its manifest,
+else its register id).
+`changesToFiles` renders it to `concepts/<uuid>.yaml` in the v3 dataset
+shape the dataset builds and validators read:
+- the related entry lands at the head doc's top-level `related:`
+  (`{type, ref: {source, id}, content}`);
+- `gl:domain` → `data.domains` (`[{concept_id, source, ref_type}]`),
+  `gl:source` → `data.sources`, `gl:schemaVersion` → top-level
+  `schema_version`, `gl:partitiveRelations` / `gl:genericRelations` →
+  top-level `partitive_relations` / `generic_relations`;
+- derived-only wire projections (`gl:references`) are dropped — no dataset
+  author writes them and ingest re-derives them;
+- storage ids come from the served dataset YAML copy
+  (`data/<register>/concepts/<uuid>.yaml`, emitted verbatim by the
+  concept-browser build): the managed doc `id`, each localization doc `id`,
+  and the head doc's `localized_concepts` map values.
+
+`POST /v1/proposals` does the same enrichment for editor changes: a
+single-localization payload is merged into the concept's served wire
+document (so the other localizations and every concept-level field
+survive), and identities are read from the served YAML. The `proposal_a` /
+`proposal_b` fields of each candidate are exactly the payload for each side
+(post them as-is with the reviewer's credentials); when the served wire
+document is not found in the build the payload is **omitted** (and a note
+says so) — a minimal seed would render a lossy concept file (#256).
 
 **MCP.** `alignment_candidates` (`{register, target, lang?, limit?, cursor?,
 min_score?}`) returns the same report as JSON text; refusals are honest

@@ -96,9 +96,9 @@ const alignmentCandidate = {
     suggested_type: { type: "string", enum: ["exact_match", "close_match"], description: "exact_match when definition_similarity >= 0.6, else close_match" },
     ambiguous: { type: "boolean", description: "true when the label maps to more than one concept on either side (homonym)" },
     source: { type: "string", enum: ["label", "vector", "both"], description: "Which arm(s) produced the candidate" },
-    related_entry_a: { type: "object", description: "Paste-ready related entry for concept A, pointing at B (ref.source = the target register)" },
-    related_entry_b: { type: "object", description: "Paste-ready related entry for concept B, pointing at A (ref.source = the source register)" },
-    proposal_a: { type: "object", description: "Ready POST /v1/proposals body adding the related entry to concept A (a reviewer submits it — this route never writes). Built from the concept's served wire document (data/<register>/concepts/<uuid>.json) with the related entry appended; present only when that document was found in the build" },
+    related_entry_a: { type: "object", description: "Paste-ready related entry for concept A, pointing at B (ref.source = the target register's publication URN from its served manifest datasetUri, falling back to the register id)" },
+    related_entry_b: { type: "object", description: "Paste-ready related entry for concept B, pointing at A (ref.source = the source register's publication URN from its served manifest datasetUri, falling back to the register id)" },
+    proposal_a: { type: "object", description: "Ready POST /v1/proposals body adding the related entry to concept A (a reviewer submits it — this route never writes). Built from the concept's served wire document (data/<register>/concepts/<uuid>.json) with the related entry appended (ref source = the other register's publication URN); present only when that document was found in the build" },
     proposal_b: { type: "object", description: "Ready POST /v1/proposals body adding the related entry to concept B (same wire-document basis; present only when found)" },
   },
 };
