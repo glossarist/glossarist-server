@@ -562,7 +562,7 @@ export function openapiDocument(origin: string): Record<string, unknown> {
           tags: ["editorial"],
           parameters: [
             p("id", "path", true),
-            { name: "transition", in: "path", required: true, schema: { type: "string", enum: ["submit", "accept", "reject", "withdraw"] } },
+            { name: "transition", in: "path", required: true, schema: { type: "string", description: "A transition name declared for the current state in the register's x-glossarist.stateMachine (e.g. submit/accept/reject/withdraw, or the profile's own stage ids such as submitted/under-review/accepted); any other name answers 409 invalid_transition" } },
           ],
           responses: {
             "200": { description: "ProposalTransitionResult", content: { "application/json": { schema: { "$ref": "#/components/schemas/ProposalTransitionResult" } } } },
