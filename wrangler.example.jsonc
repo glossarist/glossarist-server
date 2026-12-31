@@ -34,6 +34,9 @@
   "vectorize": [
     { "binding": "VECTORIZE", "index_name": "my-vocab-semantic" }
   ],
+  // Cloudflare Email Service sending binding: the stale-proposal sweep emails
+  // its report when SWEEP_EMAIL_FROM + SWEEP_EMAIL_TO are also set in vars.
+  "send_email": [{ "name": "EMAIL" }],
   "vars": {
     "SITE_MOUNTS": "vocab",
     "BROWSER_MOUNT": "vocab",

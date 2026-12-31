@@ -56,6 +56,24 @@ export interface Env {
    *  of [{id, name, url, searchPath?}]. Unset → /v1/search/all and MCP
    *  search_all answer with no corpora configured. */
   SEARCH_CORPORA?: string;
+  /** Cloudflare Email Service sending binding (wrangler `send_email`). The
+   *  stale-proposal sweep emails its report through it when SWEEP_EMAIL_FROM
+   *  and SWEEP_EMAIL_TO are set too; otherwise the sweep answers with an
+   *  honest not-configured status. */
+  EMAIL?: {
+    send(message: {
+      from: string;
+      to: string | string[];
+      subject: string;
+      text?: string;
+      html?: string;
+    }): Promise<{ messageId?: string }>;
+  };
+  /** Sweep notification sender address — an address on the account's
+   *  onboarded Email Sending domain (e.g. sweep@oimlsmart.org). */
+  SWEEP_EMAIL_FROM?: string;
+  /** Sweep notification recipients, comma-separated. Unset → no email. */
+  SWEEP_EMAIL_TO?: string;
 }
 export type RouteHandler = (req: Request, env: Env, url: URL) => Promise<Response> | Response;
 export type Route = [method: string, pattern: RegExp, handler: RouteHandler];

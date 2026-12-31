@@ -130,6 +130,7 @@ const cfg = {
   migrations: [{ tag: "v1", new_sqlite_classes: ["ReviewQueueDurableObject"] }],
   ai: { binding: "AI" },
   vectorize: [{ binding: "VECTORIZE", index_name: VECTOR_INDEX }],
+  send_email: [{ name: "EMAIL" }],
   vars: {
     SITE_MOUNTS: MOUNTS.join(","),
     ...(BROWSER_MOUNT ? { BROWSER_MOUNT } : {}),

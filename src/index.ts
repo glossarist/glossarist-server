@@ -1,6 +1,6 @@
 import { dispatch } from "./routes.js";
 import { ReviewQueueDurableObject } from "./review-queue.js";
-import { runSweep } from "./sweep.js";
+import { notifySweep, runSweep } from "./sweep.js";
 import { processDueWebhookDeliveries } from "./product-webhooks.js";
 
 export { ReviewQueueDurableObject };
@@ -19,13 +19,17 @@ export default {
   },
 
   // The stale-proposal sweep (#45 slice 5): cron-driven; the report is
-  // logged until the Email Service binding is configured (owner-gated).
+  // logged and, when the deployment configures EMAIL + SWEEP_EMAIL_FROM +
+  // SWEEP_EMAIL_TO, emailed at most once per UTC day (notifySweep daily).
   // The same cron drives the product-webhook outbox (#215): one delivery
   // pass per tick, with exponential-backoff retries for up to 24h.
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(
       runSweep(env)
-        .then(({ report }) => console.log("[sweep]", report))
+        .then(async ({ items, report }) => {
+          console.log("[sweep]", report);
+          console.log("[sweep] email:", await notifySweep(env, items, report, { daily: true }));
+        })
         .catch((e) => console.error("[sweep] failed:", (e as Error).message)),
     );
     ctx.waitUntil(
