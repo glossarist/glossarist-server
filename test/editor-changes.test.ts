@@ -135,6 +135,50 @@ describe("wireLocalizationToConceptDoc field coverage beyond the 1.1 fixture", (
     ]);
   });
 
+  it("converts content entries: gl:hasDefinitionType → type (bare value or taxonomy IRI) and entry gl:source → sources", () => {
+    const wire = {
+      "gl:languageCode": "eng",
+      "gl:definition": [
+        { "@type": "gl:DetailedDefinition", "gl:content": "A quantity.", "gl:hasDefinitionType": "intensional" },
+        {
+          "@type": "gl:DetailedDefinition",
+          "gl:content": "A system.",
+          "gl:hasDefinitionType": "https://www.glossarist.org/ontologies/taxonomies/definition-type/partitive",
+        },
+      ],
+      "gl:notes": [
+        {
+          "@type": "gl:DetailedDefinition",
+          "gl:content": "Note text.",
+          "gl:hasDefinitionType": "intensional",
+          "gl:source": [
+            {
+              "@type": "gl:ConceptSource",
+              "gl:sourceType": "authoritative",
+              "gl:sourceStatus": "modified",
+              "gl:origin": { "@type": "gl:Citation", "gl:ref": { "@type": "gl:Ref", "gl:source": "ISO 9000:2015", "gl:id": "3.4.5" } },
+            },
+          ],
+        },
+      ],
+    };
+    const data = wireLocalizationToConceptDoc("x", wire).data as Record<string, unknown>;
+    expect(data.definition).toEqual([
+      { content: "A quantity.", type: "intensional" },
+      { content: "A system.", type: "partitive" },
+    ]);
+    expect(data.notes).toEqual([
+      {
+        content: "Note text.",
+        type: "intensional",
+        sources: [{ type: "authoritative", status: "modified", origin: { ref: { source: "ISO 9000:2015", id: "3.4.5" } } }],
+      },
+    ]);
+    // the generic path stays intact: an entry without type/sources is just content
+    const plain = wireLocalizationToConceptDoc("y", { "gl:languageCode": "eng", "gl:definition": [{ "@type": "gl:DetailedDefinition", "gl:content": "Plain." }] });
+    expect((plain.data as Record<string, unknown>).definition).toEqual([{ content: "Plain." }]);
+  });
+
   it("maps the scalar localization fields (review family, classification, domain)", () => {
     const wire = {
       "gl:languageCode": "eng",
