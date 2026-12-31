@@ -395,6 +395,10 @@ shape the dataset builds and validators read:
   `gl:source` → `data.sources`, `gl:schemaVersion` → top-level
   `schema_version`, `gl:partitiveRelations` / `gl:genericRelations` →
   top-level `partitive_relations` / `generic_relations`;
+- content entries (`gl:definition` / `gl:notes` / `gl:examples` /
+  `gl:annotations` members): `gl:hasDefinitionType` (a bare enum value or
+  the definition-type taxonomy IRI) → `type`, entry-level `gl:source` →
+  `sources` (the concept-source list shape);
 - derived-only wire projections (`gl:references`) are dropped — no dataset
   author writes them and ingest re-derives them;
 - storage ids come from the served dataset YAML copy

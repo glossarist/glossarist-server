@@ -235,6 +235,39 @@ function convertDesignation(entry: unknown): unknown {
   return out;
 }
 
+/** Content collections (DetailedDefinition entries): definition, notes,
+ *  examples, annotations. */
+const CONTENT_WIRE_KEYS = new Set(["gl:definition", "gl:notes", "gl:examples", "gl:annotations"]);
+
+/**
+ * A content entry (`gl:definition` / `gl:notes` / `gl:examples` /
+ * `gl:annotations` member): `gl:content` → content, the entry type
+ * (`gl:hasDefinitionType` — a bare enum value like `intensional` or the
+ * definition-type taxonomy IRI; `definition_type` / `definitionType` are
+ * the compact spellings the SPA's model-bridge accepts) → `type` (IRI
+ * reduced to its last path segment), entry-level `gl:source` → `sources`
+ * (a ConceptSource list — the generic conversion would land it on the
+ * singular `source`). Everything else converts generically.
+ */
+function convertContentEntry(entry: unknown): unknown {
+  if (!isPlainObject(entry)) return convertManagedValue(entry);
+  const out: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(entry)) {
+    if (ENVELOPE_KEYS.has(key)) continue;
+    if (key === "gl:hasDefinitionType" || key === "definition_type" || key === "definitionType") {
+      if (typeof val === "string" && val.trim() !== "") {
+        const raw = val.trim();
+        out.type = raw.includes("/") ? raw.split("/").filter(Boolean).pop() : raw;
+      }
+    } else if (key === "gl:source") {
+      out.sources = convertManagedValue(val);
+    } else {
+      out[outputKey(key)] = convertManagedValue(val);
+    }
+  }
+  return out;
+}
+
 /**
  * `gl:partitiveRelations` → v3 `partitive_relations` entries. Only the two
  * containers differ from the generic conversion: `gl:hasPartitive` →
@@ -292,7 +325,9 @@ export function wireLocalizationToConceptDoc(uuid: string, data: unknown, docId?
   for (const [wireKey, yamlKey] of Object.entries(LOCALIZATION_KEY_MAP)) {
     if (!(wireKey in wire)) continue;
     const value = wire[wireKey];
-    out[yamlKey] = wireKey === "gl:designation" && Array.isArray(value) ? value.map(convertDesignation) : convertManagedValue(value);
+    if (wireKey === "gl:designation" && Array.isArray(value)) out[yamlKey] = value.map(convertDesignation);
+    else if (CONTENT_WIRE_KEYS.has(wireKey) && Array.isArray(value)) out[yamlKey] = value.map(convertContentEntry);
+    else out[yamlKey] = convertManagedValue(value);
   }
 
   // Unknown gl:* keys pass through untouched, wire order; derived-only
