@@ -500,6 +500,14 @@ describe("the minimal YAML serializer", () => {
     expect((parseNaiveYaml(yamlDocument({ a: strip })) as { a: string }).a).toBe(strip);
   });
 
+  it("keeps blank lines inside block literals truly empty (no trailing whitespace)", () => {
+    const text = "first\n\nsecond\n";
+    expect(yamlDocument({ a: text })).toBe("a: |\n  first\n\n  second\n");
+    expect((parseNaiveYaml(yamlDocument({ a: text })) as { a: string }).a).toBe(text);
+    // Every emitted line is free of trailing whitespace.
+    expect(yamlDocument({ a: text }).split("\n").every((line) => line === line.trimEnd())).toBe(true);
+  });
+
   it("falls back to double-quoted escapes for exotic multi-line strings (CR, 2+ trailing newlines, indented lines)", () => {
     const cases = ["a\r\nb", "a\n\n", "a\n indented"];
     for (const value of cases) {
