@@ -299,6 +299,12 @@ const createProposalRequest = {
     register: { type: "string" },
     title: { type: "string" },
     changes: { type: "array", minItems: 1, description: "one atomic content change set; each change renders to dataset files for the publication PR", items: { "$ref": "#/components/schemas/EditorChange" } },
+    type: { type: "string", enum: ["addition", "clarification", "amendment"], description: "Paneron proposal type (registers using the paneron workflow standard; default addition)" },
+    amendmentType: { type: "string", enum: ["supersession", "retirement", "invalidation"], description: "required when type is amendment (Paneron amendment type)" },
+    supersedingItemIds: { type: "array", items: { type: "string" }, description: "non-empty for a supersession amendment" },
+    justification: { type: "string", description: "Paneron proposal justification" },
+    externalDiscussionURI: { type: "string", description: "link to the external discussion of the proposal" },
+    registerVersion: { type: "string", description: "register version the change was proposed against" },
   },
 };
 
@@ -557,7 +563,7 @@ export function openapiDocument(origin: string): Record<string, unknown> {
       "/v1/proposals/{id}/{transition}": {
         post: {
           summary: "Run a state-machine transition on a proposal",
-          description: "The transition must be legal from the proposal's current state per the register's workflow config (x-glossarist.stateMachine) and the caller must hold the state's byRole (an admin-token caller, or an OIDC subject declared in x-glossarist.identities.<byRole>; a state with no declared byRole is admin-token-only); the transition name becomes the proposal's new state and an event is appended. accept publishes via the PR bridge (merge = publish; git is the SSOT) and records published_sha — without GH_TOKEN + GH_REPOS it answers 503 bridge_unavailable and the proposal stays under-review.",
+          description: "The transition must be legal from the proposal's current state per the register's workflow config (x-glossarist.stateMachine) and the caller must hold the state's byRole (an admin-token caller, or an OIDC subject declared in x-glossarist.identities.<byRole>; a state with no declared byRole is admin-token-only); the transition name becomes the proposal's new state and an event is appended. accept publishes via the PR bridge (merge = publish; git is the SSOT) and records published_sha — without GH_TOKEN + GH_REPOS it answers 503 bridge_unavailable and the proposal stays under-review. When the workflow config declares x-glossarist.stateMachine.standard = paneron, the transition name is the target Paneron state (proposed, pending-control-body-review, returned-for-clarification, accepted, rejected, rejection-appealed-to-owner, withdrawn, appeal-withdrawn, accepted-on-appeal, rejection-upheld-on-appeal), the caller must hold one of the transition's Paneron stakeholder roles (owner → registerOwner; manager → registerManager/systemManager; control-body → controlBody; submitter → proposer), and the transition's input field (justification, registerManagerNotes, controlBodyDecisionEvent, appealReason, registerOwnerNotes) is required in the JSON body for the required transitions (422 input_required otherwise).",
           security: [{ adminToken: [] }],
           tags: ["editorial"],
           parameters: [
