@@ -116,3 +116,23 @@ A register may instead select the **Paneron proposal-register state machine** (p
 Paneron stakeholder roles map onto the six workflow roles: owner → registerOwner; manager → registerManager, systemManager; control-body / control-body-reviewer → controlBody; submitter → proposer.
 
 `accepted` and `accepted-on-appeal` publish through the PR bridge (merge = publish). A paneron-standard spec may omit `stages` (the machine is the state machine) or restate the transition graph exactly — a tampered graph is rejected at PUT time. Proposal payloads in this standard store an object `{ changes, proposalType, amendmentType?, supersedingItemIds?, justification?, externalDiscussionURI?, registerVersion?, submittedBy?, notes }` (FERIN-profile proposals keep the bare changes array).
+
+## 12. ISO 19135:2025 governance procedures (#275)
+
+The workflow config may carry an `iso19135` register-specification section validated against ISO 19135:2025 requirement identifiers (`src/iso19135.ts`, requirement IDs from metanorma/iso-19135 `sources/iso-19135-2025/sections/data/*-rc.yaml`):
+
+```json
+"iso19135": {
+  "edition": "2025",
+  "governanceProcesses": { "proposal": {}, "approval": {}, "appeal": false, "contentManagement": {} },
+  "timeLimits": { "approvalDays": 30 },
+  "commitments": { "access": true, "persistence": true, "transparency": true },
+  "identifierScheme": "…", "versioningScheme": "…", "proposerCriteria": "…", "publicationMethod": "…"
+}
+```
+
+Mandatory at validation: the proposal, approval and content-management processes; an explicit appeal declaration (`false` when not implemented) with `appealDays` when implemented; `approvalDays`; the three commitments (access, persistence, transparency); identifier scheme, versioning scheme and proposer criteria. Every validation error names the violated `/req/...` requirement ID (e.g. `/req/register-specification/define-approval-time-limit`).
+
+The section is optional: a FERIN-profile workflow without it stays valid. `GET`/`PUT /v1/registers/{id}/workflow` return an `iso19135` conformance view (`declared`, `satisfied[]`, `unsatisfied[]`) listing the tracked requirement IDs — honest: a spec without the section satisfies none of the ISO requirements.
+
+Process-to-surface mapping: proposal → proposal API + event log; approval → control-body transitions + publish merge; appeal → Paneron appeal states (`rejected` → `rejection-appealed-to-owner` → `accepted-on-appeal` / `rejection-upheld-on-appeal`; §11) or a FERIN stage declaration; content management → PR-bridge merge (merge = publish); establishment and decommission are declarative only.

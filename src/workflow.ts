@@ -7,6 +7,8 @@
 import { json, problem, withConditional } from "./http.js";
 import { authenticateEditorial, authorizeRole } from "./auth/oidc.js";
 import { PANERON_PROPOSAL_STATES, paneronStages } from "./paneron.js";
+import { ISO19135_ROLES, iso19135Conformance, validateIso19135Section } from "./iso19135.js";
+import type { Iso19135Spec } from "./iso19135.js";
 import type { Env } from "./types.js";
 
 export const ROLES = ["registerOwner", "registerManager", "systemManager", "controlBody", "proposer", "user"] as const;
@@ -17,6 +19,10 @@ type Stage = { id: string; transitions: string[]; byRole?: Role };
 export type WorkflowSpec = {
   rolesAndResponsibilities?: Record<string, unknown>;
   governanceProcesses?: Record<string, unknown>;
+  /** ISO 19135:2025 register-specification section (optional; a FERIN-profile
+   *  workflow without it stays valid, and its conformance report is honest:
+   *  no ISO requirement satisfied). See src/iso19135.ts. */
+  iso19135?: Iso19135Spec;
   "x-glossarist"?: {
     /** "ferin" (default): the register declares its own stages.
      *  "paneron": the Paneron proposal-register state machine (src/paneron.ts)
@@ -65,9 +71,15 @@ export function validateWorkflowSpec(spec: unknown): WorkflowCheck {
   }
   const roles = s.rolesAndResponsibilities;
   if (typeof roles !== "object" || roles === null) errors.push('missing "rolesAndResponsibilities"');
-  else for (const r of ROLES) if (!(r in (roles as Record<string, unknown>))) errors.push(`rolesAndResponsibilities missing role: ${r}`);
+  else for (const r of ROLES) {
+    if (!(r in (roles as Record<string, unknown>))) {
+      const isoRole = ISO19135_ROLES.find((x) => x.role === r);
+      errors.push(`rolesAndResponsibilities missing role: ${r}${isoRole ? ` (${isoRole.requirement})` : ""}`);
+    }
+  }
   const identities = x?.identities?.controlBody;
   if (!Array.isArray(identities) || identities.length === 0) errors.push('"x-glossarist.identities.controlBody" must be a non-empty array of identity subjects');
+  if (s.iso19135 !== undefined) validateIso19135Section(s.iso19135, errors);
   return errors.length ? { ok: false, errors } : { ok: true, spec };
 }
 
@@ -120,7 +132,7 @@ export async function workflowEndpoint(req: Request, env: Env, url: URL): Promis
   if (req.method === "GET") {
     const spec = await getWorkflowConfig(env, register);
     if (!spec) return problem(409, "workflow_not_configured", "This register has no editorial workflow configured", "proposals cannot be created for this register until the registerOwner installs a workflow specification");
-    return withConditional(json({ register, workflow: spec }), req);
+    return withConditional(json({ register, workflow: spec, iso19135: iso19135Conformance(spec) }), req);
   }
 
   if (req.method !== "PUT") return problem(405, "method_not_allowed", "GET or PUT");
@@ -136,5 +148,5 @@ export async function workflowEndpoint(req: Request, env: Env, url: URL): Promis
   if (!check.ok) return problem(422, "invalid_workflow_spec", "Workflow specification failed validation", check.errors.join("; "));
   const actor = auth.caller.via === "admin" ? (req.headers.get("x-glossarist-actor") ?? "admin") : auth.caller.subject;
   await putWorkflowConfig(env, register, check.spec, actor);
-  return json({ register, configured: true, validatedProfile: "x-glossarist-machine-profile", note: "stored as a FERIN register specification; full draft-07 validation of every section is deferred (no validator dependency)" });
+  return json({ register, configured: true, validatedProfile: "x-glossarist-machine-profile", iso19135: iso19135Conformance(check.spec), note: "stored as a FERIN register specification; full draft-07 validation of every section is deferred (no validator dependency); an iso19135 section is validated against the ISO 19135:2025 requirement identifiers (src/iso19135.ts)" });
 }
