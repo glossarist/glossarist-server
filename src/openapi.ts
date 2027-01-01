@@ -243,16 +243,31 @@ const askResult = {
 
 const workflowSpec = {
   type: "object",
-  description: "A FERIN register specification: rolesAndResponsibilities + governanceProcesses, plus the x-glossarist machine extensions the proposal state machine reads. PUT validates the machine profile structurally (stage graph, role names, non-empty controlBody identities); full draft-07 validation of every section is deferred (no validator dependency). Stored verbatim.",
+  description: "A FERIN register specification: rolesAndResponsibilities + governanceProcesses, plus the x-glossarist machine extensions the proposal state machine reads and an optional iso19135 register-specification section (ISO 19135:2025: governance processes, time limits, commitments, identifier/versioning schemes, proposer criteria — validated with /req/... requirement-ID errors). PUT validates the machine profile structurally (stage graph, role names, non-empty controlBody identities); full draft-07 validation of every section is deferred (no validator dependency). Stored verbatim.",
   properties: {
     rolesAndResponsibilities: { type: "object", description: `duties per role; must name all six: ${ROLES.join(", ")}` },
     governanceProcesses: { type: "object" },
+    iso19135: {
+      type: "object",
+      description: "ISO 19135:2025 register-specification section (optional): governanceProcesses (proposal, approval, contentManagement required; appeal must state false or an object; establishment/decommission optional), timeLimits (approvalDays required positive; appealDays required when appeal is implemented), commitments (access, persistence, transparency), identifierScheme, versioningScheme, proposerCriteria, publicationMethod.",
+      properties: {
+        edition: { type: "string", enum: ["2025"] },
+        governanceProcesses: { type: "object" },
+        timeLimits: { type: "object", properties: { approvalDays: { type: "number" }, appealDays: { type: "number" } } },
+        commitments: { type: "object", properties: { access: {}, persistence: {}, transparency: {} } },
+        identifierScheme: { type: "string" },
+        versioningScheme: { type: "string" },
+        proposerCriteria: { type: "string" },
+        publicationMethod: { type: "string" },
+      },
+    },
     "x-glossarist": {
       type: "object",
       properties: {
         stateMachine: {
           type: "object",
           properties: {
+            standard: { type: "string", enum: ["ferin", "paneron"], description: "ferin (default): stages declare the machine; paneron: the Paneron proposal-register state machine (src/paneron.ts) is the machine; stages optional or must restate it exactly" },
             stages: {
               type: "array",
               minItems: 2,
@@ -275,10 +290,21 @@ const workflowSpec = {
   },
 };
 
+const iso19135ConformanceSchema = {
+  type: "object",
+  description: "ISO 19135:2025 conformance view of the workflow spec: which tracked /req/... requirement IDs the spec satisfies and which it does not (a FERIN-profile spec without an iso19135 section satisfies none).",
+  properties: {
+    edition: { type: "string", examples: ["2025"] },
+    declared: { type: "boolean" },
+    satisfied: { type: "array", items: { type: "string" } },
+    unsatisfied: { type: "array", items: { type: "string" } },
+  },
+};
+
 const workflowEnvelope = {
   type: "object",
   required: ["register", "workflow"],
-  properties: { register: { type: "string" }, workflow: { "$ref": "#/components/schemas/WorkflowSpec" } },
+  properties: { register: { type: "string" }, workflow: { "$ref": "#/components/schemas/WorkflowSpec" }, iso19135: { "$ref": "#/components/schemas/Iso19135Conformance" } },
 };
 
 const workflowPutResult = {
@@ -288,6 +314,7 @@ const workflowPutResult = {
     register: { type: "string" },
     configured: { type: "boolean" },
     validatedProfile: { type: "string", examples: ["x-glossarist-machine-profile"] },
+    iso19135: { "$ref": "#/components/schemas/Iso19135Conformance" },
     note: { type: "string" },
   },
 };
@@ -499,7 +526,7 @@ export function openapiDocument(origin: string): Record<string, unknown> {
       "/v1/registers/{id}/workflow": {
         get: {
           summary: "Read the register's editorial workflow specification",
-          description: "Returns the stored FERIN register specification verbatim. 409 workflow_not_configured when the registerOwner has not installed one — proposals cannot be created for the register until then. ETag/If-None-Match supported.",
+          description: "Returns the stored FERIN register specification verbatim plus an iso19135 conformance view (satisfied / unsatisfied ISO 19135:2025 requirement IDs; declared=false for a FERIN-profile spec without an iso19135 section). 409 workflow_not_configured when the registerOwner has not installed one — proposals cannot be created for the register until then. ETag/If-None-Match supported.",
           tags: ["editorial"],
           parameters: [p("id", "path", true)],
           responses: {
@@ -510,7 +537,7 @@ export function openapiDocument(origin: string): Record<string, unknown> {
         },
         put: {
           summary: "Install/replace the register's workflow specification",
-          description: "registerOwner action, gated on the admin token or an OIDC subject declared registerOwner in the register's CURRENT config (the first PUT on a config-less register bootstraps via the admin token; x-glossarist-actor header names an admin caller, an OIDC caller is recorded by subject). Validates the machine profile structurally: x-glossarist.stateMachine.stages (at least 2 stages, transition targets must be declared stages, byRole within the six roles), all six roles present under rolesAndResponsibilities, non-empty x-glossarist.identities.controlBody. Full draft-07 validation of every FERIN section is deferred (no validator dependency) — stated in the response note.",
+          description: "registerOwner action, gated on the admin token or an OIDC subject declared registerOwner in the register's CURRENT config (the first PUT on a config-less register bootstraps via the admin token; x-glossarist-actor header names an admin caller, an OIDC caller is recorded by subject). Validates the machine profile structurally: x-glossarist.stateMachine.stages (at least 2 stages, transition targets must be declared stages, byRole within the six roles; or standard=paneron where stages are optional or must restate the Paneron transition graph), all six roles present under rolesAndResponsibilities (errors cite the ISO 19135:2025 /req/roles/... requirement), non-empty x-glossarist.identities.controlBody, and an optional iso19135 section against the ISO 19135:2025 requirements (governance processes, approval/appeal time limits, commitments, identifier/versioning schemes, proposer criteria — errors cite the violated /req/... ID, 422 when invalid). Full draft-07 validation of every FERIN section is deferred (no validator dependency) — stated in the response note.",
           security: [{ adminToken: [] }],
           tags: ["editorial"],
           parameters: [p("id", "path", true)],
@@ -808,6 +835,7 @@ export function openapiDocument(origin: string): Record<string, unknown> {
         AskResult: askResult,
         WorkflowSpec: workflowSpec,
         WorkflowEnvelope: workflowEnvelope,
+        Iso19135Conformance: iso19135ConformanceSchema,
         WorkflowPutResult: workflowPutResult,
         EditorChange: editorChange,
         CreateProposalRequest: createProposalRequest,
