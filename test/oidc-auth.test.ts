@@ -85,7 +85,7 @@ const SPEC: WorkflowSpec = {
 
 function specWithoutByRole(): WorkflowSpec {
   const clone = JSON.parse(JSON.stringify(SPEC)) as WorkflowSpec;
-  for (const stage of clone["x-glossarist"]!.stateMachine!.stages) delete stage.byRole;
+  for (const stage of clone["x-glossarist"]!.stateMachine!.stages ?? []) delete stage.byRole;
   return clone;
 }
 

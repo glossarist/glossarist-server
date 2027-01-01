@@ -6,6 +6,7 @@
 // reads: the stage graph and the concrete identities per role.
 import { json, problem, withConditional } from "./http.js";
 import { authenticateEditorial, authorizeRole } from "./auth/oidc.js";
+import { PANERON_PROPOSAL_STATES, paneronStages } from "./paneron.js";
 import type { Env } from "./types.js";
 
 export const ROLES = ["registerOwner", "registerManager", "systemManager", "controlBody", "proposer", "user"] as const;
@@ -17,11 +18,19 @@ export type WorkflowSpec = {
   rolesAndResponsibilities?: Record<string, unknown>;
   governanceProcesses?: Record<string, unknown>;
   "x-glossarist"?: {
-    stateMachine?: { stages: Stage[] };
+    /** "ferin" (default): the register declares its own stages.
+     *  "paneron": the Paneron proposal-register state machine (src/paneron.ts)
+     *  is the machine; stages, when present, must restate it exactly. */
+    stateMachine?: { standard?: "ferin" | "paneron"; stages?: Stage[] };
     identities?: Partial<Record<Role, string[]>>;
     minReviewWindowDays?: number;
   };
 };
+
+/** True when the register's workflow config selects the Paneron proposal-register standard. */
+export function isPaneronStandard(spec: WorkflowSpec | null | undefined): boolean {
+  return spec?.["x-glossarist"]?.stateMachine?.standard === "paneron";
+}
 
 export type WorkflowCheck = { ok: true; spec: WorkflowSpec } | { ok: false; errors: string[] };
 
@@ -32,8 +41,16 @@ export function validateWorkflowSpec(spec: unknown): WorkflowCheck {
   const s = spec as WorkflowSpec;
   const x = s["x-glossarist"];
   if (typeof x !== "object" || x === null) errors.push('missing "x-glossarist" machine extensions');
+  const standard = x?.stateMachine?.standard;
+  if (standard !== undefined && standard !== "ferin" && standard !== "paneron") {
+    errors.push('"x-glossarist.stateMachine.standard" must be "ferin" or "paneron"');
+  }
   const stages = x?.stateMachine?.stages;
-  if (!Array.isArray(stages) || stages.length < 2) {
+  if (standard === "paneron") {
+    // The Paneron machine (src/paneron.ts) is the state machine; a spec may
+    // omit stages or restate them exactly.
+    if (stages !== undefined) validatePaneronStages(stages, errors);
+  } else if (!Array.isArray(stages) || stages.length < 2) {
     errors.push('"x-glossarist.stateMachine.stages" must be an array of at least 2 stages');
   } else {
     const ids = new Set<string>();
@@ -52,6 +69,31 @@ export function validateWorkflowSpec(spec: unknown): WorkflowCheck {
   const identities = x?.identities?.controlBody;
   if (!Array.isArray(identities) || identities.length === 0) errors.push('"x-glossarist.identities.controlBody" must be a non-empty array of identity subjects');
   return errors.length ? { ok: false, errors } : { ok: true, spec };
+}
+
+/** A paneron-standard spec's stages, when present, must restate the
+ *  Paneron transition graph exactly (ids, targets). */
+function validatePaneronStages(stages: Stage[], errors: string[]): void {
+  if (!Array.isArray(stages)) {
+    errors.push('"x-glossarist.stateMachine.stages" must be an array');
+    return;
+  }
+  const byId = new Map(stages.filter((s) => typeof s?.id === "string").map((s) => [s.id, s]));
+  for (const st of stages) {
+    if (typeof st?.id !== "string" || !(PANERON_PROPOSAL_STATES as readonly string[]).includes(st.id)) {
+      errors.push(`paneron standard: stage "${st?.id}" is not a Paneron proposal state`);
+      continue;
+    }
+    const expected = paneronStages().find((s) => s.id === st.id);
+    const want = [...(expected?.transitions ?? [])].sort().join(",");
+    const got = Array.isArray(st.transitions) ? [...st.transitions].sort().join(",") : "";
+    if (want !== got) {
+      errors.push(`paneron standard: stage "${st.id}" transitions must be [${(expected?.transitions ?? []).join(", ")}]`);
+    }
+  }
+  for (const exp of paneronStages()) {
+    if (!byId.has(exp.id)) errors.push(`paneron standard: missing stage "${exp.id}"`);
+  }
 }
 
 export async function getWorkflowConfig(env: Env, register: string): Promise<WorkflowSpec | null> {

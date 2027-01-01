@@ -7,8 +7,21 @@
 // creation, the state's byRole for transitions (issue #45 OAuth role
 // binding). The bridge runs as a defer — the GitHub bridge (slice 3) fills
 // pr_url at submit time.
-import { getWorkflowConfig, type Role as WorkflowRole } from "./workflow.js";
-import { authenticateEditorial, authorizeRole } from "./auth/oidc.js";
+import { getWorkflowConfig, isPaneronStandard, type Role as WorkflowRole, type WorkflowSpec } from "./workflow.js";
+import { authenticateEditorial, authorizeRole, subjectHoldsRole } from "./auth/oidc.js";
+import type { EditorialCaller } from "./auth/oidc.js";
+import {
+  PANERON_AMENDMENT_TYPES,
+  PANERON_PROPOSAL_TYPES,
+  PANERON_PUBLISH_STATES,
+  findPaneronTransition,
+  isPaneronAmendmentType,
+  isPaneronProposalType,
+  paneronTransitionsFrom,
+  paneronWorkflowRoles,
+  type PaneronAmendmentType,
+  type PaneronProposalType,
+} from "./paneron.js";
 import { problem } from "./http.js";
 import { selectBridge } from "./bridge.js";
 import type { BridgeFile } from "./bridge.js";
@@ -26,6 +39,37 @@ const CORS = {
   "access-control-allow-methods": "GET, POST, OPTIONS",
   "access-control-allow-headers": "Accept, Authorization, Content-Type",
 };
+
+/** Paneron-standard proposals store an object payload:
+ *  { changes, proposalType, amendmentType?, supersedingItemIds?,
+ *    justification?, externalDiscussionURI?, registerVersion?,
+ *    submittedBy?, notes: { <transition input>: <value> } }.
+ *  FERIN-profile proposals keep the bare changes array. */
+type PaneronPayload = {
+  changes: unknown[];
+  proposalType: PaneronProposalType;
+  amendmentType?: PaneronAmendmentType;
+  supersedingItemIds?: string[];
+  justification?: string;
+  externalDiscussionURI?: string;
+  registerVersion?: string;
+  submittedBy?: string;
+  notes?: Record<string, string>;
+};
+
+function parseStoredPayload(raw: string | null): { changes: unknown[]; meta: PaneronPayload | null } {
+  try {
+    const parsed = JSON.parse(raw || "[]") as unknown;
+    if (Array.isArray(parsed)) return { changes: parsed, meta: null };
+    if (parsed && typeof parsed === "object") {
+      const meta = parsed as PaneronPayload;
+      return { changes: Array.isArray(meta.changes) ? meta.changes : [], meta };
+    }
+  } catch {
+    // fall through to the empty shape
+  }
+  return { changes: [], meta: null };
+}
 
 async function appendEvent(env: Env, id: string, seq: number, state: string, actor: string, note?: string) {
   await env.DB.prepare(
@@ -93,7 +137,10 @@ export async function prepareChangesForRender(
 export async function createProposal(req: Request, env: Env): Promise<Response> {
   const auth = await authenticateEditorial(req, env, "Proposer identity required");
   if (!auth.ok) return auth.response;
-  let body: { register?: string; title?: string; changes?: unknown };
+  let body: {
+    register?: string; title?: string; changes?: unknown; type?: string; amendmentType?: string;
+    supersedingItemIds?: unknown; justification?: string; externalDiscussionURI?: string; registerVersion?: string;
+  };
   try { body = await req.json(); } catch { return problem(400, "invalid_json", "Request body must be JSON"); }
   const register = String(body.register ?? "");
   const title = String(body.title ?? "").trim();
@@ -105,6 +152,48 @@ export async function createProposal(req: Request, env: Env): Promise<Response> 
   const denied = authorizeRole(auth.caller, "proposer", config, "creating a proposal requires a subject declared in x-glossarist.identities.proposer");
   if (denied) return denied;
   const actor = auth.caller.actor;
+
+  // Paneron standard (x-glossarist.stateMachine.standard = "paneron"):
+  // proposals carry a Paneron proposal type (addition | clarification |
+  // amendment) and, for amendments, an amendment type.
+  let storedPayload: string;
+  if (isPaneronStandard(config)) {
+    const type = body.type ?? "addition";
+    if (!isPaneronProposalType(type)) {
+      return problem(400, "invalid_proposal", `type must be one of ${PANERON_PROPOSAL_TYPES.join(", ")}`);
+    }
+    let amendmentType: PaneronAmendmentType | undefined;
+    let supersedingItemIds: string[] | undefined;
+    if (type === "amendment") {
+      if (!isPaneronAmendmentType(body.amendmentType)) {
+        return problem(400, "invalid_proposal", `amendmentType must be one of ${PANERON_AMENDMENT_TYPES.join(", ")} for an amendment proposal`);
+      }
+      amendmentType = body.amendmentType;
+      if (amendmentType === "supersession") {
+        const ids = Array.isArray(body.supersedingItemIds)
+          ? body.supersedingItemIds.filter((x): x is string => typeof x === "string" && x.trim() !== "")
+          : [];
+        if (ids.length === 0) {
+          return problem(400, "invalid_proposal", "a supersession amendment requires a non-empty supersedingItemIds array");
+        }
+        supersedingItemIds = ids;
+      }
+    }
+    const meta: PaneronPayload = {
+      changes: body.changes,
+      proposalType: type,
+      ...(amendmentType ? { amendmentType } : {}),
+      ...(supersedingItemIds ? { supersedingItemIds } : {}),
+      ...(typeof body.justification === "string" ? { justification: body.justification } : {}),
+      ...(typeof body.externalDiscussionURI === "string" ? { externalDiscussionURI: body.externalDiscussionURI } : {}),
+      ...(typeof body.registerVersion === "string" ? { registerVersion: body.registerVersion } : {}),
+      submittedBy: actor,
+      notes: {},
+    };
+    storedPayload = JSON.stringify(meta);
+  } else {
+    storedPayload = JSON.stringify(body.changes);
+  }
 
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -130,7 +219,7 @@ export async function createProposal(req: Request, env: Env): Promise<Response> 
   }
   await env.DB.prepare(
     "INSERT INTO proposals(id, register, state, title, payload, pr_url, pr_state, created_by, created_at, updated_at) VALUES (?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?)",
-  ).bind(id, register, title, JSON.stringify(body.changes), prUrl, prState, actor, now, now).run();
+  ).bind(id, register, title, storedPayload, prUrl, prState, actor, now, now).run();
   await appendEvent(env, id, 0, "draft", actor, `proposal created with ${body.changes.length} change(s). ${note}`);
 
   return new Response(JSON.stringify({ id, register, state: "draft", title, pr_url: prUrl, pr_state: prState, note }), {
@@ -149,6 +238,7 @@ export async function transitionProposal(req: Request, env: Env, url: URL): Prom
 
   const config = await getWorkflowConfig(env, row.register);
   if (!config) return problem(409, "workflow_not_configured", "Register workflow missing");
+  if (isPaneronStandard(config)) return paneronTransition(req, env, row, transition, config, auth.caller);
   const stages = (config["x-glossarist"]?.stateMachine?.stages ?? []) as Stage[];
   const stage = stages.find((s) => s.id === row.state);
   if (!stage) return problem(409, "invalid_transition", `State ${row.state} has no transitions`);
@@ -201,6 +291,87 @@ export async function transitionProposal(req: Request, env: Env, url: URL): Prom
   });
 }
 
+/**
+ * Paneron-standard transition (src/paneron.ts): the transition name is the
+ * target state; legality, role (Paneron stakeholder → workflow role) and the
+ * transition's required input field are enforced; accepted /
+ * accepted-on-appeal publish via the PR bridge (merge = publish).
+ */
+async function paneronTransition(
+  req: Request, env: Env, row: ProposalRow, transition: string, config: WorkflowSpec, caller: EditorialCaller,
+): Promise<Response> {
+  const t = findPaneronTransition(row.state, transition);
+  if (!t) {
+    const allowed = paneronTransitionsFrom(row.state).map((x) => x.to);
+    return problem(409, "invalid_transition", `Illegal transition ${row.state} → ${transition}`,
+      allowed.length ? `allowed from ${row.state}: ${allowed.join(", ")}` : `state ${row.state} is terminal`);
+  }
+  let input: Record<string, unknown> = {};
+  const rawBody = await req.text();
+  if (rawBody) {
+    try { input = JSON.parse(rawBody) as Record<string, unknown>; } catch { return problem(400, "invalid_json", "Request body must be JSON when present"); }
+  }
+  let inputValue: string | undefined;
+  if (t.input) {
+    const raw = input[t.input];
+    inputValue = typeof raw === "string" && raw.trim() !== "" ? raw.trim() : undefined;
+    if (t.inputRequired && !inputValue) {
+      return problem(422, "input_required", `The transition to "${t.to}" requires the field "${t.input}"`,
+        `the Paneron transition ${row.state} → ${t.to} requires a non-empty ${t.input}`);
+    }
+  }
+  if (caller.via !== "admin") {
+    const roles = paneronWorkflowRoles(t);
+    if (!roles.some((r) => subjectHoldsRole(config, r, caller.subject))) {
+      return problem(403, "forbidden", `This transition requires one of the roles: ${roles.join(", ")}`,
+        `subject ${caller.subject} is not declared in x-glossarist.identities for ${roles.join(", ")} — the Paneron transition ${row.state} → ${t.to} is performed by ${t.by.join(" or ")}`);
+    }
+  }
+  let publishedSha: string | null = null;
+  if ((PANERON_PUBLISH_STATES as readonly string[]).includes(t.to) && row.pr_url) {
+    try {
+      const merged = await selectBridge(env).merge({ proposalId: row.id, register: row.register, branch: row.pr_url ?? "" });
+      publishedSha = merged.sha;
+    } catch {
+      return problem(503, "bridge_unavailable", "No PR bridge configured for this register", "the publish transition requires GH_TOKEN + GH_REPOS (owner-gated) — the proposal stays in its current state");
+    }
+  }
+  const now = new Date().toISOString();
+  const { meta } = parseStoredPayload(row.payload);
+  let payloadUpdate: string | null = null;
+  if (meta) {
+    if (t.input && inputValue) {
+      meta.notes = { ...(meta.notes ?? {}), [t.input]: inputValue };
+      if (t.input === "justification") meta.justification = inputValue;
+    }
+    payloadUpdate = JSON.stringify(meta);
+  }
+  const seqRow = await env.DB.prepare("SELECT MAX(seq) AS s FROM proposal_events WHERE proposal_id = ?").bind(row.id).first() as { s: number } | null;
+  const seq = (seqRow?.s ?? -1) + 1;
+  if (payloadUpdate) {
+    await env.DB.prepare("UPDATE proposals SET state = ?, updated_at = ?, payload = ?, published_sha = COALESCE(?, published_sha) WHERE id = ?")
+      .bind(t.to, now, payloadUpdate, publishedSha, row.id).run();
+  } else {
+    await env.DB.prepare("UPDATE proposals SET state = ?, updated_at = ?, published_sha = COALESCE(?, published_sha) WHERE id = ?")
+      .bind(t.to, now, publishedSha, row.id).run();
+  }
+  const note = inputValue ? `${t.title} — ${t.input}: ${inputValue}` : t.title;
+  await appendEvent(env, row.id, seq, t.to, caller.actor, note);
+  await emitProductEvent(env, "proposal.state-changed", {
+    proposalId: row.id,
+    register: row.register,
+    from: row.state,
+    to: t.to,
+    at: now,
+    actor: caller.actor,
+    ...(row.pr_url ? { pullRequestUrl: row.pr_url } : {}),
+  });
+  return new Response(JSON.stringify({ id: row.id, state: t.to, at: now }), {
+    status: 200,
+    headers: { "content-type": "application/json", vary: "accept", ...CORS },
+  });
+}
+
 /** GET /v1/proposals — list (filter by register/state). */
 export async function listProposals(req: Request, env: Env, url: URL): Promise<Response> {
   const register = url.searchParams.get("register");
@@ -220,10 +391,27 @@ export async function getProposal(req: Request, env: Env, url: URL): Promise<Res
   const id = url.pathname.split("/")[3];
   const row = await env.DB.prepare("SELECT * FROM proposals WHERE id = ?").bind(id).first() as ProposalRow | null;
   if (!row) return problem(404, "unknown_proposal", "No such proposal", id);
-  return new Response(JSON.stringify({
+  const { changes, meta } = parseStoredPayload(row.payload);
+  const config = await getWorkflowConfig(env, row.register);
+  const paneron = isPaneronStandard(config);
+  const out: Record<string, unknown> = {
     id: row.id, register: row.register, state: row.state, title: row.title,
-    payload: JSON.parse(row.payload || "[]"), pr_url: row.pr_url, published_sha: row.published_sha,
+    payload: changes, pr_url: row.pr_url, published_sha: row.published_sha,
     created_by: row.created_by, created_at: row.created_at, updated_at: row.updated_at,
     events: await eventsFor(env, id),
-  }), { status: 200, headers: { "content-type": "application/json", vary: "accept", ...CORS } });
+  };
+  if (paneron) {
+    out.proposal_type = meta?.proposalType ?? "addition";
+    if (meta?.amendmentType) out.amendment_type = meta.amendmentType;
+    if (meta?.supersedingItemIds) out.superseding_item_ids = meta.supersedingItemIds;
+    if (meta?.justification) out.justification = meta.justification;
+    if (meta?.externalDiscussionURI) out.external_discussion_uri = meta.externalDiscussionURI;
+    if (meta?.registerVersion) out.register_version = meta.registerVersion;
+    if (meta?.submittedBy) out.submitted_by = meta.submittedBy;
+    if (meta?.notes) out.notes = meta.notes;
+    out.available_transitions = paneronTransitionsFrom(row.state).map((t) => ({
+      to: t.to, title: t.title, by: [...t.by], ...(t.input ? { input: t.input, input_required: !!t.inputRequired } : {}),
+    }));
+  }
+  return new Response(JSON.stringify(out), { status: 200, headers: { "content-type": "application/json", vary: "accept", ...CORS } });
 }

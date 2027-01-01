@@ -103,3 +103,16 @@ The web editor consumes this API; its parity floor is the desktop inventory. The
 - Who may self-register as proposer: config `proposers.open` (default false until OAuth roles exist).
 - The FERIN schema is a trademarked foundation's interpretation — lifted as a *validation artifact*, attributed; not a dependency (per the ROADMAP decision).
 - Conflict rule: PR merge conflicts fail the accept transition with an honest problem (`proposal_conflict`) — resolution happens in git, not in the API.
+
+## 11. Paneron proposal-register standard (#276)
+
+A register may instead select the **Paneron proposal-register state machine** (paneron/registry-kit, paneron/ruby-paneron-register) with `x-glossarist.stateMachine.standard = "paneron"` in its workflow config. The machine is defined once in `src/paneron.ts` (a mirror of registry-kit's `TRANSITIONS`, `State`, proposal/amendment types and item statuses):
+
+- 11 proposal states: `draft`, `proposed`, `pending-control-body-review`, `returned-for-clarification`, `accepted`, `rejected`, `rejection-appealed-to-owner`, `withdrawn`, `accepted-on-appeal`, `rejection-upheld-on-appeal`, `appeal-withdrawn`
+- 15 transitions with a Paneron stakeholder role (`owner`, `control-body`, `control-body-reviewer`, `manager`, `submitter`) and optional required input (`justification`, `registerManagerNotes`, `controlBodyDecisionEvent`, `appealReason`, `registerOwnerNotes`) — the transition name in `/v1/proposals/{id}/{transition}` is the target state
+- proposal types `addition` | `clarification` | `amendment`; amendment types `supersession` (with `supersedingItemIds`), `retirement`, `invalidation`
+- item statuses `submitted` | `valid` | `superseded` | `retired` | `invalid`
+
+Paneron stakeholder roles map onto the six workflow roles: owner → registerOwner; manager → registerManager, systemManager; control-body / control-body-reviewer → controlBody; submitter → proposer.
+
+`accepted` and `accepted-on-appeal` publish through the PR bridge (merge = publish). A paneron-standard spec may omit `stages` (the machine is the state machine) or restate the transition graph exactly — a tampered graph is rejected at PUT time. Proposal payloads in this standard store an object `{ changes, proposalType, amendmentType?, supersedingItemIds?, justification?, externalDiscussionURI?, registerVersion?, submittedBy?, notes }` (FERIN-profile proposals keep the bare changes array).
