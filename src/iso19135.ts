@@ -195,3 +195,82 @@ export function iso19135Conformance(spec: SpecShape | null | undefined): Iso1913
     unsatisfied: checks.filter(([, ok]) => !ok).map(([id]) => id),
   };
 }
+
+// ── Register content model vocabularies (#277 first increment) ─────────
+// ISO 19135:2025 clause 08 (statuses, relations) and clause 09 (actions).
+
+/** The four concept version status dimensions and their values (clause 08). */
+export const ISO19135_CONCEPT_VERSION_STATUS = {
+  validity: ["valid", "invalid"],
+  publication: ["current", "retired"],
+  redaction: ["redacted", "not-redacted"],
+  deletion: ["deleted", "not-deleted"],
+} as const;
+
+export type Iso19135ConceptVersionStatusDimension = keyof typeof ISO19135_CONCEPT_VERSION_STATUS;
+export type Iso19135ConceptVersionStatusValue<K extends Iso19135ConceptVersionStatusDimension> =
+  (typeof ISO19135_CONCEPT_VERSION_STATUS)[K][number];
+
+export type Iso19135ConceptVersionStatus = {
+  [K in Iso19135ConceptVersionStatusDimension]?: Iso19135ConceptVersionStatusValue<K>;
+} & { validFrom?: string; validTo?: string };
+
+/** Validates a four-dimension concept version status object (clause 08):
+ *  each dimension, when present, must hold its enumerated value; the
+ *  temporal applicability (validFrom/validTo) is optional. */
+export function validateConceptVersionStatus(status: unknown, errors: string[]): boolean {
+  const start = errors.length;
+  if (typeof status !== "object" || status === null || Array.isArray(status)) {
+    errors.push("concept version status must be an object with validity/publication/redaction/deletion dimensions (ISO 19135:2025 clause 08)");
+    return false;
+  }
+  const s = status as Record<string, unknown>;
+  for (const dim of Object.keys(ISO19135_CONCEPT_VERSION_STATUS) as Iso19135ConceptVersionStatusDimension[]) {
+    const v = s[dim];
+    if (v === undefined) continue;
+    const allowed = ISO19135_CONCEPT_VERSION_STATUS[dim] as readonly string[];
+    if (typeof v !== "string" || !allowed.includes(v)) {
+      errors.push(`concept version status.${dim} must be one of ${allowed.join(", ")}`);
+    }
+  }
+  for (const key of ["validFrom", "validTo"]) {
+    if (s[key] !== undefined && typeof s[key] !== "string") errors.push(`concept version status.${key} must be an ISO 8601 string`);
+  }
+  return errors.length === start;
+}
+
+/** The ISO 19135:2025 relation-type enumerations (clause 08; XMI package Relations). */
+export const ISO19135_RELATION_TYPES = {
+  concept: ["has-concept", "has-realisation", "has-part", "inherits", "instance-of", "superseded-by"],
+  conceptToConceptVersion: ["current-version", "has-version"],
+  conceptVersion: ["current-version", "has-version", "inherits", "instance-of", "superseded-by"],
+  registerItemClass: ["inherits", "has-part"],
+} as const;
+
+/** ISO 19135:2025 clause 09 action vocabulary (requirement class /req/actions). */
+export const ISO19135_ACTIONS = [
+  "add-concept",
+  "add-concept-version",
+  "invalidate-concept-version",
+  "unpublish-concept-version",
+  "concept-supersession",
+  "concept-version-supersession",
+  "substantive-change",
+  "clarification-change",
+  "correctional-change",
+  "redaction",
+  "delete-concept",
+  "delete-concept-version",
+  "add-concept-definition",
+  "add-concept-definition-version",
+  "migrate-concept-realisation",
+  "add-concept-realisation",
+  "incorporate-concept",
+  "compose-concept",
+  "inherit-concept",
+] as const;
+export type Iso19135Action = (typeof ISO19135_ACTIONS)[number];
+
+export function isIso19135Action(value: unknown): value is Iso19135Action {
+  return typeof value === "string" && (ISO19135_ACTIONS as readonly string[]).includes(value);
+}

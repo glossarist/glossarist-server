@@ -332,6 +332,7 @@ const createProposalRequest = {
     justification: { type: "string", description: "Paneron proposal justification" },
     externalDiscussionURI: { type: "string", description: "link to the external discussion of the proposal" },
     registerVersion: { type: "string", description: "register version the change was proposed against" },
+    action: { type: "string", description: "ISO 19135:2025 clause 09 action the proposal performs (validated against the action vocabulary; stored on paneron-standard proposals and exposed in the proposal detail)" },
   },
 };
 

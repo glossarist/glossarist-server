@@ -22,6 +22,7 @@ import {
   type PaneronAmendmentType,
   type PaneronProposalType,
 } from "./paneron.js";
+import { ISO19135_ACTIONS, isIso19135Action } from "./iso19135.js";
 import { problem } from "./http.js";
 import { selectBridge } from "./bridge.js";
 import type { BridgeFile } from "./bridge.js";
@@ -54,6 +55,8 @@ type PaneronPayload = {
   externalDiscussionURI?: string;
   registerVersion?: string;
   submittedBy?: string;
+  /** ISO 19135:2025 clause 09 action the proposal performs (optional). */
+  action?: string;
   notes?: Record<string, string>;
 };
 
@@ -139,7 +142,7 @@ export async function createProposal(req: Request, env: Env): Promise<Response> 
   if (!auth.ok) return auth.response;
   let body: {
     register?: string; title?: string; changes?: unknown; type?: string; amendmentType?: string;
-    supersedingItemIds?: unknown; justification?: string; externalDiscussionURI?: string; registerVersion?: string;
+    supersedingItemIds?: unknown; justification?: string; externalDiscussionURI?: string; registerVersion?: string; action?: string;
   };
   try { body = await req.json(); } catch { return problem(400, "invalid_json", "Request body must be JSON"); }
   const register = String(body.register ?? "");
@@ -156,6 +159,9 @@ export async function createProposal(req: Request, env: Env): Promise<Response> 
   // Paneron standard (x-glossarist.stateMachine.standard = "paneron"):
   // proposals carry a Paneron proposal type (addition | clarification |
   // amendment) and, for amendments, an amendment type.
+  if (body.action !== undefined && !isIso19135Action(body.action)) {
+    return problem(400, "invalid_proposal", `action must be one of the ISO 19135:2025 clause 09 actions: ${ISO19135_ACTIONS.join(", ")}`);
+  }
   let storedPayload: string;
   if (isPaneronStandard(config)) {
     const type = body.type ?? "addition";
@@ -187,6 +193,7 @@ export async function createProposal(req: Request, env: Env): Promise<Response> 
       ...(typeof body.justification === "string" ? { justification: body.justification } : {}),
       ...(typeof body.externalDiscussionURI === "string" ? { externalDiscussionURI: body.externalDiscussionURI } : {}),
       ...(typeof body.registerVersion === "string" ? { registerVersion: body.registerVersion } : {}),
+      ...(typeof body.action === "string" ? { action: body.action } : {}),
       submittedBy: actor,
       notes: {},
     };
@@ -408,6 +415,7 @@ export async function getProposal(req: Request, env: Env, url: URL): Promise<Res
     if (meta?.externalDiscussionURI) out.external_discussion_uri = meta.externalDiscussionURI;
     if (meta?.registerVersion) out.register_version = meta.registerVersion;
     if (meta?.submittedBy) out.submitted_by = meta.submittedBy;
+    if (meta?.action) out.action = meta.action;
     if (meta?.notes) out.notes = meta.notes;
     out.available_transitions = paneronTransitionsFrom(row.state).map((t) => ({
       to: t.to, title: t.title, by: [...t.by], ...(t.input ? { input: t.input, input_required: !!t.inputRequired } : {}),
