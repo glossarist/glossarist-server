@@ -274,3 +274,66 @@ export type Iso19135Action = (typeof ISO19135_ACTIONS)[number];
 export function isIso19135Action(value: unknown): value is Iso19135Action {
   return typeof value === "string" && (ISO19135_ACTIONS as readonly string[]).includes(value);
 }
+
+// ── Legacy glossarist status → ISO 19135:2025 four-dimension mapping ────
+// Existing single-status clients keep reading `status`; the served
+// responses additionally carry the derived ISO 19135:2025 dimensions.
+// Values are the concept-status vocabulary of concept-model
+// (ConceptStatus: draft, submitted, not_valid, invalid, valid, superseded,
+// retired, external); `deprecated` (a designation-level value that appears
+// in legacy rows) is accepted too. Unknown or missing values map to null —
+// the API never fabricates a status.
+
+export const ISO19135_STATUS_FROM_GLOSSARIST: Record<string, Iso19135ConceptVersionStatus> = {
+  valid: { validity: "valid", publication: "current", redaction: "not-redacted", deletion: "not-deleted" },
+  external: { validity: "valid", publication: "current", redaction: "not-redacted", deletion: "not-deleted" },
+  draft: { validity: "invalid", publication: "current", redaction: "not-redacted", deletion: "not-deleted" },
+  submitted: { validity: "invalid", publication: "current", redaction: "not-redacted", deletion: "not-deleted" },
+  not_valid: { validity: "invalid", publication: "current", redaction: "not-redacted", deletion: "not-deleted" },
+  invalid: { validity: "invalid", publication: "current", redaction: "not-redacted", deletion: "not-deleted" },
+  deprecated: { validity: "invalid", publication: "current", redaction: "not-redacted", deletion: "not-deleted" },
+  superseded: { validity: "invalid", publication: "current", redaction: "not-redacted", deletion: "not-deleted" },
+  retired: { validity: "valid", publication: "retired", redaction: "not-redacted", deletion: "not-deleted" },
+  deleted: { validity: "invalid", publication: "retired", redaction: "not-redacted", deletion: "deleted" },
+};
+
+/** Derive the ISO 19135:2025 four-dimension concept version status from a
+ *  legacy glossarist `status` value. Null when the value is unknown or
+ *  missing (honest absence — no fabricated dimensions). */
+export function conceptVersionStatusFromStatus(status: unknown): Iso19135ConceptVersionStatus | null {
+  if (typeof status !== "string") return null;
+  const key = status.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const base = ISO19135_STATUS_FROM_GLOSSARIST[key];
+  return base ? { ...base } : null;
+}
+
+/** Relation predicate → ISO 19135:2025 relation type. Glossarist
+ *  RelatedConceptType predicates that express an ISO relation are mapped;
+ *  other predicates (references, related_concept, ...) have no ISO
+ *  equivalent and map to null. */
+export const ISO19135_RELATION_TYPE_FROM_PREDICATE: Record<string, { type: string; enumeration: keyof typeof ISO19135_RELATION_TYPES }> = {
+  has_concept: { type: "has-concept", enumeration: "concept" },
+  has_part: { type: "has-part", enumeration: "concept" },
+  is_part_of: { type: "has-part", enumeration: "concept" },
+  broader_partitive: { type: "has-part", enumeration: "concept" },
+  narrower_partitive: { type: "has-part", enumeration: "concept" },
+  has_realisation: { type: "has-realisation", enumeration: "concept" },
+  instance_of: { type: "instance-of", enumeration: "concept" },
+  inherits: { type: "inherits", enumeration: "concept" },
+  inherited_by: { type: "inherits", enumeration: "concept" },
+  superseded_by: { type: "superseded-by", enumeration: "concept" },
+  supersedes: { type: "superseded-by", enumeration: "concept" },
+  replaces: { type: "superseded-by", enumeration: "concept" },
+  replaced_by: { type: "superseded-by", enumeration: "concept" },
+  has_version: { type: "has-version", enumeration: "conceptToConceptVersion" },
+  version_of: { type: "has-version", enumeration: "conceptToConceptVersion" },
+  current_version: { type: "current-version", enumeration: "conceptToConceptVersion" },
+  current_version_of: { type: "current-version", enumeration: "conceptToConceptVersion" },
+};
+
+export function iso19135RelationType(predicate: unknown): { type: string; enumeration: keyof typeof ISO19135_RELATION_TYPES } | null {
+  if (typeof predicate !== "string") return null;
+  const key = predicate.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const hit = ISO19135_RELATION_TYPE_FROM_PREDICATE[key];
+  return hit ? { ...hit } : null;
+}

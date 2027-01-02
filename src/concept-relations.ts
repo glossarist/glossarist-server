@@ -6,8 +6,15 @@
 // `/concept/<uuid>` suffix. The LIKE wildcard characters in a uuid are escaped
 // so an identifier can never widen the match.
 import type { Env } from "./types.js";
+import { iso19135RelationType } from "./iso19135.js";
 
-export type RelationRow = { subject: string; predicate: string; object: string };
+export type RelationRow = {
+  subject: string;
+  predicate: string;
+  object: string;
+  /** ISO 19135:2025 relation type when the predicate maps onto one. */
+  iso19135?: { type: string; enumeration: string };
+};
 export type RelationDirection = "outgoing" | "incoming" | "either";
 
 const likeEscape = (uuid: string): string => uuid.replace(/[\\%_]/g, "\\$&");
@@ -30,5 +37,8 @@ export async function conceptRelations(
   const rows = await env.DB.prepare(
     `SELECT subject, predicate, object FROM relations WHERE register = ? AND ${cond}`,
   ).bind(...binds).all();
-  return (rows.results ?? []) as RelationRow[];
+  return ((rows.results ?? []) as RelationRow[]).map((row) => {
+    const iso = iso19135RelationType(row.predicate);
+    return iso ? { ...row, iso19135: iso } : { ...row };
+  });
 }
