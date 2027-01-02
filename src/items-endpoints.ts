@@ -5,6 +5,7 @@
 import { json, problem } from "./http.js";
 import { itemClassCatalog, getItemClass } from "./items.js";
 import { naturalSortKey } from "./natural-sort.js";
+import { conceptVersionStatusFromStatus } from "./iso19135.js";
 import type { Env } from "./types.js";
 
 export async function itemClassesEndpoint(_req: Request, env: Env): Promise<Response> {
@@ -45,7 +46,18 @@ export async function itemsEndpoint(_req: Request, env: Env, url: URL): Promise<
   const rows = await env.DB.prepare(
     `SELECT uuid, identifier, status, valid_from, valid_to FROM items WHERE ${where.join(" AND ")} ORDER BY uuid_sort, uuid LIMIT ?`,
   ).bind(...binds, limit + 1).all();
-  const results = rows.results as Record<string, unknown>[];
+  const results = (rows.results as Record<string, unknown>[]).map((row) => {
+    const dims = conceptVersionStatusFromStatus(row.status);
+    if (!dims) return row;
+    return {
+      ...row,
+      concept_version_status: {
+        ...dims,
+        ...(typeof row.valid_from === "string" ? { validFrom: row.valid_from } : {}),
+        ...(typeof row.valid_to === "string" ? { validTo: row.valid_to } : {}),
+      },
+    };
+  });
   const hasMore = results.length > limit;
   const page = hasMore ? results.slice(0, limit) : results;
   const nextCursor = hasMore ? String(page[page.length - 1]!.uuid) : null;

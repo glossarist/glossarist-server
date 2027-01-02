@@ -1,4 +1,5 @@
 import type { Env, Route } from "./types.js";
+import { conceptVersionStatusFromStatus } from "./iso19135.js";
 import { json, problem, withConditional } from "./http.js";
 import { pickFormat, contentTypeFor } from "./negotiate.js";
 import { sparqlEndpoint } from "./sparql.js";
@@ -147,6 +148,7 @@ async function concept(req: Request, env: Env, url: URL): Promise<Response> {
   return json({
     register,
     ...row,
+    concept_version_status: conceptVersionStatusFromStatus(row.status),
     designations: Object.fromEntries(
       (designations.results as { lang: string; designation: string }[]).map((d) => [d.lang, d.designation]),
     ),

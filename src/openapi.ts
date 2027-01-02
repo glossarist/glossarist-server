@@ -649,7 +649,7 @@ export function openapiDocument(origin: string): Record<string, unknown> {
       "/v1/items": {
         get: {
           summary: "Generic item rows (flag-gated data plane)",
-          description: "Paged item identity rows for one register and class (class defaults to glossary). 409 items_class_not_enabled unless the class is enabled in D1 — no production exposure until tenants need it (#46).",
+          description: "Paged item identity rows for one register and class (class defaults to glossary). 409 items_class_not_enabled unless the class is enabled in D1 — no production exposure until tenants need it (#46). Rows whose legacy status maps to the ISO 19135:2025 concept-version status dimensions also carry concept_version_status (validity, publication, redaction, deletion, plus validFrom/validTo).",
           tags: ["items"],
           parameters: [p("register", "query", true), p("class", "query", false, "item class id (default: glossary)"), p("cursor", "query", false, "opaque cursor from next_cursor"), p("limit", "query", false, "max 200")],
           responses: {
@@ -727,9 +727,9 @@ export function openapiDocument(origin: string): Record<string, unknown> {
       "/openapi.json": {
         get: { summary: "This document", description: "OpenAPI 3.1 description of the whole surface; guarded against route-table drift by test/openapi-completeness.test.ts.", tags: ["system"], responses: { "200": { description: "OpenAPI document" } } },
       },
-      "/v1/concepts/{uuid}": { get: { summary: "Full concept entry (structured view)", parameters: [p("uuid", "path", true), p("register", "query", true)], responses: { ...ok("ConceptEntry"), "404": notFound } } },
+      "/v1/concepts/{uuid}": { get: { summary: "Full concept entry (structured view)", description: "The stored concept row (legacy status unchanged) plus concept_version_status — the ISO 19135:2025 four-dimension concept version status derived from the legacy status (validity, publication, redaction, deletion; null when the legacy value is unknown).", parameters: [p("uuid", "path", true), p("register", "query", true)], responses: { ...ok("ConceptEntry"), "404": notFound } } },
       "/v1/concepts/{uuid}/lineage": { get: { summary: "Edition supersession chain (honest empty when unmodeled)", parameters: [p("uuid", "path", true), p("register", "query")], responses: ok("Lineage") } },
-      "/v1/concepts/{uuid}/relations": { get: { summary: "Typed relations, incoming + outgoing", parameters: [p("uuid", "path", true), p("register", "query"), p("direction", "query", false, "either | outgoing | incoming")], responses: ok("Relations") } },
+      "/v1/concepts/{uuid}/relations": { get: { summary: "Typed relations, incoming + outgoing", description: "Relation rows (subject, predicate, object); each row whose predicate maps onto an ISO 19135:2025 relation type also carries iso19135: { type, enumeration } (e.g. has_part → has-part / concept).", parameters: [p("uuid", "path", true), p("register", "query"), p("direction", "query", false, "either | outgoing | incoming")], responses: ok("Relations") } },
       "/v1/search/all": {
         get: {
           summary: "Federated search across configured corpora (SEARCH_CORPORA)",
