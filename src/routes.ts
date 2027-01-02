@@ -1,5 +1,6 @@
 import type { Env, Route } from "./types.js";
 import { conceptVersionStatusFromStatus } from "./iso19135.js";
+import type { Iso19135ConceptVersionStatus } from "./iso19135.js";
 import { json, problem, withConditional } from "./http.js";
 import { pickFormat, contentTypeFor } from "./negotiate.js";
 import { sparqlEndpoint } from "./sparql.js";
@@ -145,10 +146,11 @@ async function concept(req: Request, env: Env, url: URL): Promise<Response> {
     if (base) return new Response(null, { status: 303, headers: { location: `${base}/data/${register}/concepts/${uuid}${ext}` } });
   }
 
+  const persistedStatus = await currentConceptVersionStatus(env, register, uuid);
   return json({
     register,
     ...row,
-    concept_version_status: conceptVersionStatusFromStatus(row.status),
+    concept_version_status: persistedStatus ?? conceptVersionStatusFromStatus(row.status),
     designations: Object.fromEntries(
       (designations.results as { lang: string; designation: string }[]).map((d) => [d.lang, d.designation]),
     ),
@@ -159,6 +161,33 @@ async function concept(req: Request, env: Env, url: URL): Promise<Response> {
       ? { jsonld: `${reg.uri_base}/data/${register}/concepts/${uuid}.jsonld`, ttl: `${reg.uri_base}/data/${register}/concepts/${uuid}.ttl`, tbx: `${reg.uri_base}/data/${register}/concepts/${uuid}.tbx` }
       : undefined,
   });
+}
+
+/** The persisted current ISO 19135:2025 concept version status (#277): the
+ *  highest-version row in concept_version_statuses (written by the ingest,
+ *  carrying the four dimensions and temporal applicability). Null when no
+ *  row exists — the caller falls back to the derived mapping. Tolerates a
+ *  database without the table (worker deployed ahead of the schema apply). */
+async function currentConceptVersionStatus(
+  env: Env, register: string, uuid: string,
+): Promise<Iso19135ConceptVersionStatus | null> {
+  try {
+    const r = await env.DB.prepare(
+      "SELECT validity, publication, redaction, deletion, valid_from, valid_to, version FROM concept_version_statuses WHERE register = ? AND uuid = ? ORDER BY version DESC LIMIT 1",
+    ).bind(register, uuid).first() as Record<string, unknown> | null;
+    if (!r) return null;
+    const out: Iso19135ConceptVersionStatus = {};
+    if (typeof r.validity === "string") out.validity = r.validity as Iso19135ConceptVersionStatus["validity"];
+    if (typeof r.publication === "string") out.publication = r.publication as Iso19135ConceptVersionStatus["publication"];
+    if (typeof r.redaction === "string") out.redaction = r.redaction as Iso19135ConceptVersionStatus["redaction"];
+    if (typeof r.deletion === "string") out.deletion = r.deletion as Iso19135ConceptVersionStatus["deletion"];
+    if (typeof r.valid_from === "string") out.validFrom = r.valid_from;
+    if (typeof r.valid_to === "string") out.validTo = r.valid_to;
+    if (typeof r.version === "number") out.version = r.version;
+    return out;
+  } catch {
+    return null;
+  }
 }
 
 async function relationsFor(req: Request, env: Env, url: URL): Promise<Response> {

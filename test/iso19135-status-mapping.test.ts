@@ -10,6 +10,7 @@ import {
   ISO19135_STATUS_FROM_GLOSSARIST,
   conceptVersionStatusFromStatus,
   iso19135RelationType,
+  temporalApplicabilityFromConcept,
 } from "../src/iso19135.js";
 import { dispatch } from "../src/routes.js";
 import type { Env } from "../src/types.js";
@@ -94,6 +95,21 @@ describe("relation predicate → ISO 19135:2025 relation type", () => {
   });
 });
 
+describe("concept date temporal applicability", () => {
+  it("derives validFrom/validTo from the concept JSON-LD dates", () => {
+    expect(temporalApplicabilityFromConcept({
+      "gl:dates": [
+        { "gl:dateType": "gloss:date/accepted", "gl:date": "2020-01-01" },
+        { "gl:dateType": "retired", "gl:date": "2025-06-30" },
+      ],
+    })).toEqual({ validFrom: "2020-01-01", validTo: "2025-06-30" });
+    expect(temporalApplicabilityFromConcept({ "gl:dateAccepted": "2019-05-01" })).toEqual({ validFrom: "2019-05-01" });
+    expect(temporalApplicabilityFromConcept({ "gl:dates": [] })).toEqual({});
+    expect(temporalApplicabilityFromConcept({})).toEqual({});
+    expect(temporalApplicabilityFromConcept(null)).toEqual({});
+  });
+});
+
 describe("served endpoints expose the ISO 19135:2025 dimensions", () => {
   it("GET /v1/concepts/{uuid} adds concept_version_status while keeping status", async () => {
     const { env } = makeEnv();
@@ -108,6 +124,22 @@ describe("served endpoints expose the ISO 19135:2025 dimensions", () => {
     const retired = await dispatch(new Request("https://x/v1/concepts/1.2?register=vim-2012"), env, new URL("https://x/v1/concepts/1.2?register=vim-2012"));
     const retiredBody = await retired.json() as { concept_version_status: Record<string, string> };
     expect(retiredBody.concept_version_status.publication).toBe("retired");
+  });
+
+  it("GET /v1/concepts/{uuid} prefers the persisted concept version status row (highest version wins)", async () => {
+    const { env, db } = makeEnv();
+    db.db.exec(`
+      INSERT INTO concept_version_statuses(register, uuid, version, validity, publication, redaction, deletion, valid_from, valid_to, recorded_at) VALUES
+        ('vim-2012', '1.1', 1, 'valid', 'current', 'not-redacted', 'not-deleted', '2019-01-01', NULL, '2026-01-01'),
+        ('vim-2012', '1.1', 2, 'invalid', 'retired', 'redacted', 'not-deleted', '2024-01-01', '2025-01-01', '2026-06-01');
+    `);
+    const res = await dispatch(new Request("https://x/v1/concepts/1.1?register=vim-2012"), env, new URL("https://x/v1/concepts/1.1?register=vim-2012"));
+    const body = await res.json() as { status: string; concept_version_status: Record<string, unknown> };
+    expect(body.status).toBe("valid");
+    expect(body.concept_version_status).toEqual({
+      validity: "invalid", publication: "retired", redaction: "redacted", deletion: "not-deleted",
+      validFrom: "2024-01-01", validTo: "2025-01-01", version: 2,
+    });
   });
 
   it("GET /v1/concepts/{uuid} returns null dimensions for an unknown status", async () => {
