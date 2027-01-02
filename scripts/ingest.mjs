@@ -15,6 +15,7 @@ import { isSupportedArtifactSchemaVersion, SUPPORTED_ARTIFACT_SCHEMA_VERSIONS } 
 import { parseWranglerConfig, parityGate } from "./lib/deployment-config.mjs";
 import { requireAccountId } from "./lib/cloudflare.mjs";
 import { extractConceptSources } from "../src/concept-sources.ts";
+import { conceptVersionStatusFromStatus, temporalApplicabilityFromConcept } from "../src/iso19135.ts";
 import { plainDefinition } from "../src/definition-text.ts";
 
 const args = process.argv.slice(2);
@@ -156,6 +157,10 @@ for (const reg of entries) {
   // (their @type names the glossarist/QUDT class); concepts without a
   // recognizable type fall back to the ingest's --class flag.
   const classByUuid = new Map();
+  // uuid → temporal applicability of the concept's status (validFrom from the
+  // accepted date, validTo from the retired date) parsed from the interchange
+  // JSON-LD dates (src/iso19135.ts).
+  const temporalByUuid = new Map();
   const classCounts = {};
   const typeConceptsDir = join(dir, "concepts");
   if (existsSync(typeConceptsDir)) {
@@ -167,6 +172,7 @@ for (const reg of entries) {
       const types = Array.isArray(c["@type"]) ? c["@type"] : c["@type"] ? [c["@type"]] : [];
       const derived = types.map((t) => TYPE_TO_CLASS.get(t)).find(Boolean);
       if (derived) classByUuid.set(id, derived);
+      temporalByUuid.set(id, temporalApplicabilityFromConcept(c));
       // definitions per language: the semantic index embeds term + definition
       // (src/definition-text.ts), and the embed sweep reads this projection.
       const localized = c["gl:localizedConcept"];
@@ -197,11 +203,23 @@ for (const reg of entries) {
         statements.push(
           `INSERT OR REPLACE INTO concepts(register, uuid, identifier, status, title_eng, uuid_sort) VALUES (${sql(reg)}, ${sql(c.id)}, ${sql(c.designations?.eng ?? Object.values(c.designations ?? {})[0] ?? null)}, ${sql(c.status ?? "valid")}, ${sql(c.eng ?? null)}, ${sql(naturalSortKey(String(c.id)))});`,
         );
+        const temporal = temporalByUuid.get(String(c.id)) ?? {};
         // generic items core (#46): items projected under the concept's own
-        // class when its @type declares one, else the ingest's --class flag
+        // class when its @type declares one, else the ingest's --class flag;
+        // valid_from/valid_to carry the concept dates when recorded.
         statements.push(
-          `INSERT OR REPLACE INTO items(register, uuid, class, identifier, status, valid_from, valid_to, uuid_sort) VALUES (${sql(reg)}, ${sql(c.id)}, '${itemClass}', ${sql(c.designations?.eng ?? Object.values(c.designations ?? {})[0] ?? null)}, ${sql(c.status ?? "valid")}, NULL, NULL, ${sql(naturalSortKey(String(c.id)))});`,
+          `INSERT OR REPLACE INTO items(register, uuid, class, identifier, status, valid_from, valid_to, uuid_sort) VALUES (${sql(reg)}, ${sql(c.id)}, '${itemClass}', ${sql(c.designations?.eng ?? Object.values(c.designations ?? {})[0] ?? null)}, ${sql(c.status ?? "valid")}, ${sql(temporal.validFrom ?? null)}, ${sql(temporal.validTo ?? null)}, ${sql(naturalSortKey(String(c.id)))});`,
         );
+        // ISO 19135:2025 concept version status assignment (#277): the
+        // four-dimension status derived from the legacy status with the
+        // concept's temporal applicability; version 1 is the current
+        // assignment (history kept by version).
+        const statusDims = conceptVersionStatusFromStatus(c.status ?? "valid");
+        if (statusDims) {
+          statements.push(
+            `INSERT OR REPLACE INTO concept_version_statuses(register, uuid, version, validity, publication, redaction, deletion, valid_from, valid_to, recorded_at) VALUES (${sql(reg)}, ${sql(c.id)}, 1, ${sql(statusDims.validity)}, ${sql(statusDims.publication)}, ${sql(statusDims.redaction)}, ${sql(statusDims.deletion)}, ${sql(temporal.validFrom ?? null)}, ${sql(temporal.validTo ?? null)}, ${sql(new Date().toISOString())});`,
+          );
+        }
         for (const [lang, d] of Object.entries(c.designations ?? {})) {
           if (!d) continue;
           designationRows++;

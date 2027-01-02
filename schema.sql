@@ -65,6 +65,17 @@ CREATE TABLE IF NOT EXISTS items(register TEXT, uuid TEXT, class TEXT, identifie
   valid_from TEXT, valid_to TEXT, uuid_sort TEXT, PRIMARY KEY(register, uuid, class));
 CREATE INDEX IF NOT EXISTS idx_items_reg ON items(register, class, identifier);
 
+-- ISO 19135:2025 concept version status assignments (#277): one row per
+-- (register, uuid, version) — the current four-dimension assignment plus its
+-- retained history (validity, publication, redaction, deletion) and temporal
+-- applicability (valid_from/valid_to). Written by the ingest from the derived
+-- legacy status + concept dates; reads prefer the persisted row and fall back
+-- to the derived mapping when no row exists (pre-ingest / pre-migration).
+CREATE TABLE IF NOT EXISTS concept_version_statuses(register TEXT, uuid TEXT, version INTEGER,
+  validity TEXT, publication TEXT, redaction TEXT, deletion TEXT,
+  valid_from TEXT, valid_to TEXT, recorded_at TEXT, PRIMARY KEY(register, uuid, version));
+CREATE INDEX IF NOT EXISTS idx_cvs_reg_uuid ON concept_version_statuses(register, uuid);
+
 -- Product webhooks (#215): the outbox. One row per (event, subscriber);
 -- the worker's scheduled handler delivers due rows with exponential backoff
 -- for up to 24h. Subscriptions + secrets live in the PRODUCT_WEBHOOKS

@@ -27,6 +27,7 @@ const REPLAYS: [string, string][] = [
   ["sources", `INSERT OR REPLACE INTO sources(register, urn, record) VALUES ('vim-2012', 'urn:iso:std:iso:iec-guide:99:2007', '{"title":"VIM"}');`],
   ["items", `INSERT OR REPLACE INTO items(register, uuid, class, identifier, status, valid_from, valid_to) VALUES ('si-units', 'ampere', 'unit', 'ampere', 'valid', NULL, NULL);`],
   ["concepts", `INSERT OR REPLACE INTO concepts(register, uuid, identifier, status, title_eng) VALUES ('si-units', 'ampere', 'ampere', 'valid', 'ampere');`],
+  ["concept_version_statuses", `INSERT OR REPLACE INTO concept_version_statuses(register, uuid, version, validity, publication, redaction, deletion, valid_from, valid_to, recorded_at) VALUES ('si-units', 'ampere', 1, 'valid', 'current', 'not-redacted', 'not-deleted', NULL, NULL, '2027-01-02T00:00:00.000Z');`],
 ];
 
 describe("schema idempotency (INSERT OR REPLACE replays)", () => {

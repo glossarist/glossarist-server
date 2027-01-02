@@ -213,7 +213,7 @@ export type Iso19135ConceptVersionStatusValue<K extends Iso19135ConceptVersionSt
 
 export type Iso19135ConceptVersionStatus = {
   [K in Iso19135ConceptVersionStatusDimension]?: Iso19135ConceptVersionStatusValue<K>;
-} & { validFrom?: string; validTo?: string };
+} & { validFrom?: string; validTo?: string; version?: number };
 
 /** Validates a four-dimension concept version status object (clause 08):
  *  each dimension, when present, must hold its enumerated value; the
@@ -336,4 +336,29 @@ export function iso19135RelationType(predicate: unknown): { type: string; enumer
   const key = predicate.trim().toLowerCase().replace(/[\s-]+/g, "_");
   const hit = ISO19135_RELATION_TYPE_FROM_PREDICATE[key];
   return hit ? { ...hit } : null;
+}
+
+/** Temporal applicability of a concept's status from its JSON-LD dates:
+ *  validFrom is the `accepted` date (concept-level `gl:dateAccepted` or a
+ *  `gl:dates` entry whose `gl:dateType` names acceptance), validTo is the
+ *  `retired` date when one is recorded. Fields are omitted when absent —
+ *  the register never fabricates dates. */
+export function temporalApplicabilityFromConcept(doc: unknown): { validFrom?: string; validTo?: string } {
+  if (typeof doc !== "object" || doc === null) return {};
+  const d = doc as Record<string, unknown>;
+  const out: { validFrom?: string; validTo?: string } = {};
+  const dates = Array.isArray(d["gl:dates"]) ? d["gl:dates"] : [];
+  for (const entry of dates) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const e = entry as Record<string, unknown>;
+    const type = typeof e["gl:dateType"] === "string" ? e["gl:dateType"].toLowerCase() : "";
+    const value = typeof e["gl:date"] === "string" ? e["gl:date"] : null;
+    if (!value) continue;
+    if (!out.validFrom && type.endsWith("accepted")) out.validFrom = value;
+    if (!out.validTo && type.endsWith("retired")) out.validTo = value;
+  }
+  if (!out.validFrom && typeof d["gl:dateAccepted"] === "string" && d["gl:dateAccepted"]) {
+    out.validFrom = d["gl:dateAccepted"];
+  }
+  return out;
 }
